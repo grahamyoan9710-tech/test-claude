@@ -11,7 +11,7 @@ namespace ClashHorizon.Editor
 
         static void Player(BuildTarget target, string path)
         {
-            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.BootScene }, path, target, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.BootScene }, path, target, BuildOptions.CompressWithLz4HC);  // raw pixel-art textures shrink a lot
             if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
     }

@@ -6,7 +6,8 @@
 # Usage: scripts/unity_sync_assets.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-copy() { mkdir -p "$2" && rsync -a --delete --exclude='*.meta' "$1/" "$2/"; }
-copy assets/sprites unity/Assets/Resources/Sprites
+copy() { mkdir -p "$2" && rsync -a --delete --exclude='*.meta' "${@:3}" "$1/" "$2/"; }
+# Unity ships only the 2 playable characters, Hakuen (h01) and p02 (yoyo, 1 Dec 2026): hide the others so --delete drops them
+copy assets/sprites unity/Assets/Resources/Sprites --filter='H *p0[378]_*'
 copy assets/audio unity/Assets/Resources/Audio
 copy assets/fonts unity/Assets/Fonts
