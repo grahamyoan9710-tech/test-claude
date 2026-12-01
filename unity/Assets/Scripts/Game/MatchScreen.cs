@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: CPUs only, no pause, audio, callouts, fx or HUD, and only the stage drawn so far; P3 steps C to H add them.
+    // shortcut: CPUs only, no pause, audio, callouts, fx or HUD, and only the stage and fighters drawn so far; P3 steps D to H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -17,7 +17,7 @@ namespace ClashHorizon.Game
         readonly List<CpuBrain> brains = new List<CpuBrain>();
         readonly InputState[] inputs = new InputState[4];  // reused: no garbage per frame
         Vec2 camPos = new Vec2(0.0f, -150.0f);
-        float camZoom = 0.8f, finishZoom = 1.0f;
+        float camZoom = 0.8f, finishZoom = 1.0f, time;
         Vector2 shake;
         int endTimer, cutT = -1;
 
@@ -38,6 +38,7 @@ namespace ClashHorizon.Game
         // One frame (1/60 s).
         public Result Update()
         {
+            time += 1.0f / 60.0f;
             bool held = cutT >= 0 && cutT < kCutHold;
             bool slow = m.finished && endTimer < 36 && endTimer % 3 != 0;  // « GAME »: the fight's last blow at a third of the speed
             if (!held && !slow) StepFight();
@@ -141,12 +142,26 @@ namespace ClashHorizon.Game
             };
         }
 
-        // match_screen.cpp drawWorld. shortcut: the stage only so far; the fighters (P3 step C), effects and HUD come with their steps.
+        // match_screen.cpp drawWorld. shortcut: the stage and fighters only so far; items, projectiles, effects and HUD come with their steps.
         public void Draw()
         {
             Render.DrawBackground(m.Stage(), camPos);
             Rl.BeginMode2D(Camera());
             Render.DrawPlatforms(m);
+            // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
+            int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
+            for (int pass = 0; pass < 2; ++pass)
+                foreach (var f in m.fighters)
+                {
+                    bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
+                    if ((pass == 1) == late && f.id != star) Render.DrawFighter(f, m, time);
+                }
+            if (star >= 0)
+            {
+                float k = (float)(MathF.Min(1.0f, (30 - m.freezeTimer) / 8.0f) * MathF.Min(1.0f, m.freezeTimer / 6.0f));
+                Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.6f * k));
+                Render.DrawFighter(m.fighters[star], m, time);
+            }
             Rl.EndMode2D();
         }
     }

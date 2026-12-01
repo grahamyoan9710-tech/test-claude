@@ -68,5 +68,23 @@ namespace ClashHorizon.Tests
             ms.Update();
             Assert.AreEqual(2, ms.Match.frame);
         }
+
+        // render_fighter.cpp animFor: the clip clock stops in hit-stop and starts over after a gap of 20 frames
+        [Test]
+        public void AnimClock_HoldsInHitStop()
+        {
+            var ms = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1));
+            Match m = ms.Match;
+            Fighter f = m.fighters[0];
+            Assert.AreEqual(0.0f, Render.AnimFor(f, m).clock);
+            m.frame++;
+            Assert.AreEqual(1.0f / 60.0f, Render.AnimFor(f, m).clock, 1e-6f);
+            f.hitlag = 5;
+            m.frame++;
+            Assert.AreEqual(1.0f / 60.0f, Render.AnimFor(f, m).clock, 1e-6f);
+            f.hitlag = 0;
+            m.frame += 25;
+            Assert.AreEqual(0.0f, Render.AnimFor(f, m).clock);
+        }
     }
 }
