@@ -90,5 +90,48 @@ namespace ClashHorizon.Game
             }
             FighterArt.DrawCharacter(f.def, anim.pose, feet, f.facing, 1.0f, alpha, flashCol, flash, at);
         }
+
+        // Height of a fighter's name tag; tags of fighters standing close together stack up.
+        static readonly float[] tagYs = new float[8];
+        static float TagY(Match m, int id)
+        {
+            for (int i = 0; i <= id && i < m.fighters.Count && i < 8; ++i)
+            {
+                Fighter o = m.fighters[i];
+                float y = o.state == FState.Knockdown ? o.pos.y - o.Height() * 0.5f - 30.0f : o.pos.y - o.Height() - 36.0f;
+                for (bool moved = true; moved;)
+                {
+                    moved = false;
+                    for (int j = 0; j < i; ++j)
+                    {
+                        Fighter p = m.fighters[j];
+                        if (!p.Active() || p.state == FState.Grabbed) continue;
+                        if (MathF.Abs(p.pos.x - o.pos.x) < 56.0f && MathF.Abs(tagYs[j] - y) < 22.0f)
+                        {
+                            y = tagYs[j] - 24.0f;
+                            moved = true;
+                        }
+                    }
+                }
+                tagYs[i] = y;
+            }
+            return tagYs[Math.Min(id, 7)];
+        }
+
+        // shortcut: the tags are always on until the settings (P4).
+        public static void DrawFighterTags(Match m)
+        {
+            if (m.freezeTimer > 0) return;  // no tags during an ultimate cinematic
+            foreach (var f in m.fighters)
+            {
+                if (!f.Active() || f.state == FState.Grabbed) continue;
+                // « Prestige »: the tag in the player's colour (a CPU's grey), a short stem under it pointing at the head
+                Color32 pc = f.cpu && !f.inTeam ? Ui.kCpuTag : Common.SlotColor(f);
+                string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
+                float top = TagY(m, f.id) + (f.finalSmash ? -24.0f : 2.0f), w = Ui.CapsWidth(tag, 15, 0.08f);
+                Ui.Caps(tag, f.pos.x - w * 0.5f, top + 8, 15, 0.08f, pc);
+                if (!f.finalSmash) Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
+            }
+        }
     }
 }

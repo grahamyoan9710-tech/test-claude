@@ -4,7 +4,7 @@ using static ClashHorizon.Core.MathUtil;
 
 namespace ClashHorizon.Game
 {
-    // ui_prestige.cpp. shortcut: only bezier, seg and slam so far; the rest of the UI comes with the menus (P4).
+    // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type helpers so far; the rest of the UI comes with the menus (P4).
     public static class Ui
     {
         static float At(float u, float a, float b)  // 3a·u(1-u)² + 3b·u²(1-u) + u³, rounded at each step as in C++
@@ -51,6 +51,82 @@ namespace ClashHorizon.Game
             float v = (float)((float)(u - kt[k]) / (float)(kt[k + 1] - kt[k]));
             return new Vector2((float)(kv[k].x + (float)((float)(kv[k + 1].x - kv[k].x) * v)),
                                (float)(kv[k].y + (float)((float)(kv[k + 1].y - kv[k].y) * v)));
+        }
+
+        public static readonly Color32 kNight = new Color32(3, 5, 15, 255), kSilver = new Color32(238, 242, 250, 255),
+            kDim = new Color32(93, 106, 142, 255), kSplitR = new Color32(255, 79, 79, 255), kSplitB = new Color32(79, 155, 255, 255),
+            kCpuTag = new Color32(201, 205, 212, 255), kBlue = new Color32(111, 227, 255, 255);
+        public const float kLean = 153.0f / 720.0f;
+        public enum Face { Cond, Wide, Exo }
+
+        // A slab leaning like the blade, from y0 to y1.
+        public static void Lean(float x0, float x1, Color32 c, float k = kLean, float y0 = 0.0f, float y1 = 720.0f) =>
+            Rl.Quad(new Vector2(x0 - k * y0, y0), new Vector2(x1 - k * y0, y0), new Vector2(x1 - k * y1, y1), new Vector2(x0 - k * y1, y1), c);
+
+        // draw() scaled by s around (ox, oy).
+        public static void Scaled(float s, float ox, float oy, Action draw)
+        {
+            if (MathF.Abs(s - 1.0f) < 1e-4f)
+            {
+                draw();
+                return;
+            }
+            Rl.PushMatrix(Matrix4x4.Translate(new Vector3(ox, oy, 0)) * Matrix4x4.Scale(new Vector3(s, s, 1)) * Matrix4x4.Translate(new Vector3(-ox, -oy, 0)));
+            draw();
+            Rl.PopMatrix();
+        }
+
+        static FontKind KindOf(Face f) => f == Face.Wide ? FontKind.Display : f == Face.Exo ? FontKind.Damage : FontKind.Title;
+        static float BoxOf(Face f) => f == Face.Exo ? 1.2f : 1.088f;
+        public static float BigWidth(string s, float em, Face f, float ls = 0.0f) =>
+            Rl.MeasureTextEx(Common.GameFont(KindOf(f)), s, em * BoxOf(f), ls * em).x;
+
+        // Display type set by its em, its top on the line box of lh em.
+        // shortcut: the stroke is copies of the text around a circle of half the stroke, not the old SDF band (fades stack the
+        // copies' alpha); move to an SDF font material if the edges look off.
+        public static void Big(string s, float x, float top, float em, Face f, Color32 fill, float lh, float ls, float stroke, Color32 strokeCol)
+        {
+            if (fill.a == 0) return;
+            float size = em * BoxOf(f), y = top + (lh - BoxOf(f)) * 0.5f * em;
+            var font = Common.GameFont(KindOf(f));
+            if (stroke > 0.0f)
+            {
+                float r = 0.5f * stroke;
+                int dirs = r > 3.0f ? 16 : 8;
+                var sc = Rl.WithAlpha(strokeCol, strokeCol.a / 255.0f * fill.a / 255.0f);
+                for (int i = 0; i < dirs; ++i)
+                {
+                    float a = i * 2.0f * MathF.PI / dirs;
+                    Rl.DrawTextEx(font, s, new Vector2(x + MathF.Cos(a) * r, y + MathF.Sin(a) * r), size, ls * em, sc);
+                }
+            }
+            Rl.DrawTextEx(font, s, new Vector2(x, y), size, ls * em, fill);
+        }
+
+        // The word torn in red and blue around its white self, centred on cx.
+        public static void Choc(string s, float cx, float top, float em, float split, float alpha = 1.0f, float stroke = 5.0f, Face f = Face.Wide,
+                                float lh = 1.0f, float ls = 0.0f)
+        {
+            if (alpha <= 0.0f) return;
+            float x = cx - BigWidth(s, em, f, ls) * 0.5f;
+            Color32 r = Rl.WithAlpha(kSplitR, 0.95f * alpha), b = Rl.WithAlpha(kSplitB, 0.95f * alpha);
+            Big(s, x - split, top, em, f, r, lh, ls, stroke, r);
+            Big(s, x + split, top, em, f, b, lh, ls, stroke, b);
+            Big(s, x, top, em, f, Rl.WithAlpha(Rl.WHITE, alpha), lh, ls, stroke, Rl.WithAlpha(kNight, alpha));
+        }
+
+        // The damage face, set on its baseline.
+        public static float ExoWidth(string s, float em) => Rl.MeasureTextEx(Common.GameFont(FontKind.Damage), s, 1.2f * em, 0.0f).x;
+        public static void Exo(string s, float x, float baseY, float em, Color32 c) =>
+            Rl.DrawTextEx(Common.GameFont(FontKind.Damage), s, new Vector2(x, baseY - 0.999f * em), 1.2f * em, 0.0f, c);
+
+        // Small capitals centred on cy; returns their width.
+        public static float CapsWidth(string s, float size, float ls) =>
+            Rl.MeasureTextEx(Common.GameFont(FontKind.Display), s, size * 1.088f, ls * size).x;
+        public static float Caps(string s, float x, float cy, float size, float ls, Color32 col)
+        {
+            Rl.DrawTextEx(Common.GameFont(FontKind.Display), s, new Vector2(x, cy - 0.535f * size), size * 1.088f, ls * size, col);
+            return CapsWidth(s, size, ls);
         }
     }
 }

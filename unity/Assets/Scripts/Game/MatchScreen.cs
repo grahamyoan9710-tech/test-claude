@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause, audio, callouts, fx or HUD, and only the stage and fighters drawn so far; P3 steps E to H add them.
+    // shortcut: no pause, audio, callouts or fx, and only the stage, fighters and HUD drawn so far; P3 steps F to H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -20,6 +20,8 @@ namespace ClashHorizon.Game
         float camZoom = 0.8f, finishZoom = 1.0f, time;
         Vector2 shake;
         int endTimer, cutT = -1;
+        readonly int[] hitAge = { 99, 99, 99, 99 };  // fx.hpp hudHit: frames since each card took a hit
+        int shown;  // frames drawn, for « PRÊTS ? »
 
         public Match Match => m;
 
@@ -55,6 +57,9 @@ namespace ClashHorizon.Game
             foreach (var f in m.fighters)
                 inputs[f.port] = f.cpu ? brains[f.id].Think(m, f.id) : Controls.Read(f.port);  // shortcut: no maskHeld until the menus (P4)
             m.Step(inputs);
+            foreach (var e in m.events)  // shortcut: fx's hudHit lives here until the fx (P3 step G)
+                if (e.type == EvType.Hit && e.b >= 0) hitAge[e.b & 3] = 0;
+            for (int i = 0; i < hitAge.Length; ++i) hitAge[i] = Math.Min(hitAge[i] + 1, 99);
         }
 
         public void UpdateCamera(bool snap)
@@ -142,11 +147,13 @@ namespace ClashHorizon.Game
             };
         }
 
-        // match_screen.cpp drawWorld. shortcut: the stage and fighters only so far; items, projectiles, effects and HUD come with their steps.
+        // match_screen.cpp drawWorld. shortcut: no items, projectiles or effects yet; they come with their steps.
         public void Draw()
         {
+            ++shown;
+            var cam = Camera();
             Render.DrawBackground(m.Stage(), camPos);
-            Rl.BeginMode2D(Camera());
+            Rl.BeginMode2D(cam);
             Render.DrawPlatforms(m);
             // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
@@ -163,6 +170,12 @@ namespace ClashHorizon.Game
                 Render.DrawFighter(m.fighters[star], m, time);
             }
             Rl.EndMode2D();
+            Rl.BeginMode2D(cam);
+            Render.DrawFighterTags(m);
+            Rl.EndMode2D();
+            Render.DrawOffscreenBubbles(m, cam, time);
+            Render.DrawHud(m, hitAge, time);
+            Render.DrawCountdown(m, shown / 60.0f);
         }
     }
 }

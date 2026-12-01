@@ -10,6 +10,7 @@ Shader "Hidden/ClashHorizon/Rl"
         _SrcA ("SrcA", Float) = 1
         _DstA ("DstA", Float) = 10
         _Show ("Show", Float) = 0
+        _Font ("Font", Float) = 0
     }
     SubShader
     {
@@ -24,6 +25,7 @@ Shader "Hidden/ClashHorizon/Rl"
 
             sampler2D _MainTex;
             float _Show;
+            float _Font;  // 1 for a font atlas (Alpha8): white glyphs whose coverage is the texel's alpha, whatever rgb the platform returns
 
             struct appdata
             {
@@ -56,7 +58,9 @@ Shader "Hidden/ClashHorizon/Rl"
                     float3 c = tex2D(_MainTex, i.uv).rgb;
                     return float4(GammaToLinearSpaceExact(c.r), GammaToLinearSpaceExact(c.g), GammaToLinearSpaceExact(c.b), 1);
                 }
-                return tex2D(_MainTex, i.uv) * i.color;
+                float4 t = tex2D(_MainTex, i.uv);
+                if (_Font > 0.5) t.rgb = 1;
+                return t * i.color;
             }
             ENDCG
         }

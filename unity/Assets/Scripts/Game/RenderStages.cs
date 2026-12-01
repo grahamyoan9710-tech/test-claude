@@ -24,7 +24,7 @@ namespace ClashHorizon.Game
         public struct Placed { public string name; public float top, l, k, w, h; public bool small; }
 
         // fighter_art.cpp pictureOf: loaded once; null when the arena paints no such part
-        static Texture2D Picture(string name)
+        public static Texture2D Picture(string name)
         {
             if (!pictures.TryGetValue(name, out var t)) pictures[name] = t = Resources.Load<Texture2D>("Sprites/" + name);
             return t;
