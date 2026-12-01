@@ -1,7 +1,7 @@
 {
     "name": "ClashHorizon.Tests",
     "rootNamespace": "ClashHorizon.Tests",
-    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "ClashHorizon.Core"],
+    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "ClashHorizon.Core", "ClashHorizon.Game"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],
