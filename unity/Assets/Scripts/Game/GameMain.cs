@@ -2,17 +2,21 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using ClashHorizon.Core;
 using UnityEngine;
 
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // shortcut: only --screen anim so far; the other screens and options come with their phases.
+    // shortcut: only --screen anim and --demo so far; the other screens and options come with their phases.
     public class GameMain : MonoBehaviour
     {
-        int quitAfter = -1, frames, tab;
+        const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
+        int quitAfter = -1, frames, tab, stage = -1;
         string screen = "";
-        float time;
+        float time, stepClock;
+        int[] fighters = { 0, 1 };
+        MatchScreen match;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
 
@@ -28,7 +32,11 @@ namespace ClashHorizon.Game
                 else if (a == "--tab" && i + 1 < args.Length) tab = Int(args[++i]);
                 else if (a == "--quit-after" && i + 1 < args.Length) quitAfter = Int(args[++i]);
                 else if (a == "--shot" && i + 2 < args.Length) { shots.Add((Int(args[i + 1]), args[i + 2])); i += 2; }
+                else if (a == "--demo") screen = "match";
+                else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
+                else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
             }
+            if (screen == "match") match = new MatchScreen(DemoConfig(fighters, stage));
             rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
         }
 
@@ -36,6 +44,7 @@ namespace ClashHorizon.Game
         {
             ++frames;  // like frames_ in app.cpp: quit at the end of frame quitAfter
             time += 1.0f / 60.0f;
+            if (match != null) StepMatch();
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
@@ -46,6 +55,31 @@ namespace ClashHorizon.Game
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
         }
 
+        // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage
+        public static MatchConfig DemoConfig(int[] fighters, int stage)
+        {
+            var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1 };
+            for (int i = 0; i < 4 && i < fighters.Length; ++i)
+                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), true, 9 - i, i / 2);
+            return cfg;
+        }
+
+        // app.cpp: 60 steps per second of real time whatever the frame rate (up to 8 a frame); a --shot run steps once a frame
+        void StepMatch()
+        {
+            int steps = 1;
+            if (shots.Count == 0)
+            {
+                float dt = Math.Min(Time.unscaledDeltaTime, 0.25f);
+                if (Math.Abs(dt - 1.0f / 60.0f) < 0.002f) dt = 1.0f / 60.0f;  // a 60 Hz frame is exactly one step: no judder
+                stepClock += dt * 60.0f;
+                steps = Math.Min((int)(stepClock + 1e-3f), 8);
+                stepClock = Math.Min(stepClock - steps, 1.0f);
+            }
+            // shortcut: a finished match stays on its last frame until the menus (P4)
+            for (int k = 0; k < steps && match.Update() == MatchScreen.Result.Running; ++k) { }
+        }
+
         void OnGUI() => Rl.Show(rt);
 
         void SaveFrame(string path)
@@ -53,7 +87,7 @@ namespace ClashHorizon.Game
             var keep = RenderTexture.active;
             RenderTexture.active = rt;
             var img = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
-            img.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            img.ReadPixels(new UnityEngine.Rect(0, 0, rt.width, rt.height), 0, 0);
             RenderTexture.active = keep;
             File.WriteAllBytes(path, img.EncodeToPNG());
             Destroy(img);

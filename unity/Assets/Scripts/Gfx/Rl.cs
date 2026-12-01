@@ -16,6 +16,9 @@ namespace ClashHorizon.Game
 
         public enum Blend { Frame, Additive, Copy }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite
 
+        // Camera2D without rotation (the game never turns it): screen = (world - target) * zoom + offset
+        public struct Camera2D { public Vector2 offset, target; public float zoom; }
+
         const float kDeg2Rad = 3.14159265358979323846f / 180.0f;  // raylib's DEG2RAD
         static readonly int[] kQuadTris = { 0, 1, 2, 0, 2, 3 };  // rlgl's index order for a quad
         static Material mat;
