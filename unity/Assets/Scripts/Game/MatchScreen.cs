@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause, audio, callouts or fx yet; P3 steps G and H add them.
+    // shortcut: no pause, audio or callouts yet; P3 steps G2 and H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -20,7 +20,7 @@ namespace ClashHorizon.Game
         float camZoom = 0.8f, finishZoom = 1.0f, time;
         Vector2 shake;
         int endTimer, cutT = -1;
-        readonly int[] hitAge = { 99, 99, 99, 99 };  // fx.hpp hudHit: frames since each card took a hit
+        readonly Fx fx = new Fx();
         int shown;  // frames drawn, for « PRÊTS ? »
 
         public Match Match => m;
@@ -46,7 +46,7 @@ namespace ClashHorizon.Game
             if (!held && !slow) StepFight();
             cutT = m.freezeTimer > 0 ? cutT + 1 : -1;
             UpdateCamera(false);
-            shake = Vector2.zero;  // shortcut: no screen shake until the fx (P3 step G)
+            shake = fx.ShakeOffset();  // shortcut: shakeScale 1 and no attract-mode halving until the menus (P4)
             if (m.finished && ++endTimer > 87) return Result.Finished;
             return Result.Running;
         }
@@ -57,9 +57,8 @@ namespace ClashHorizon.Game
             foreach (var f in m.fighters)
                 inputs[f.port] = f.cpu ? brains[f.id].Think(m, f.id) : Controls.Read(f.port);  // shortcut: no maskHeld until the menus (P4)
             m.Step(inputs);
-            foreach (var e in m.events)  // shortcut: fx's hudHit lives here until the fx (P3 step G)
-                if (e.type == EvType.Hit && e.b >= 0) hitAge[e.b & 3] = 0;
-            for (int i = 0; i < hitAge.Length; ++i) hitAge[i] = Math.Min(hitAge[i] + 1, 99);
+            fx.OnEvents(m);
+            fx.Update(m);
         }
 
         public void UpdateCamera(bool snap)
@@ -134,20 +133,28 @@ namespace ClashHorizon.Game
             camZoom = m.finished ? zoom : (float)(camZoom + (float)((float)(zoom - camZoom) * (m.freezeTimer > 0 ? 0.15f : ultUser >= 0 ? 0.08f : 0.05f)));
         }
 
-        // shortcut: no impact zoom punch until the fx (P3 step G)
         public Rl.Camera2D Camera()
         {
             Vector2 go = Render.GoShake(m), cut = cutT >= 0 ? Ui.Slam((float)((float)(cutT / 60.0f) - 0.6f)) : Vector2.zero;
+            Vec2 target = camPos;
+            float zoom = camZoom, k = fx.Punch;
+            if (k > 0.0f)  // impact: the camera punches in on the blow (shortcut: no attract mode until the menus, P4)
+            {
+                Vec2 to = fx.PunchFocus - camPos;
+                if (to.Len() > 260.0f) to = to.Norm() * 260.0f;
+                target = camPos + to * (float)((float)(k / (float)(1.0f + k)) + (float)(0.3f * k));
+                zoom = (float)(zoom * (float)(1.0f + k));
+            }
             return new Rl.Camera2D
             {
                 offset = new Vector2((float)((float)((float)((float)(Rl.kScreenW * 0.5f) + shake.x) + go.x) + cut.x),
                                      (float)((float)((float)((float)(Rl.kScreenH * 0.5f) + shake.y) + go.y) + cut.y)),
-                target = new Vector2(camPos.x, camPos.y),
-                zoom = camZoom,
+                target = new Vector2(target.x, target.y),
+                zoom = zoom,
             };
         }
 
-        // match_screen.cpp drawWorld + drawOverlay. shortcut: no effects, beams or foreground yet (P3 step G).
+        // match_screen.cpp drawWorld + drawOverlay. shortcut: no beams, foreground or callouts yet (P3 step G2).
         public void Draw()
         {
             ++shown;
@@ -157,6 +164,7 @@ namespace ClashHorizon.Game
             Render.DrawPlatforms(m);
             Render.DrawOrb(m, time);
             Render.DrawItems(m, time);
+            fx.DrawBack();
             // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 2; ++pass)
@@ -172,13 +180,15 @@ namespace ClashHorizon.Game
                 Render.DrawFighter(m.fighters[star], m, time);
             }
             Render.DrawProjectiles(m, time);
+            fx.DrawImpacts();
             Rl.EndMode2D();
+            fx.DrawScreen(cam);
             Rl.BeginMode2D(cam);
             Render.DrawFighterTags(m);
             Rl.EndMode2D();
             Render.DrawOffscreenBubbles(m, cam, time);
             Render.DrawItemPrompts(m, cam, time);
-            Render.DrawHud(m, hitAge, time);
+            Render.DrawHud(m, fx.hudHit, time);
             Render.DrawCountdown(m, shown / 60.0f);
         }
     }

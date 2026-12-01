@@ -30,6 +30,13 @@ namespace ClashHorizon.Game
             HitFx.Nature => new Color32(90, 210, 140, 255), _ => new Color32(255, 234, 190, 255),
         };
 
+        // Its glow: combo counters, weapon names.
+        public static Color32 HitFxGlow(HitFx f) => f switch
+        {
+            HitFx.Blood => new Color32(255, 150, 150, 255), HitFx.Dark => new Color32(220, 180, 255, 255),
+            HitFx.Lightning => new Color32(255, 170, 170, 255), _ => MixColor(HitFxColor(f), Rl.WHITE, 0.55f),
+        };
+
         public static Color32 MixColor(Color32 a, Color32 b, float t)
         {
             t = Math.Clamp(t, 0.0f, 1.0f);

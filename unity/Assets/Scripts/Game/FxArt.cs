@@ -7,7 +7,7 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // fighter_art.cpp's effects: the sheets listed as "fx" lines in assets/sprites/sheets.txt.
-    // shortcut: no halo, light or beams until the effects (P3 step G); each loads on first use until the menus preload them (P4).
+    // shortcut: no halo, light or beams until the effects (P3 step G2); each loads on first use until the menus preload them (P4).
     public static class FxArt
     {
         public sealed class Info
@@ -72,7 +72,8 @@ namespace ClashHorizon.Game
         static readonly Vector2[] q = new Vector2[4], uv = new Vector2[4];
 
         // Frame `frame` with its anchor at `at`, size world units per pixel, turned by rot and mirrored by flip.
-        public static bool DrawFrame(string name, int frame, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f)
+        public static bool DrawFrame(string name, int frame, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f,
+                                     Color32? tint = null)
         {
             var F = Of(name);
             if (F == null || alpha <= 0.0f) return F != null;
@@ -90,18 +91,21 @@ namespace ClashHorizon.Game
             float cx = i % cols * I.fw, cy = i / cols * I.fh;
             float u0 = cx / tw, u1 = (cx + I.fw) / tw, v0 = cy / th, v1 = (cy + I.fh) / th;
             uv[0] = new Vector2(u0, v0); uv[1] = new Vector2(u1, v0); uv[2] = new Vector2(u1, v1); uv[3] = new Vector2(u0, v1);
-            Rl.TexQuad(F.tex, q, uv, Rl.WithAlpha(Rl.WHITE, Math.Clamp(alpha, 0.0f, 1.0f)));
+            var col = tint ?? Rl.WHITE;
+            col.a = (byte)(col.a * Math.Clamp(alpha, 0.0f, 1.0f));
+            Rl.TexQuad(F.tex, q, uv, col);
             return true;
         }
 
         // The effect t seconds in: looped, or held on its last frame.
-        public static bool Draw(string name, float t, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f)
+        public static bool Draw(string name, float t, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f,
+                                Color32? tint = null)
         {
             var F = Of(name);
             if (F == null) return false;
             int frame = (int)MathF.Floor(MathF.Max(0.0f, t) * F.info.fps);
             frame = F.info.loop ? frame % F.info.frames : Math.Min(frame, F.info.frames - 1);
-            return DrawFrame(name, frame, at, size, rot, flip, alpha);
+            return DrawFrame(name, frame, at, size, rot, flip, alpha, tint);
         }
 
         static readonly (string name, float grow)[] kGrow = { ("pfx_jump", 1.05f), ("pfx_airjump", 1.05f), ("pfx_land", 1.05f),

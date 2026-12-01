@@ -6,7 +6,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // render_stages.cpp: each arena is painted pictures, a backdrop and one per platform kind.
-    // shortcut: whole platform pictures only (drawRows part 0); the front cuts, rain, lamps and lights come with the effects (P3 step G).
+    // shortcut: whole platform pictures only (drawRows part 0); the front cuts, rain, lamps and lights come with the effects (P3 step G2).
     public static class StageArt
     {
         // The picture row a solid, thin or small platform's top lies on, and a solid picture's painted rim past its ends.
