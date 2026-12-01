@@ -161,6 +161,34 @@ namespace ClashHorizon.Game
             GL.End();
         }
 
+        // DrawTexturePro with origin {0, 0} and rotation 0: corners TL, BL, BR, TR.
+        // shortcut: no flip (a negative source width); stage pictures never flip, add it when a caller does.
+        public static void DrawTexturePro(Texture t, Rect src, Rect dst, Color32 tint)
+        {
+            float w = t.width, h = t.height, x1 = (float)(dst.x + dst.width), y1 = (float)(dst.y + dst.height);
+            float u0 = src.x / w, v0 = src.y / h, u1 = (float)(src.x + src.width) / w, v1 = (float)(src.y + src.height) / h;
+            TexQuad(t, new[] { new Vector2(dst.x, dst.y), new Vector2(dst.x, y1), new Vector2(x1, y1), new Vector2(x1, dst.y) },
+                    new[] { new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0) }, tint);
+        }
+
+        // GetCameraMatrix2D without rotation, on the modelview like rlgl: screen = world * zoom + (offset - target * zoom).
+        public static void BeginMode2D(Camera2D c)
+        {
+            var m = Matrix4x4.identity;
+            m.m00 = m.m11 = c.zoom;
+            m.m03 = (float)((float)(-c.target.x * c.zoom) + c.offset.x);
+            m.m13 = (float)((float)(-c.target.y * c.zoom) + c.offset.y);
+            GL.PushMatrix();
+            GL.MultMatrix(m);
+            dirty = true;  // the next draw sets its pass again under the new matrix
+        }
+
+        public static void EndMode2D()
+        {
+            GL.PopMatrix();
+            dirty = true;
+        }
+
         // Puts the frame on screen; call from OnGUI.
         // shortcut: stretches to the window, letterbox when windows of another ratio matter.
         public static void Show(RenderTexture rt)

@@ -48,6 +48,7 @@ namespace ClashHorizon.Game
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
+            if (match != null) match.Draw();
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)

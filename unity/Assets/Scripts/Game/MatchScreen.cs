@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: CPUs only, no pause, audio, callouts, fx, HUD or drawing yet; P3 steps B to H add them.
+    // shortcut: CPUs only, no pause, audio, callouts, fx or HUD, and only the stage drawn so far; P3 steps C to H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -139,6 +139,15 @@ namespace ClashHorizon.Game
                 target = new Vector2(camPos.x, camPos.y),
                 zoom = camZoom,
             };
+        }
+
+        // match_screen.cpp drawWorld. shortcut: the stage only so far; the fighters (P3 step C), effects and HUD come with their steps.
+        public void Draw()
+        {
+            Render.DrawBackground(m.Stage(), camPos);
+            Rl.BeginMode2D(Camera());
+            Render.DrawPlatforms(m);
+            Rl.EndMode2D();
         }
     }
 }
