@@ -30,7 +30,7 @@ namespace ClashHorizon.Game
             return t;
         }
 
-        static bool PictureSize(string name, out float w, out float h)
+        public static bool PictureSize(string name, out float w, out float h)
         {
             var t = Picture(name);
             w = t != null ? t.width : 0.0f;

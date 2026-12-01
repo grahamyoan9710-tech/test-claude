@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause, audio, callouts or fx, and only the stage, fighters and HUD drawn so far; P3 steps F to H add them.
+    // shortcut: no pause, audio, callouts or fx yet; P3 steps G and H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -147,7 +147,7 @@ namespace ClashHorizon.Game
             };
         }
 
-        // match_screen.cpp drawWorld. shortcut: no items, projectiles or effects yet; they come with their steps.
+        // match_screen.cpp drawWorld + drawOverlay. shortcut: no effects, beams or foreground yet (P3 step G).
         public void Draw()
         {
             ++shown;
@@ -155,6 +155,8 @@ namespace ClashHorizon.Game
             Render.DrawBackground(m.Stage(), camPos);
             Rl.BeginMode2D(cam);
             Render.DrawPlatforms(m);
+            Render.DrawOrb(m, time);
+            Render.DrawItems(m, time);
             // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 2; ++pass)
@@ -169,11 +171,13 @@ namespace ClashHorizon.Game
                 Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.6f * k));
                 Render.DrawFighter(m.fighters[star], m, time);
             }
+            Render.DrawProjectiles(m, time);
             Rl.EndMode2D();
             Rl.BeginMode2D(cam);
             Render.DrawFighterTags(m);
             Rl.EndMode2D();
             Render.DrawOffscreenBubbles(m, cam, time);
+            Render.DrawItemPrompts(m, cam, time);
             Render.DrawHud(m, hitAge, time);
             Render.DrawCountdown(m, shown / 60.0f);
         }

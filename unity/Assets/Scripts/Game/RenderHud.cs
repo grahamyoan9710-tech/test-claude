@@ -6,7 +6,7 @@ using static ClashHorizon.Game.Ui;
 namespace ClashHorizon.Game
 {
     // render_hud.cpp: the fighters' cards, the off-screen bubbles and the countdown.
-    // shortcut: no orb banner, weapon slots or action prompts yet; they come with the items (P3 step F) and the menus (P4).
+    // shortcut: no action prompts yet; they come with the menus (P4).
     public static partial class Render
     {
         // "GO!" slams the camera as the fight starts.
@@ -28,6 +28,23 @@ namespace ClashHorizon.Game
         // The damage warms up as in Smash: white, then yellow, orange, red and a deep red.
         static Color32 Heat(float p) => p < 30 ? Rl.WHITE : p < 60 ? new Color32(255, 233, 168, 255) : p < 100 ? new Color32(255, 179, 107, 255)
                                       : p < 150 ? new Color32(255, 107, 74, 255) : new Color32(229, 35, 58, 255);
+
+        // The Clash Orb's banner, top centre, while it is in play: the orb, when it leaves, its life in ten bars.
+        static void OrbBanner(Match m, float time)
+        {
+            var o = m.orb;
+            if (!o.active) return;
+            const float w = 236.0f, h = 46.0f, y = 14.0f;
+            float x = (Rl.kScreenW - w) * 0.5f;
+            Rl.DrawRectangleRec(x, y, w, h, Rl.WithAlpha(kNight, 0.82f));
+            DrawClashOrb(new Vector2(x + 27, y + h * 0.5f), 9.5f, time, 1);
+            float tx = x + 54, lw = Caps("CLASH ORB", tx, y + 17, 11, 0.3f, kSilver);
+            int left = Math.Max(1, (o.life + 59) / 60);
+            Common.DrawText($"part dans {left} s", tx + lw + 10, Common.CapsY(y + 17, 13, FontKind.Body), 13, kMist, FontKind.Body);
+            int lit = (int)MathF.Ceiling(MathF.Max(0.0f, o.hp) / 4.0f);  // 40 PV: 4 a bar
+            for (int i = 0; i < 10; ++i)
+                Rl.DrawRectangleRec(tx + i * 15.2f, y + 30, 13.2f, 5, i < lit ? (o.flash > 0 ? Rl.WHITE : kBlue) : Rl.WithAlpha(kSilver, 0.16f));
+        }
 
         // "ULTIME PRÊT": Éclat with night capitals, a rim breathing out of it; returns its left edge.
         static float UltBadge(float right, float bottom, float time)
@@ -151,6 +168,34 @@ namespace ClashHorizon.Game
             while (em > 10.0f && CondWidth(nick, em, 0.06f) > 144.0f) em -= 0.5f;
             Cond(nick, L + 98, T + 98 - 0.42f * em, em, 0.06f, Rl.WithAlpha(dead ? kDim : kSilver, a));
 
+            // The weapons taken, top right (the one in hand first, rimmed); its special's cooldown over it
+            float wx = L + 248;
+            if (!dead)
+                for (int ws = 0; ws < 2; ++ws)
+                {
+                    int slot = ws == 0 ? f.weapon : f.weapon ^ 1;
+                    if (slot < 0 || ((f.weapons >> slot) & 1) == 0) continue;
+                    float bx = wx - 26, by = T + 1;
+                    Rl.DrawRectangleRec(bx, by, 26, 26, Rl.WithAlpha(kNight, (ws == 0 ? 0.78f : 0.5f) * a));
+                    if (ws == 0) Rl.DrawRectangleLinesEx(bx, by, 26, 26, 1.5f, Rl.WithAlpha(line, a));
+                    DrawWeaponIcon(f.def, slot, new Vector2(bx + 13, by + 13), 20.0f, (ws == 0 ? 1.0f : 0.45f) * a);
+                    var sp = f.MoveDef(MoveId.NSpecial);
+                    if (ws == 0 && sp.cooldown > 0 && f.moveCooldown[MoveId.NSpecial] > 0)  // its special recharging
+                    {
+                        Rl.DrawRectangleRec(bx, by, 26, 26, Rl.WithAlpha(kNight, 0.65f * a));
+                        string sec = ((f.moveCooldown[MoveId.NSpecial] + 59) / 60).ToString();
+                        Common.DrawText(sec, bx + (26 - Common.TextWidth(sec, 14, FontKind.Body)) * 0.5f, Common.CapsY(by + 13, 14, FontKind.Body), 14,
+                                        Rl.WithAlpha(kSilver, a), FontKind.Body);
+                    }
+                    else if (ws == 0 && sp.charges > 1 && f.moveUses[MoveId.NSpecial] > 0)  // uses left in a row
+                    {
+                        string uses = (sp.charges - f.moveUses[MoveId.NSpecial]).ToString();
+                        Common.DrawText(uses, bx + 26 - Common.TextWidth(uses, 11, FontKind.Body) - 2, Common.CapsY(by + 26 - 7, 11, FontKind.Body), 11,
+                                        Rl.WithAlpha(kSilver, a), FontKind.Body);
+                    }
+                    wx -= 30;
+                }
+
             // The Clash Orb's prize, over the card. shortcut: no button prompt beside the badge until the devices (P4).
             if (f.finalSmash && !dead) UltBadge(L + 248, T - 4, time);
         }
@@ -158,6 +203,7 @@ namespace ClashHorizon.Game
         // The cards along the bottom; hitAge is the frames since each port's card took a hit.
         public static void DrawHud(Match m, int[] hitAge, float time)
         {
+            OrbBanner(m, time);
             int n = m.fighters.Count, i = 0;
             float gap = n <= 2 ? 88.0f : n == 3 ? 24.0f : 12.0f;
             float x = (Rl.kScreenW - (n * 260.0f + (n - 1) * gap)) * 0.5f + 20.0f;

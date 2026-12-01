@@ -223,6 +223,16 @@ namespace ClashHorizon.Game
             GL.End();
         }
 
+        // ui::quad / vfx::quad with a colour per corner: triangles (a, b, c) and (a, c, d).
+        public static void Quad4(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 ca, Color32 cb, Color32 cc, Color32 cd)
+        {
+            Use(null);
+            GL.Begin(GL.TRIANGLES);
+            V(a.x, a.y, ca); V(b.x, b.y, cb); V(c.x, c.y, cc);
+            V(a.x, a.y, ca); V(c.x, c.y, cc); V(d.x, d.y, cd);
+            GL.End();
+        }
+
         // An rlgl quad: corners q in draw order, uv in raylib's top-down texture space.
         public static void TexQuad(Texture t, Vector2[] q, Vector2[] uv, Color32 c, bool font = false)
         {

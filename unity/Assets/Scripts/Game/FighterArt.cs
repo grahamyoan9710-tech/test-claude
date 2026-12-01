@@ -43,7 +43,7 @@ namespace ClashHorizon.Game
         static string index;
         static string[] names;
 
-        static string SpriteIndex() => index ??= Resources.Load<TextAsset>("Sprites/sheets").text;
+        internal static string SpriteIndex() => index ??= Resources.Load<TextAsset>("Sprites/sheets").text;
 
         static string HeroKey(Hero h)
         {
@@ -185,6 +185,14 @@ namespace ClashHorizon.Game
         {
             var S = Ok(d, a);
             return S == null ? 0.0f : (float)((float)(S.drop * d.height) / S.pxPerH);
+        }
+
+        // fighter_art.cpp pixelScale: world units per pixel of the fighter's clips
+        public static float PixelScale(CharacterDef d)
+        {
+            var A = ClipsOf(d.hero);
+            if (A != null) foreach (var S in A.sheets) if (S.ok) return d.height / S.pxPerH;
+            return d.height / 170.0f;  // no clips: the effects' old scale
         }
 
         public static int SheetLastAir(CharacterDef d, int sheet) => Ok(d, sheet)?.lastAir ?? -1;

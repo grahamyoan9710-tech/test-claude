@@ -4,7 +4,7 @@ using static ClashHorizon.Core.MathUtil;
 
 namespace ClashHorizon.Game
 {
-    // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type helpers so far; the rest of the UI comes with the menus (P4).
+    // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type and shape helpers so far; the rest of the UI comes with the menus (P4).
     public static class Ui
     {
         static float At(float u, float a, float b)  // 3a·u(1-u)² + 3b·u²(1-u) + u³, rounded at each step as in C++
@@ -56,7 +56,55 @@ namespace ClashHorizon.Game
         public static readonly Color32 kNight = new Color32(3, 5, 15, 255), kSilver = new Color32(238, 242, 250, 255),
             kDim = new Color32(93, 106, 142, 255), kSplitR = new Color32(255, 79, 79, 255), kSplitB = new Color32(79, 155, 255, 255),
             kCpuTag = new Color32(201, 205, 212, 255), kBlue = new Color32(111, 227, 255, 255);
+        public static readonly Color32 kMist = new Color32(163, 174, 203, 255), kInk = new Color32(23, 23, 58, 255),
+            kCream = new Color32(255, 243, 230, 255), kRed = new Color32(255, 96, 82, 255), kRedDark = new Color32(168, 34, 44, 255);
         public const float kLean = 153.0f / 720.0f;
+
+        public static Rect Grow(Rect r, float px) => new Rect(r.x - px, r.y - px, r.width + 2 * px, r.height + 2 * px);
+
+        // A box leaning by s px, filled top to bottom.
+        public static void Slanted(Rect r, float s, Color32 top, Color32 bottom) =>
+            Rl.Quad4(new Vector2(r.x + s, r.y), new Vector2(r.x + r.width, r.y), new Vector2(r.x + r.width - s, r.y + r.height),
+                     new Vector2(r.x, r.y + r.height), top, top, bottom, bottom);
+
+        public static void SlantedOutline(Rect r, float s, float t, Color32 c)
+        {
+            var p = new[] { new Vector2(r.x + s, r.y), new Vector2(r.x + r.width, r.y), new Vector2(r.x + r.width - s, r.y + r.height),
+                            new Vector2(r.x, r.y + r.height) };
+            for (int i = 0; i < 4; ++i)
+            {
+                Rl.DrawLineEx(p[i], p[(i + 1) % 4], t, c);
+                Rl.DrawCircleV(p[i], t * 0.5f, c);
+            }
+        }
+
+        static readonly float[] kHorizonStops = { 0.0f, 0.18f, 0.5f, 0.82f, 1.0f };
+
+        // The cream line that fades out at both ends.
+        public static void HorizonLine(float x0, float x1, float y, float thick, float a = 1.0f)
+        {
+            if (x1 <= x0) return;
+            Color32 C(float k) => Rl.WithAlpha(kCream, k);
+            var cols = new[] { C(0.0f), C(0.8f * a), C(a), C(0.8f * a), C(0.0f) };
+            float y0 = y - thick * 0.5f, y1 = y + thick * 0.5f;
+            for (int i = 0; i < 4; ++i)
+            {
+                float l = x0 + (x1 - x0) * kHorizonStops[i], r = x0 + (x1 - x0) * kHorizonStops[i + 1];
+                Rl.Quad4(new Vector2(l, y0), new Vector2(r, y0), new Vector2(r, y1), new Vector2(l, y1), cols[i], cols[i + 1], cols[i + 1], cols[i]);
+            }
+        }
+
+        // The four-pointed star: points of r, waists of r·waist.
+        public static void Spark(Vector2 c, float r, float rot, Color32 col, float waist = 0.2f)
+        {
+            var p = new Vector2[8];
+            for (int i = 0; i < 8; ++i)
+            {
+                float a = rot + i * MathF.PI / 4.0f - MathF.PI / 2.0f, q = i % 2 == 0 ? r : r * waist * 1.41f;
+                p[i] = new Vector2(c.x + MathF.Cos(a) * q, c.y + MathF.Sin(a) * q);
+            }
+            for (int i = 0; i < 8; ++i) Rl.DrawTriangle(c, p[i], p[(i + 1) % 8], col);
+        }
         public enum Face { Cond, Wide, Exo }
 
         // A slab leaning like the blade, from y0 to y1.

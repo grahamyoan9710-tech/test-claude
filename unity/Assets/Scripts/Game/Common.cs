@@ -15,6 +15,21 @@ namespace ClashHorizon.Game
         public static Color32 TeamColor(int team) => team == 1 ? kPorts[1] : kPorts[0];
         public static Color32 SlotColor(Fighter f) => f.inTeam ? TeamColor(f.team) : PortColor(f.port);
 
+        // An element's colour: its weapons' rings, its hit sparks.
+        public static Color32 HitFxColor(HitFx f) => f switch
+        {
+            HitFx.Fire => new Color32(255, 120, 40, 255), HitFx.Electric => new Color32(120, 230, 255, 255),
+            HitFx.Slash => new Color32(210, 230, 255, 255), HitFx.Dark => new Color32(150, 70, 220, 255),
+            HitFx.Magic => new Color32(255, 130, 220, 255), HitFx.Shadow => new Color32(150, 90, 230, 255),
+            HitFx.Ice => new Color32(140, 210, 255, 255), HitFx.Star => new Color32(190, 140, 255, 255),
+            HitFx.Water => new Color32(60, 170, 240, 255), HitFx.Rose => new Color32(245, 100, 170, 255),
+            HitFx.Lightning => new Color32(240, 50, 60, 255), HitFx.Light => new Color32(255, 226, 140, 255),
+            HitFx.Wind => new Color32(80, 220, 190, 255), HitFx.Arcane => new Color32(170, 110, 240, 255),
+            HitFx.Sand => new Color32(230, 180, 70, 255), HitFx.Blood => new Color32(200, 30, 44, 255),
+            HitFx.Moon => new Color32(130, 100, 230, 255), HitFx.Sun => new Color32(255, 190, 70, 255),
+            HitFx.Nature => new Color32(90, 210, 140, 255), _ => new Color32(255, 234, 190, 255),
+        };
+
         public static Color32 MixColor(Color32 a, Color32 b, float t)
         {
             t = Math.Clamp(t, 0.0f, 1.0f);
