@@ -1,5 +1,5 @@
 {
     "name": "ClashHorizon.Game",
     "rootNamespace": "ClashHorizon.Game",
-    "references": ["ClashHorizon.Core"]
+    "references": ["ClashHorizon.Core", "Unity.InputSystem"]
 }

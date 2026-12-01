@@ -4,15 +4,16 @@ using System.Globalization;
 using System.IO;
 using ClashHorizon.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // shortcut: only --screen anim and --demo so far; the other screens and options come with their phases.
+    // A plain launch plays: P1 (keyboard or pad) against a CPU. shortcut: only --screen anim and --demo besides; the menus and options come with P4.
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
-        int quitAfter = -1, frames, tab, stage = -1;
+        int quitAfter = -1, frames, tab, stage = -1, humans;
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
@@ -36,7 +37,12 @@ namespace ClashHorizon.Game
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
             }
-            if (screen == "match") match = new MatchScreen(DemoConfig(fighters, stage));
+            if (screen == "")
+            {
+                screen = "match";
+                humans = 1;
+            }
+            if (screen == "match") NewMatch();
             rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
         }
 
@@ -44,6 +50,11 @@ namespace ClashHorizon.Game
         {
             ++frames;  // like frames_ in app.cpp: quit at the end of frame quitAfter
             time += 1.0f / 60.0f;
+            if (humans > 0 && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            {
+                Array.Reverse(fighters);  // shortcut: Tab swaps the two characters and starts over, until the character select (P4)
+                NewMatch();
+            }
             if (match != null) StepMatch();
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
@@ -56,12 +67,15 @@ namespace ClashHorizon.Game
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
         }
 
-        // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage
-        public static MatchConfig DemoConfig(int[] fighters, int stage)
+        void NewMatch() => match = new MatchScreen(DemoConfig(fighters, stage, humans));
+
+        // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
+        // The first `humans` slots are players; their CPU opponents get the settings' default level, 5.
+        public static MatchConfig DemoConfig(int[] fighters, int stage, int humans = 0)
         {
             var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1 };
             for (int i = 0; i < 4 && i < fighters.Length; ++i)
-                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), true, 9 - i, i / 2);
+                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), i >= humans, humans > 0 ? 5 : 9 - i, i / 2);
             return cfg;
         }
 
@@ -77,8 +91,12 @@ namespace ClashHorizon.Game
                 steps = Math.Min((int)(stepClock + 1e-3f), 8);
                 stepClock = Math.Min(stepClock - steps, 1.0f);
             }
-            // shortcut: a finished match stays on its last frame until the menus (P4)
-            for (int k = 0; k < steps && match.Update() == MatchScreen.Result.Running; ++k) { }
+            for (int k = 0; k < steps; ++k)
+                if (match.Update() == MatchScreen.Result.Finished)
+                {
+                    NewMatch();  // shortcut: straight into a new match, no results screen until the menus (P4)
+                    break;
+                }
         }
 
         void OnGUI() => Rl.Show(rt);

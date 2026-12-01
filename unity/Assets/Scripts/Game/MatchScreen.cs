@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: CPUs only, no pause, audio, callouts, fx or HUD, and only the stage and fighters drawn so far; P3 steps D to H add them.
+    // shortcut: no pause, audio, callouts, fx or HUD, and only the stage and fighters drawn so far; P3 steps E to H add them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -53,7 +53,7 @@ namespace ClashHorizon.Game
         {
             Array.Clear(inputs, 0, inputs.Length);
             foreach (var f in m.fighters)
-                if (f.cpu) inputs[f.port] = brains[f.id].Think(m, f.id);  // shortcut: no human until the controls (P3 step D)
+                inputs[f.port] = f.cpu ? brains[f.id].Think(m, f.id) : Controls.Read(f.port);  // shortcut: no maskHeld until the menus (P4)
             m.Step(inputs);
         }
 

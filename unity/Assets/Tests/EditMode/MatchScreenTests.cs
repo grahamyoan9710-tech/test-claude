@@ -39,6 +39,24 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(1, GameMain.DemoConfig(new[] { 0, 1 }, -1).stage);  // the old demo's default stage
         }
 
+        // a plain launch: P1 plays against a CPU of the settings' default level
+        [Test]
+        public void DemoConfig_HumansPlayTheFirstSlots()
+        {
+            MatchConfig c = GameMain.DemoConfig(new[] { 0, 1 }, -1, 1);
+            Assert.IsFalse(c.slots[0].cpu);
+            Assert.IsTrue(c.slots[1].cpu && c.slots[1].level == 5);
+        }
+
+        // controls.cpp deadzone: nothing inside the inner ring, full tilt from the outer one, a ramp between
+        [Test]
+        public void Deadzone_RampsFromInnerToOuter()
+        {
+            Assert.AreEqual(0.0f, Controls.Deadzone(0.2f, 0.0f, 0.22f).x);
+            Assert.AreEqual(1.0f, Controls.Deadzone(0.0f, -0.95f, 0.22f).Len(), 1e-5f);
+            Assert.AreEqual((0.6f - 0.22f) / (0.92f - 0.22f), Controls.Deadzone(0.6f, 0.0f, 0.22f).x, 1e-5f);
+        }
+
         [Test]
         public void Camera_SnapFramesBothFighters()
         {
