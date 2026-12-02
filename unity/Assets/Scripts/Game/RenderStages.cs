@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using ClashHorizon.Core;
+using UnityEngine;
+using static ClashHorizon.Core.MathUtil;
+
+namespace ClashHorizon.Game
+{
+    // render_stages.cpp: each arena is painted pictures, a backdrop and one per platform kind.
+    // shortcut: whole platform pictures only (drawRows part 0); the front cuts, rain, lamps and lights come with the effects (P3 step G2).
+    public static class StageArt
+    {
+        // The picture row a solid, thin or small platform's top lies on, and a solid picture's painted rim past its ends.
+        struct Arena { public string key; public float solidTop, thinTop, smallTop, edge; }
+        static readonly Arena[] kArenas =  // by StageTheme
+        {
+            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9 },
+            new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72 },
+            new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12 },
+            new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125 },
+            new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10 },
+        };
+        static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
+
+        public struct Placed { public string name; public float top, l, k, w, h; public bool small; }
+
+        // fighter_art.cpp pictureOf: loaded once; null when the arena paints no such part
+        public static Texture2D Picture(string name)
+        {
+            if (!pictures.TryGetValue(name, out var t)) pictures[name] = t = Resources.Load<Texture2D>("Sprites/" + name);
+            return t;
+        }
+
+        public static bool PictureSize(string name, out float w, out float h)
+        {
+            var t = Picture(name);
+            w = t != null ? t.width : 0.0f;
+            h = t != null ? t.height : 0.0f;
+            return t != null;
+        }
+
+        static string PictureName(Arena a, string part) => "arena_" + a.key + "_" + part;
+
+        // A solid picture's painted rim hangs past the platform's ends; thin and small ones overhang 10 px a side.
+        public static bool Place(Platform p, StageTheme theme, out Placed o)
+        {
+            Arena a = kArenas[(int)theme];
+            o = default;
+            o.small = p.solid && p.rect.w < 300.0f && PictureSize(PictureName(a, "small"), out o.w, out o.h);
+            o.name = PictureName(a, o.small ? "small" : p.solid ? "solid" : "thin");
+            o.top = o.small ? a.smallTop : p.solid ? a.solidTop : a.thinTop;
+            if (!PictureSize(o.name, out o.w, out o.h)) return false;
+            if (p.solid && !o.small)
+            {
+                o.k = (float)(p.rect.w / (float)(o.w - (float)(2.0f * a.edge)));
+                o.l = (float)(p.rect.x - (float)(a.edge * o.k));
+            }
+            else
+            {
+                o.k = (float)((float)(p.rect.w + 20.0f) / o.w);
+                o.l = (float)(p.rect.x - 10.0f);
+            }
+            return true;
+        }
+
+        // The sky covers the screen and 40 px more each side, so the parallax never shows its edge.
+        public static void DrawBackground(StageTheme theme, float skyX, float skyY)
+        {
+            string name = PictureName(kArenas[(int)theme], "bg");
+            if (!PictureSize(name, out float w, out float h)) return;
+            const float bw = Rl.kScreenW + 80.0f, bh = Rl.kScreenH + 80.0f;
+            float k = Maxf(bw / w, bh / h), kw = (float)(w * k), kh = (float)(h * k);
+            Rl.DrawTexturePro(Picture(name), new UnityEngine.Rect(0, 0, w, h),
+                              new UnityEngine.Rect((float)(skyX + (float)((float)(bw - kw) * 0.5f)), (float)(skyY + (float)((float)(bh - kh) * 0.5f)), kw, kh), Rl.WHITE);
+        }
+
+        // Scaled as a whole, its proportions kept (stretched pixel art smears).
+        public static void DrawPlatform(Platform p, StageTheme theme)
+        {
+            if (!Place(p, theme, out var pl)) return;
+            Rl.DrawTexturePro(Picture(pl.name), new UnityEngine.Rect(0, 0, pl.w, pl.h),
+                              new UnityEngine.Rect(pl.l, (float)(p.rect.y + (float)(-pl.top * pl.k)), (float)(pl.w * pl.k), (float)(pl.h * pl.k)), Rl.WHITE);
+        }
+    }
+}

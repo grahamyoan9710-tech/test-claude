@@ -1,0 +1,231 @@
+using System;
+using ClashHorizon.Core;
+using UnityEngine;
+
+namespace ClashHorizon.Game
+{
+    // render_fighter.cpp drawFighter and its animation clock.
+    // shortcut: generated clips only (their pose needs no springs, jelly or cloth); the effects' light on the fighter
+    // comes with the stage lights (P3 step G3). Afterimages and smears stay off, as in the old game.
+    public static partial class Render
+    {
+        // render_fighter.cpp Anim, the fields a clip uses. The clock stops in hit-stop and in another's final smash freeze.
+        public sealed class Anim { public int frame = -1, move = -1; public FState state; public float clock; public Pose pose; }
+        static readonly Anim[] anims = { new Anim(), new Anim(), new Anim(), new Anim() };
+        static Match animMatch;
+
+        // animFor: a new match, a rewind or a gap of 20 frames starts over; otherwise one step per drawn frame
+        public static Anim AnimFor(Fighter f, Match m)
+        {
+            if (animMatch != m)
+            {
+                animMatch = m;
+                foreach (var x in anims) x.frame = -1;
+            }
+            var a = anims[f.id & 3];
+            if (a.frame < 0 || m.frame < a.frame || m.frame > a.frame + 20)
+            {
+                a.clock = f.id * 0.37f;
+                a.pose = Pose.ComputePose(f, m, a.clock);
+            }
+            else if (m.frame > a.frame)
+            {
+                bool frozen = f.hitlag > 0 || (m.freezeTimer > 0 && m.freezeOwner != f.id);
+                bool changed = f.state != a.state || f.move != a.move;
+                if (frozen && !changed)  // hit-stop: hold the pose
+                {
+                    a.frame = m.frame;
+                    return a;
+                }
+                if (!frozen) a.clock += 1.0f / 60.0f;
+                a.pose = Pose.ComputePose(f, m, a.clock);
+            }
+            else return a;  // drawn again on the same frame
+            a.frame = m.frame;
+            a.state = f.state;
+            a.move = f.move;
+            return a;
+        }
+
+        public static void DrawFighter(Fighter f, Match m, float time)
+        {
+            if (!f.Active()) return;
+            Anim anim = AnimFor(f, m);
+            float at = anim.clock + f.id;  // animation time (stops in hit-stop)
+            bool usingFs = f.state == FState.Attack && f.move == MoveId.FinalSmash;
+            MoveDef mv = f.CurrentMove();
+
+            float alpha = 1.0f;
+            if (f.intangible > 0 && f.state != FState.LedgeHang && !usingFs) alpha = 0.6f;
+            if (f.invincible > 0) alpha = (m.frame / 4) % 2 != 0 ? 0.45f : 0.9f;
+            if (mv != null && mv.teleportFrame >= 0 && f.moveFrame >= mv.intangibleStart && f.moveFrame < mv.teleportFrame) alpha = 0.12f;
+
+            // A blow lights the victim up in its element; the tints stay light (a strong one flattens the clip).
+            Color32 flashCol = f.flashFx == HitFx.Normal ? Rl.WHITE : Common.MixColor(Common.HitFxGlow(f.flashFx), Rl.WHITE, 0.3f);
+            float flash = f.flash > 0 ? 0.45f * MathF.Min(1.0f, f.flash / 10.0f) : 0.0f;
+            if (mv != null)
+            {
+                if (f.charging)
+                {
+                    flashCol = new Color32(255, 235, 120, 255);
+                    flash = (float)(0.14f + (float)(0.1f * MathF.Sin((float)(time * 30.0f))));
+                }
+                else if (mv.counterStart >= 0 && !f.counterTriggered && f.moveFrame >= mv.counterStart && f.moveFrame < mv.counterEnd)
+                {
+                    flashCol = new Color32(130, 190, 255, 255);
+                    flash = (float)(0.18f + (float)(0.08f * MathF.Sin((float)(time * 25.0f))));
+                }
+                else if (mv.armorStart >= 0 && f.moveFrame >= mv.armorStart && f.moveFrame < mv.armorEnd)
+                {
+                    flashCol = new Color32(255, 150, 60, 255);
+                    flash = MathF.Max(flash, 0.2f);
+                }
+            }
+            if (usingFs)
+            {
+                flashCol = Common.MixColor(Common.HitFxGlow(Fx.HeroElement(f.def.hero)), Rl.WHITE, 0.3f);
+                flash = MathF.Max(flash, (float)(0.1f + (float)(0.04f * MathF.Sin((float)(at * 6.0f)))));
+            }
+
+            Vec2 feet = f.pos;
+            if (f.hitlag > 0 && f.state == FState.Hitstun)  // hit-stop: the blow shakes the victim along its launch
+            {
+                Vec2 d = f.kbVel.Len2() > 0.01f ? f.kbVel.Norm() : new Vec2(1.0f, 0.0f);
+                feet += d * (float)(MathF.Sin((float)(m.frame * 2.7f)) * MathF.Min(9.0f, (float)(2.0f + (float)(0.5f * f.hitlag))));
+            }
+            float H = f.def.height;
+            Vec2 c = f.Center();
+            Pose pose = anim.pose;
+
+            DrawGroundShadow(f, m, alpha);
+            if (f.state == FState.Respawn)
+            {
+                var ring = new Vector2((int)feet.x, (int)(feet.y + 6));
+                Rl.DrawEllipse(ring, 60, 12, Rl.WithAlpha(Common.SlotColor(f), 0.35f));
+                Rl.DrawEllipseLines(ring, 60, 12, Rl.WithAlpha(Rl.WHITE, 0.8f));
+                for (int i = 0; i < 3; ++i)
+                {
+                    float a = (float)(time * 2.0f + i * 2.1f);
+                    Rl.DrawCircleV(new Vector2((float)(feet.x + (float)(MathF.Cos(a) * 55.0f)), (float)((float)(feet.y + 6) + (float)(MathF.Sin(a) * 10.0f))),
+                                   4, Rl.WithAlpha(Rl.WHITE, 0.9f));
+                }
+            }
+
+            // drawFormAvatar: an awakened form's aura behind the fighter
+            FormDef fd = f.FormDef();
+            bool aura = fd != null && fd.aura != null && fd.aura.StartsWith("pfx_");
+            if (aura) FxArt.Draw(fd.aura, FxArt.LoopTime(fd.aura, at), new Vector2(f.pos.x, f.pos.y), FxArt.Size(fd.aura, f.def), 0.0f, f.facing < 0, 0.95f);
+            Vec2 Off(float ang, float r) => feet + new Vec2((float)(MathF.Cos(ang) * r), (float)(MathF.Sin(ang) * r));
+            if (f.finalSmash && !usingFs)  // the Clash Orb's prize: a white outline in a gold glow, everyone sees whom to flee
+            {
+                float beat = (float)(0.75f + (float)(0.25f * MathF.Sin((float)((float)(at * 2.0f * MathF.PI) / 1.4f))));
+                for (int i = 0; i < 16; ++i)
+                {
+                    float r = i < 8 ? 5.0f : 2.0f, ang = (float)((float)(i * MathF.PI) / 4.0f + (i < 8 ? 0.0f : MathF.PI / 8.0f));
+                    FighterArt.DrawCharacter(f.def, pose, Off(ang, r), f.facing, 1.0f, i < 8 ? (float)(alpha * 0.45f * beat) : alpha,
+                                             i < 8 ? Ui.kCream : Rl.WHITE, 1.0f, at);
+                }
+            }
+            if (aura)  // the form's rim light: a crisp line hugging the body over a soft glow, in the aura's colours
+            {
+                Hero h = f.def.hero;
+                int k = h == Hero.P01 ? 0 : h == Hero.P02 ? 1 : h == Hero.P03 ? 2 : h == Hero.P08 ? 3 : 4;
+                float beat = (float)(0.8f + (float)(0.2f * MathF.Sin((float)((float)(at * 2.0f * MathF.PI) / 1.2f))));
+                foreach (var (r, al, crisp) in kRimPasses)
+                    for (int i = 0; i < 8; ++i)
+                        FighterArt.DrawCharacter(f.def, pose, Off((float)(i * MathF.PI) / 4.0f, r), f.facing, 1.0f,
+                                                 (float)(alpha * al * (crisp ? 1.0f : beat)), crisp ? kRim[k, 1] : kRim[k, 0], 1.0f, at);
+            }
+            FighterArt.DrawCharacter(f.def, pose, feet, f.facing, 1.0f, alpha, flashCol, flash, at);
+
+            var cv = new Vector2(c.x, c.y);
+            if (f.state == FState.Shield || f.state == FState.ShieldStun)  // the bubble, smaller as it wears out (its rim 100 px out)
+            {
+                float r = (float)((float)(H * 0.62f) * (float)(0.35f + (float)(0.65f * f.shield / Fighter.kMaxShield)));
+                FxArt.Draw("pfx_shield", FxArt.LoopTime("pfx_shield", at), cv, r / 100.0f, 0.0f, false, 0.9f);
+            }
+            // sparkles all around during the ultimate, stars turning over the head of a dazed fighter
+            if (usingFs && FxArt.InfoOf("pfx_sparkle") is FxArt.Info I)
+                FxArt.Draw("pfx_sparkle", at, cv, (float)(1.5f * H) / I.fh, 0.0f, f.facing < 0, alpha);
+            if (f.state == FState.ShieldBreak && f.grounded && FxArt.InfoOf("pfx_stun_stars") is FxArt.Info J)
+                FxArt.Draw("pfx_stun_stars", at, new Vector2(c.x, (float)(c.y - (float)(H * 0.55f))), (float)(0.62f * H) / J.fw, 0.0f, false, alpha);
+        }
+
+        static readonly Color32[,] kRim =
+        {
+            { new Color32(138, 77, 255, 255), new Color32(201, 162, 255, 255) },  // 01 violet
+            { new Color32(92, 200, 240, 255), new Color32(216, 246, 255, 255) },  // 02 frost
+            { new Color32(232, 38, 26, 255), new Color32(255, 138, 61, 255) },    // 03 crimson
+            { new Color32(169, 212, 255, 255), new Color32(234, 245, 255, 255) }, // 08 white-blue
+            { new Color32(232, 52, 60, 255), new Color32(255, 138, 76, 255) },    // Hakuen blood red
+        };
+        static readonly (float r, float al, bool crisp)[] kRimPasses = { (6.0f, 0.16f, false), (4.0f, 0.32f, false), (2.0f, 1.0f, true) };
+
+        // A soft shadow on the ground under the fighter: darkest under the feet, fading out 480 px above it.
+        static void DrawGroundShadow(Fighter f, Match m, float alpha)
+        {
+            if (f.state == FState.LedgeHang || f.state == FState.Respawn) return;
+            float ground = 1e9f;
+            foreach (var p in m.platforms)
+            {
+                if (f.pos.x < p.rect.Left() - 4.0f || f.pos.x > p.rect.Right() + 4.0f || p.rect.Top() < f.pos.y - 4.0f) continue;
+                ground = MathF.Min(ground, p.rect.Top());
+            }
+            float h = ground - f.pos.y;
+            if (h > 480.0f) return;
+            float k = 1.0f - MathF.Max(0.0f, h) / 480.0f;
+            float rx = (float)(f.Width() * (float)(0.55f + (float)(0.45f * k))), ry = (float)(5.0f + (float)(3.5f * k));
+            Color32 col = Rl.WithAlpha(new Color32(44, 24, 18, 255), (float)((float)(0.62f * k) * alpha));
+            Rl.PushMatrix(Matrix4x4.TRS(new Vector3(f.pos.x, ground, 0.0f), Quaternion.identity, new Vector3(1.0f, ry / rx, 1.0f)));
+            Vfx.Ring(Vector2.zero, 0.0f, rx, col, Rl.WithAlpha(col, 0.0f));
+            Rl.PopMatrix();
+        }
+
+        // Height of a fighter's name tag; tags of fighters standing close together stack up.
+        static readonly float[] tagYs = new float[8];
+        // render_fighter.cpp ultStarPos / tagTop: the ultimate's spark sits over the name tag, which then rises.
+        public static Vec2 UltStarPos(Match m, int id) => new Vec2(m.fighters[id].pos.x, (float)(TagY(m, id) + 16.0f));
+        public static float TagTop(Match m, int id) => (float)(TagY(m, id) + (m.fighters[id].finalSmash ? -24.0f : 2.0f));
+
+        static float TagY(Match m, int id)
+        {
+            for (int i = 0; i <= id && i < m.fighters.Count && i < 8; ++i)
+            {
+                Fighter o = m.fighters[i];
+                float y = o.state == FState.Knockdown ? o.pos.y - o.Height() * 0.5f - 30.0f : o.pos.y - o.Height() - 36.0f;
+                for (bool moved = true; moved;)
+                {
+                    moved = false;
+                    for (int j = 0; j < i; ++j)
+                    {
+                        Fighter p = m.fighters[j];
+                        if (!p.Active() || p.state == FState.Grabbed) continue;
+                        if (MathF.Abs(p.pos.x - o.pos.x) < 56.0f && MathF.Abs(tagYs[j] - y) < 22.0f)
+                        {
+                            y = tagYs[j] - 24.0f;
+                            moved = true;
+                        }
+                    }
+                }
+                tagYs[i] = y;
+            }
+            return tagYs[Math.Min(id, 7)];
+        }
+
+        // shortcut: the tags are always on until the settings (P4).
+        public static void DrawFighterTags(Match m)
+        {
+            if (m.freezeTimer > 0) return;  // no tags during an ultimate cinematic
+            foreach (var f in m.fighters)
+            {
+                if (!f.Active() || f.state == FState.Grabbed) continue;
+                // « Prestige »: the tag in the player's colour (a CPU's grey), a short stem under it pointing at the head
+                Color32 pc = f.cpu && !f.inTeam ? Ui.kCpuTag : Common.SlotColor(f);
+                string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
+                float top = TagTop(m, f.id), w = Ui.CapsWidth(tag, 15, 0.08f);
+                Ui.Caps(tag, f.pos.x - w * 0.5f, top + 8, 15, 0.08f, pc);
+                if (!f.finalSmash) Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
+            }
+        }
+    }
+}

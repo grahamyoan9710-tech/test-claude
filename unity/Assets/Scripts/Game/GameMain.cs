@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using ClashHorizon.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ClashHorizon.Game
+{
+    // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
+    // A plain launch plays: P1 (keyboard or pad) against a CPU. shortcut: only --screen anim and --demo besides; the menus and options come with P4.
+    public class GameMain : MonoBehaviour
+    {
+        const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
+        int quitAfter = -1, frames, tab, stage = -1, humans, pauseAt = -1;
+        string screen = "";
+        float time, stepClock;
+        int[] fighters = { 0, 1 };
+        MatchScreen match;
+        ResultsScreen results;
+        readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
+        RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
+
+        static int Int(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 0;  // atoi
+
+        void Awake()
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 1; i < args.Length; ++i)
+            {
+                string a = args[i];
+                if (a == "--screen" && i + 1 < args.Length) screen = args[++i];
+                else if (a == "--tab" && i + 1 < args.Length) tab = Int(args[++i]);
+                else if (a == "--quit-after" && i + 1 < args.Length) quitAfter = Int(args[++i]);
+                else if (a == "--shot" && i + 2 < args.Length) { shots.Add((Int(args[i + 1]), args[i + 2])); i += 2; }
+                else if (a == "--demo") screen = "match";
+                else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
+                else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
+                else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
+            }
+            if (screen == "")
+            {
+                screen = "match";
+                humans = 1;
+            }
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
+            Audio.Init(gameObject);
+            Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
+            if (screen == "match") NewMatch();
+            if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
+            {
+                humans = 1;
+                NewMatch();
+                for (int k = 0; k < 216000 && match.Update(false) != MatchScreen.Result.Finished; ++k) { }
+                results = new ResultsScreen(match);
+                match = null;
+            }
+            rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+        }
+
+        void Update()
+        {
+            ++frames;  // like frames_ in app.cpp: quit at the end of frame quitAfter
+            time += 1.0f / 60.0f;
+            Controls.UpdatePads();
+            Ui.NewFrame();
+            if (frames == pauseAt && match != null) match.ForcePause();
+            if (humans > 0 && match != null && !match.Paused && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            {
+                Array.Reverse(fighters);  // shortcut: Tab swaps the two characters and starts over, until the character select (P4)
+                NewMatch();
+            }
+            if (match != null) StepMatch();
+            else if (results != null)
+            {
+                int b = results.Update(Controls.ReadMenuNav());
+                if (b >= 0)  // shortcut: the buttons replay at once, no character or arena select until the menus (P4)
+                {
+                    if (b == 1) Array.Reverse(fighters);
+                    if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
+                    results = null;
+                    NewMatch();
+                }
+            }
+            Rl.BeginTextureMode(rt);
+            Rl.ClearBackground(Rl.BLACK);
+            Rl.BeginBlendMode(Rl.Blend.Frame);
+            if (match != null) match.Draw();
+            if (results != null) results.Draw(time);
+            if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
+            Rl.EndTextureMode();
+            foreach (var (frame, path) in shots)
+                if (frame == frames) SaveFrame(path);
+            if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
+        }
+
+        void NewMatch() => match = new MatchScreen(DemoConfig(fighters, stage, humans));
+
+        // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
+        // The first `humans` slots are players; their CPU opponents get the settings' default level, 5.
+        public static MatchConfig DemoConfig(int[] fighters, int stage, int humans = 0)
+        {
+            var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1 };
+            for (int i = 0; i < 4 && i < fighters.Length; ++i)
+                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), i >= humans, humans > 0 ? 5 : 9 - i, i / 2);
+            return cfg;
+        }
+
+        // app.cpp: 60 steps per second of real time whatever the frame rate (up to 8 a frame); a --shot run steps once a frame
+        void StepMatch()
+        {
+            int steps = 1;
+            if (shots.Count == 0 && !match.Paused)  // the pause runs once a frame, the step clock waits
+            {
+                float dt = Math.Min(Time.unscaledDeltaTime, 0.25f);
+                if (Math.Abs(dt - 1.0f / 60.0f) < 0.002f) dt = 1.0f / 60.0f;  // a 60 Hz frame is exactly one step: no judder
+                stepClock += dt * 60.0f;
+                steps = Math.Min((int)(stepClock + 1e-3f), 8);
+                stepClock = Math.Min(stepClock - steps, 1.0f);
+            }
+            for (int k = 0; k < steps; ++k)
+            {
+                var r = match.Update(k > 0);
+                if (r == MatchScreen.Result.Finished)
+                {
+                    results = new ResultsScreen(match);
+                    match = null;
+                    break;
+                }
+                if (r == MatchScreen.Result.Quit)
+                {
+                    NewMatch();  // shortcut: quit replays, no menus (OPTIONS does nothing) until P4
+                    break;
+                }
+                if (match.Paused) break;
+            }
+        }
+
+        void OnGUI() => Rl.Show(rt);
+
+        void SaveFrame(string path)
+        {
+            var keep = RenderTexture.active;
+            RenderTexture.active = rt;
+            var img = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
+            img.ReadPixels(new UnityEngine.Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = keep;
+            File.WriteAllBytes(path, img.EncodeToPNG());
+            Destroy(img);
+        }
+    }
+}

@@ -1,0 +1,209 @@
+using System;
+using UnityEngine;
+using static ClashHorizon.Core.MathUtil;
+
+namespace ClashHorizon.Game
+{
+    // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type and shape helpers so far; the rest of the UI comes with the menus (P4).
+    public static partial class Ui
+    {
+        static float At(float u, float a, float b)  // 3a·u(1-u)² + 3b·u²(1-u) + u³, rounded at each step as in C++
+        {
+            float w = (float)(1.0f - u);
+            float t1 = (float)((float)((float)((float)(3.0f * a) * u) * w) * w);
+            float t2 = (float)((float)((float)((float)(3.0f * b) * u) * u) * w);
+            return (float)((float)(t1 + t2) + (float)((float)(u * u) * u));
+        }
+
+        // A CSS-style cubic bezier easing: solves x(u) = t, returns y(u).
+        public static float Bezier(float t, float x1, float y1, float x2, float y2)
+        {
+            t = Clampf(t, 0.0f, 1.0f);
+            float u = t;
+            for (int i = 0; i < 8; ++i)  // Newton on x(u) = t
+            {
+                float x = (float)(At(u, x1, x2) - t), w = (float)(1.0f - u);
+                float d1 = (float)((float)((float)(3.0f * x1) * w) * w);
+                float d2 = (float)((float)((float)(6.0f * (float)(x2 - x1)) * u) * w);
+                float d3 = (float)((float)((float)(3.0f * (float)(1.0f - x2)) * u) * u);
+                float dx = (float)((float)(d1 + d2) + d3);
+                if (MathF.Abs(x) < 1e-5f || MathF.Abs(dx) < 1e-6f) break;
+                u = Clampf((float)(u - (float)(x / dx)), 0.0f, 1.0f);
+            }
+            return At(u, y1, y2);
+        }
+
+        // The easing over the stretch a..b of t.
+        public static float Seg(float t, float a, float b, float x1 = 0.2f, float y1 = 0.9f, float x2 = 0.1f, float y2 = 1.0f) =>
+            Bezier((float)((float)(t - a) / Maxf(1e-6f, (float)(b - a))), x1, y1, x2, y2);
+
+        static readonly float[] kt = { 0.0f, 0.15f, 0.30f, 0.50f, 0.70f, 1.0f };
+        static readonly Vector2[] kv = { new Vector2(-10, 5), new Vector2(9, -6), new Vector2(-6, 4), new Vector2(4, -2), new Vector2(-2, 1),
+                                         new Vector2(0, 0) };
+
+        // A heavy impact's damped jolt, s seconds after it (0.45 s long).
+        public static Vector2 Slam(float s)
+        {
+            if (s < 0.0f || s >= 0.45f) return Vector2.zero;
+            float u = (float)(s / 0.45f);
+            int k = 0;
+            while (k < 4 && u >= kt[k + 1]) ++k;
+            float v = (float)((float)(u - kt[k]) / (float)(kt[k + 1] - kt[k]));
+            return new Vector2((float)(kv[k].x + (float)((float)(kv[k + 1].x - kv[k].x) * v)),
+                               (float)(kv[k].y + (float)((float)(kv[k + 1].y - kv[k].y) * v)));
+        }
+
+        public static readonly Color32 kNight = new Color32(3, 5, 15, 255), kSilver = new Color32(238, 242, 250, 255),
+            kDim = new Color32(93, 106, 142, 255), kSplitR = new Color32(255, 79, 79, 255), kSplitB = new Color32(79, 155, 255, 255),
+            kCpuTag = new Color32(201, 205, 212, 255), kBlue = new Color32(111, 227, 255, 255);
+        public static readonly Color32 kMist = new Color32(163, 174, 203, 255), kInk = new Color32(23, 23, 58, 255),
+            kCream = new Color32(255, 243, 230, 255), kRed = new Color32(255, 96, 82, 255), kRedDark = new Color32(168, 34, 44, 255);
+        public const float kLean = 153.0f / 720.0f;
+
+        public static Rect Grow(Rect r, float px) => new Rect(r.x - px, r.y - px, r.width + 2 * px, r.height + 2 * px);
+
+        // A box leaning by s px, filled top to bottom.
+        public static void Slanted(Rect r, float s, Color32 top, Color32 bottom) =>
+            Rl.Quad4(new Vector2(r.x + s, r.y), new Vector2(r.x + r.width, r.y), new Vector2(r.x + r.width - s, r.y + r.height),
+                     new Vector2(r.x, r.y + r.height), top, top, bottom, bottom);
+
+        public static void SlantedOutline(Rect r, float s, float t, Color32 c)
+        {
+            var p = new[] { new Vector2(r.x + s, r.y), new Vector2(r.x + r.width, r.y), new Vector2(r.x + r.width - s, r.y + r.height),
+                            new Vector2(r.x, r.y + r.height) };
+            for (int i = 0; i < 4; ++i)
+            {
+                Rl.DrawLineEx(p[i], p[(i + 1) % 4], t, c);
+                Rl.DrawCircleV(p[i], t * 0.5f, c);
+            }
+        }
+
+        static readonly float[] kHorizonStops = { 0.0f, 0.18f, 0.5f, 0.82f, 1.0f };
+
+        // The cream line that fades out at both ends.
+        public static void HorizonLine(float x0, float x1, float y, float thick, float a = 1.0f)
+        {
+            if (x1 <= x0) return;
+            Color32 C(float k) => Rl.WithAlpha(kCream, k);
+            var cols = new[] { C(0.0f), C(0.8f * a), C(a), C(0.8f * a), C(0.0f) };
+            float y0 = y - thick * 0.5f, y1 = y + thick * 0.5f;
+            for (int i = 0; i < 4; ++i)
+            {
+                float l = x0 + (x1 - x0) * kHorizonStops[i], r = x0 + (x1 - x0) * kHorizonStops[i + 1];
+                Rl.Quad4(new Vector2(l, y0), new Vector2(r, y0), new Vector2(r, y1), new Vector2(l, y1), cols[i], cols[i + 1], cols[i + 1], cols[i]);
+            }
+        }
+
+        // The four-pointed star: points of r, waists of r·waist.
+        public static void Spark(Vector2 c, float r, float rot, Color32 col, float waist = 0.2f)
+        {
+            var p = new Vector2[8];
+            for (int i = 0; i < 8; ++i)
+            {
+                float a = rot + i * MathF.PI / 4.0f - MathF.PI / 2.0f, q = i % 2 == 0 ? r : r * waist * 1.41f;
+                p[i] = new Vector2(c.x + MathF.Cos(a) * q, c.y + MathF.Sin(a) * q);
+            }
+            for (int i = 0; i < 8; ++i) Rl.DrawTriangle(c, p[i], p[(i + 1) % 8], col);
+        }
+        public enum Face { Cond, Wide, Exo }
+
+        // flood: a fighter's cut-in colours, the band and its shade.
+        // shortcut: heroes the old game coloured by their aura take Hakuen's; port fx.cpp auraColor with their fighters (P8).
+        public static (Color32 fill, Color32 deep) Flood(Core.Hero h) => h switch
+        {
+            Core.Hero.P01 => (new Color32(139, 92, 246, 255), new Color32(76, 42, 158, 255)),
+            Core.Hero.P02 => (new Color32(143, 200, 255, 255), new Color32(63, 127, 196, 255)),
+            Core.Hero.P03 => (new Color32(255, 122, 61, 255), new Color32(184, 70, 28, 255)),
+            Core.Hero.P07 => (new Color32(255, 46, 99, 255), new Color32(163, 22, 62, 255)),
+            Core.Hero.P08 => (new Color32(244, 210, 122, 255), new Color32(184, 145, 58, 255)),
+            _ => (new Color32(229, 64, 79, 255), new Color32(158, 31, 49, 255)),
+        };
+
+        // speedFrame: the speed lines (12 frames of 1280 x 328, 3 a row) stretched over a band.
+        public static void SpeedFrame(int frame, float x, float y, float w, float h, Color32 col)
+        {
+            frame = ((frame % 12) + 12) % 12;
+            var t = StageArt.Picture("ui_vitesse");
+            if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 3 * 1280.0f, frame / 3 * 328.0f, 1280, 328), new Rect(x, y, w, h), col);
+        }
+
+        // swooshFrame: the brush underline (10 frames of 900 x 160, 5 a row); it stays on the last.
+        public static void SwooshFrame(int frame, float x, float y, float w, float h, Color32 col)
+        {
+            if (frame < 0) return;
+            frame = Math.Min(frame, 9);
+            var t = StageArt.Picture("ui_souligne");
+            if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 5 * 900.0f, frame / 5 * 160.0f, 900, 160), new Rect(x, y, w, h), col);
+        }
+
+        // A slab leaning like the blade, from y0 to y1.
+        public static void Lean(float x0, float x1, Color32 c, float k = kLean, float y0 = 0.0f, float y1 = 720.0f) =>
+            Rl.Quad(new Vector2(x0 - k * y0, y0), new Vector2(x1 - k * y0, y0), new Vector2(x1 - k * y1, y1), new Vector2(x0 - k * y1, y1), c);
+
+        // draw() scaled by s around (ox, oy).
+        public static void Scaled(float s, float ox, float oy, Action draw)
+        {
+            if (MathF.Abs(s - 1.0f) < 1e-4f)
+            {
+                draw();
+                return;
+            }
+            Rl.PushMatrix(Matrix4x4.Translate(new Vector3(ox, oy, 0)) * Matrix4x4.Scale(new Vector3(s, s, 1)) * Matrix4x4.Translate(new Vector3(-ox, -oy, 0)));
+            draw();
+            Rl.PopMatrix();
+        }
+
+        static FontKind KindOf(Face f) => f == Face.Wide ? FontKind.Display : f == Face.Exo ? FontKind.Damage : FontKind.Title;
+        static float BoxOf(Face f) => f == Face.Exo ? 1.2f : 1.088f;
+        public static float BigWidth(string s, float em, Face f, float ls = 0.0f) =>
+            Rl.MeasureTextEx(Common.GameFont(KindOf(f)), s, em * BoxOf(f), ls * em).x;
+
+        // Display type set by its em, its top on the line box of lh em.
+        // shortcut: the stroke is copies of the text around a circle of half the stroke, not the old SDF band (fades stack the
+        // copies' alpha); move to an SDF font material if the edges look off.
+        public static void Big(string s, float x, float top, float em, Face f, Color32 fill, float lh, float ls, float stroke, Color32 strokeCol)
+        {
+            if (fill.a == 0) return;
+            float size = em * BoxOf(f), y = top + (lh - BoxOf(f)) * 0.5f * em;
+            var font = Common.GameFont(KindOf(f));
+            if (stroke > 0.0f)
+            {
+                float r = 0.5f * stroke;
+                int dirs = r > 3.0f ? 16 : 8;
+                var sc = Rl.WithAlpha(strokeCol, strokeCol.a / 255.0f * fill.a / 255.0f);
+                for (int i = 0; i < dirs; ++i)
+                {
+                    float a = i * 2.0f * MathF.PI / dirs;
+                    Rl.DrawTextEx(font, s, new Vector2(x + MathF.Cos(a) * r, y + MathF.Sin(a) * r), size, ls * em, sc);
+                }
+            }
+            Rl.DrawTextEx(font, s, new Vector2(x, y), size, ls * em, fill);
+        }
+
+        // The word torn in red and blue around its white self, centred on cx.
+        public static void Choc(string s, float cx, float top, float em, float split, float alpha = 1.0f, float stroke = 5.0f, Face f = Face.Wide,
+                                float lh = 1.0f, float ls = 0.0f)
+        {
+            if (alpha <= 0.0f) return;
+            float x = cx - BigWidth(s, em, f, ls) * 0.5f;
+            Color32 r = Rl.WithAlpha(kSplitR, 0.95f * alpha), b = Rl.WithAlpha(kSplitB, 0.95f * alpha);
+            Big(s, x - split, top, em, f, r, lh, ls, stroke, r);
+            Big(s, x + split, top, em, f, b, lh, ls, stroke, b);
+            Big(s, x, top, em, f, Rl.WithAlpha(Rl.WHITE, alpha), lh, ls, stroke, Rl.WithAlpha(kNight, alpha));
+        }
+
+        // The damage face, set on its baseline.
+        public static float ExoWidth(string s, float em) => Rl.MeasureTextEx(Common.GameFont(FontKind.Damage), s, 1.2f * em, 0.0f).x;
+        public static void Exo(string s, float x, float baseY, float em, Color32 c) =>
+            Rl.DrawTextEx(Common.GameFont(FontKind.Damage), s, new Vector2(x, baseY - 0.999f * em), 1.2f * em, 0.0f, c);
+
+        // Small capitals centred on cy; returns their width.
+        public static float CapsWidth(string s, float size, float ls) =>
+            Rl.MeasureTextEx(Common.GameFont(FontKind.Display), s, size * 1.088f, ls * size).x;
+        public static float Caps(string s, float x, float cy, float size, float ls, Color32 col)
+        {
+            Rl.DrawTextEx(Common.GameFont(FontKind.Display), s, new Vector2(x, cy - 0.535f * size), size * 1.088f, ls * size, col);
+            return CapsWidth(s, size, ls);
+        }
+    }
+}
