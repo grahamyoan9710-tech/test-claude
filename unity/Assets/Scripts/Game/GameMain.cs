@@ -18,6 +18,7 @@ namespace ClashHorizon.Game
         float time, stepClock;
         int[] fighters = { 0, 1 };
         MatchScreen match;
+        ResultsScreen results;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
 
@@ -48,6 +49,14 @@ namespace ClashHorizon.Game
             Audio.Init(gameObject);
             Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
+            if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
+            {
+                humans = 1;
+                NewMatch();
+                for (int k = 0; k < 216000 && match.Update(false) != MatchScreen.Result.Finished; ++k) { }
+                results = new ResultsScreen(match);
+                match = null;
+            }
             rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
         }
 
@@ -64,10 +73,22 @@ namespace ClashHorizon.Game
                 NewMatch();
             }
             if (match != null) StepMatch();
+            else if (results != null)
+            {
+                int b = results.Update(Controls.ReadMenuNav());
+                if (b >= 0)  // shortcut: the buttons replay at once, no character or arena select until the menus (P4)
+                {
+                    if (b == 1) Array.Reverse(fighters);
+                    if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
+                    results = null;
+                    NewMatch();
+                }
+            }
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
             if (match != null) match.Draw();
+            if (results != null) results.Draw(time);
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
@@ -102,9 +123,15 @@ namespace ClashHorizon.Game
             for (int k = 0; k < steps; ++k)
             {
                 var r = match.Update(k > 0);
-                if (r == MatchScreen.Result.Finished || r == MatchScreen.Result.Quit)
+                if (r == MatchScreen.Result.Finished)
                 {
-                    NewMatch();  // shortcut: straight into a new match, no results screen or menus (OPTIONS does nothing) until P4
+                    results = new ResultsScreen(match);
+                    match = null;
+                    break;
+                }
+                if (r == MatchScreen.Result.Quit)
+                {
+                    NewMatch();  // shortcut: quit replays, no menus (OPTIONS does nothing) until P4
                     break;
                 }
                 if (match.Paused) break;

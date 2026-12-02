@@ -197,6 +197,13 @@ namespace ClashHorizon.Game
 
         public static int SheetLastAir(CharacterDef d, int sheet) => Ok(d, sheet)?.lastAir ?? -1;
         public static int SheetFrames(CharacterDef d, int sheet) => Ok(d, sheet)?.frames ?? 0;
+        // fighter_art.cpp clipInfo: a clip's frame count, frame size and speed; false when the fighter has no such sheet
+        public static bool ClipInfo(CharacterDef d, int sheet, out int frames, out float fw, out float fh, out float fps)
+        {
+            var S = Ok(d, sheet);
+            frames = S?.frames ?? 0; fw = S?.fw ?? 0.0f; fh = S?.fh ?? 0.0f; fps = S?.fps ?? 0.0f;
+            return S != null;
+        }
         public static float SheetHeight(CharacterDef d, int sheet) => Ok(d, sheet)?.fh ?? 0.0f;
 
         // fighter_art.cpp drawClipPx: a clip's frame, its top left at (x, y) on screen, each pixel `scale` px and unsmoothed.

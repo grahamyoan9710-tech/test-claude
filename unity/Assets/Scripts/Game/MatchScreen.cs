@@ -101,10 +101,26 @@ namespace ClashHorizon.Game
             TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
         }
 
-        // match_screen.cpp trackCallouts. shortcut: no results stats (go frame, orbs broken, best hit) until the results screen (P3 step H).
+        // The results screen's stats (app.hpp): orbs each fighter broke, its biggest blow in %, the fight's length from « GO ».
+        int goFrame = -1;
+        readonly int[] orbs = new int[4];
+        readonly float[] bestHit = new float[4], gained = new float[4];
+        public int OrbsBroken(int id) => id >= 0 && id < 4 ? orbs[id] : 0;
+        public float BestHit(int id) => id >= 0 && id < 4 ? bestHit[id] : 0.0f;
+        public int FightFrames => goFrame < 0 ? 0 : m.frame - goFrame;
+
+        // match_screen.cpp trackCallouts
         void TrackCallouts()
         {
+            foreach (var f in m.fighters) if (f.id < 4) gained[f.id] = f.percent - seenPercent[f.id];
             TrackPops(m, seenPercent, popValue, popAge);
+            foreach (var e in m.events)
+            {
+                if (e.type == EvType.Go && goFrame < 0) goFrame = m.frame;
+                if (e.type == EvType.OrbBreak && e.a >= 0 && e.a < 4) ++orbs[e.a];
+                if (e.type == EvType.Hit && e.a >= 0 && e.a < 4 && e.b >= 0 && e.b < 4 && e.a != e.b)
+                    bestHit[e.a] = MathF.Max(bestHit[e.a], gained[e.b]);  // e.strength is the knockback, not the damage
+            }
             foreach (var e in m.events)
             {
                 if (e.type != EvType.UltReady || e.a < 0 || e.a >= m.fighters.Count) continue;

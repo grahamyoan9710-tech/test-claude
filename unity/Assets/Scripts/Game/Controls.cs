@@ -16,7 +16,7 @@ namespace ClashHorizon.Game
         public enum Action { Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon }  // keys[][]'s order
         public enum PadButton { None, A, B, X, Y, LB, RB, LT, RT, Back, Start }
         public enum PadFamily { Xbox, PlayStation, Nintendo }
-        public struct MenuNav { public bool up, down, left, right, confirm, back; }  // shortcut: no start/prev until the menus (P4)
+        public struct MenuNav { public bool up, down, left, right, confirm, back, start; }  // shortcut: no prev until the menus (P4)
 
         // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon
         static readonly Key[][] keys =
@@ -80,6 +80,14 @@ namespace ClashHorizon.Game
             var pads = Gamepad.all;
             return pad >= 0 && pad < pads.Count && PadControl(pads[pad], b) is ButtonControl c && c.wasPressedThisFrame;
         }
+        // controls.cpp readMenuNavFor(device).confirm: that device's own confirm key or A (the results screen's ready chips)
+        public static bool DeviceConfirm(int device)
+        {
+            var kb = Keyboard.current;
+            if (device == kKeyboard1) return kb != null && (kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame);
+            if (device == kKeyboard2) return kb != null && (kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame);
+            return PadPressed(device - kPad1, PadButton.A);
+        }
         public static bool PadAnyPressed(PadButton b)
         {
             for (int i = 0; i < Gamepad.all.Count; ++i)
@@ -113,6 +121,7 @@ namespace ClashHorizon.Game
                     || kb.numpadEnterKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame;
                 nav.back = kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
                     || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
+                nav.start = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
             }
             else Array.Clear(navDir, 0, 4);
             var pads = Gamepad.all;
@@ -131,6 +140,7 @@ namespace ClashHorizon.Game
                 }
                 nav.confirm |= g.buttonSouth.wasPressedThisFrame;
                 nav.back |= g.buttonEast.wasPressedThisFrame;
+                nav.start |= g.startButton.wasPressedThisFrame;
             }
             bool Step(int k)
             {
