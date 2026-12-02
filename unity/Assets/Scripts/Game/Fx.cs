@@ -83,14 +83,14 @@ namespace ClashHorizon.Game
             return p;
         }
 
-        // shortcut: only the ParticleFX (pfx_) sheets; the others show with the effects on (P3 step G2)
+        // Only the ParticleFX (pfx_) sheets: the old game's effects switch (kVfx) is off, which hides the others.
         void PlayFx(string name, Vec2 at, float size, float rot = 0.0f, bool flip = false, Color32? tint = null)
         {
             if (!name.StartsWith("pfx_", StringComparison.Ordinal) || FxArt.InfoOf(name) == null) return;
             sprites.Add(new SpriteFx { name = name, pos = at, size = size, rot = rot, flip = flip, tint = tint ?? Rl.WHITE });
         }
 
-        bool MoveFx(Match m, int who, string name, Vec2 at, float size = 1.0f)
+        internal bool MoveFx(Match m, int who, string name, Vec2 at, float size = 1.0f)
         {
             if (who < 0 || who >= m.fighters.Count || FxArt.InfoOf(name) == null) return false;
             var f = m.fighters[who];

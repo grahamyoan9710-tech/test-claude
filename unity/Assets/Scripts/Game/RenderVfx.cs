@@ -1,9 +1,11 @@
 using System;
+using ClashHorizon.Core;
 using UnityEngine;
+using static ClashHorizon.Core.MathUtil;
 
 namespace ClashHorizon.Game
 {
-    // render_vfx.cpp. shortcut: only ring and hash01 so far; the rest come with the effects (P3 step G).
+    // render_vfx.cpp, as the old game draws it with its effects switch (kVfx) off: no afterimages, smears or sprite beams.
     public static class Vfx
     {
         public static int SegsFor(float r) => Math.Clamp((int)(r * 0.45f), 10, 44);
@@ -32,6 +34,26 @@ namespace ClashHorizon.Game
                 float a0 = 2.0f * MathF.PI * i / seg, a1 = 2.0f * MathF.PI * (i + 1) / seg;
                 Vector2 d0 = new Vector2(MathF.Cos(a0), MathF.Sin(a0)), d1 = new Vector2(MathF.Cos(a1), MathF.Sin(a1));
                 Rl.Quad4(c + d0 * r0, c + d0 * r1, c + d1 * r1, c + d1 * r0, inner, outer, outer, inner);
+            }
+        }
+    }
+
+    public static partial class Render
+    {
+        // render_vfx.cpp drawBeams: with the effects off, a plain white band along the beam's hitbox, growing over 3 frames.
+        public static void DrawBeams(Match m)
+        {
+            foreach (var f in m.fighters)
+            {
+                MoveDef mv = f.CurrentMove();
+                if (mv == null || mv.beam.start < 0 || f.moveFrame < mv.beam.start || f.moveFrame >= mv.beam.end) continue;
+                BeamDef b = mv.beam;
+                float ang = Deg2rad(b.angle);
+                var dir = new Vec2((float)(MathF.Cos(ang) * f.facing), -MathF.Sin(ang));
+                Vec2 a = f.Center() + new Vec2((float)(b.from.x * f.facing), b.from.y);
+                float len = (float)(b.length * MathF.Min(1.0f, (f.moveFrame - b.start + 1) / 3.0f));
+                Vec2 e = a + dir * len;
+                Rl.DrawLineEx(new Vector2(a.x, a.y), new Vector2(e.x, e.y), b.width, Rl.WithAlpha(Rl.WHITE, 0.45f));
             }
         }
     }

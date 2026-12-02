@@ -57,6 +57,29 @@ namespace ClashHorizon.Tests
             Assert.AreEqual((0.6f - 0.22f) / (0.92f - 0.22f), Controls.Deadzone(0.6f, 0.0f, 0.22f).x, 1e-5f);
         }
 
+        // match_screen.cpp trackCallouts: « +N % » sums the hits that come within 45 frames, then starts over
+        [Test]
+        public void TrackPops_SumsACombo()
+        {
+            Match m = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1)).Match;
+            float[] seen = new float[2], value = new float[2];
+            int[] age = { 1000, 1000 };
+            m.fighters[1].percent = 10.0f;
+            MatchScreen.TrackPops(m, seen, value, age);
+            Assert.AreEqual(10.0f, value[1], 1e-4f);
+            Assert.AreEqual(0, age[1]);
+            for (int k = 0; k < 20; ++k) MatchScreen.TrackPops(m, seen, value, age);
+            m.fighters[1].percent = 14.0f;
+            MatchScreen.TrackPops(m, seen, value, age);
+            Assert.AreEqual(14.0f, value[1], 1e-4f);  // within the combo: summed
+            for (int k = 0; k < 50; ++k) MatchScreen.TrackPops(m, seen, value, age);
+            m.fighters[1].percent = 20.0f;
+            MatchScreen.TrackPops(m, seen, value, age);
+            Assert.AreEqual(6.0f, value[1], 1e-4f);  // after it: a new count
+            Assert.AreEqual(0.0f, value[0]);  // the other fighter took nothing
+            Assert.AreEqual(1000, age[0]);  // capped
+        }
+
         [Test]
         public void Camera_SnapFramesBothFighters()
         {

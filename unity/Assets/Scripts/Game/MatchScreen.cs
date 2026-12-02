@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause, audio or callouts yet; P3 steps G2 and H add them.
+    // shortcut: no pause or audio yet; P3 step H adds them.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -22,6 +22,10 @@ namespace ClashHorizon.Game
         int endTimer, cutT = -1;
         readonly Fx fx = new Fx();
         int shown;  // frames drawn, for « PRÊTS ? »
+        readonly float[] popValue, seenPercent;  // « +14 % »: the damage a fighter took, summed over a combo
+        readonly int[] popAge;
+        Vec2 starFrom;  // the broken Clash Orb's spark flying to its winner
+        int starTo = -1, starT;
 
         public Match Match => m;
 
@@ -34,6 +38,10 @@ namespace ClashHorizon.Game
                 if (cfg.training && f.cpu) b.SetDummy(CpuBrain.kDummyStand);
                 brains.Add(b);
             }
+            popValue = new float[m.fighters.Count];
+            seenPercent = new float[m.fighters.Count];
+            popAge = new int[m.fighters.Count];
+            Array.Fill(popAge, 1000);
             UpdateCamera(true);
         }
 
@@ -59,6 +67,50 @@ namespace ClashHorizon.Game
             m.Step(inputs);
             fx.OnEvents(m);
             fx.Update(m);
+            TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
+        }
+
+        // match_screen.cpp trackCallouts. shortcut: no results stats (go frame, orbs broken, best hit) until the results screen (P3 step H).
+        void TrackCallouts()
+        {
+            TrackPops(m, seenPercent, popValue, popAge);
+            foreach (var e in m.events)
+            {
+                if (e.type != EvType.UltReady || e.a < 0 || e.a >= m.fighters.Count) continue;
+                GameEvent orb = null;  // won by breaking the Clash Orb: its spark flies to the winner first
+                foreach (var o in m.events) if (o.type == EvType.OrbBreak && o.a == e.a) orb = o;
+                if (orb != null) { starFrom = orb.pos; starTo = e.a; starT = 0; }
+                else UltReadyFx(e.a);
+            }
+            if (starTo >= 0 && ++starT >= 36)  // there: its column of light
+            {
+                if (m.fighters[starTo].Active()) UltReadyFx(starTo);
+                starTo = -1;
+            }
+        }
+
+        // The damage each fighter took this frame, summed while the hits keep coming (a combo); age: frames since the last.
+        public static void TrackPops(Match m, float[] seen, float[] value, int[] age)
+        {
+            foreach (var f in m.fighters)
+            {
+                int i = f.id;
+                float gain = f.percent - seen[i];
+                seen[i] = f.percent;
+                if (gain > 0.01f && f.Active())
+                {
+                    value[i] = age[i] < 45 ? value[i] + gain : gain;
+                    age[i] = 0;
+                }
+                else if (age[i] < 1000) ++age[i];
+            }
+        }
+
+        // The ultimate's column of light: the owner's ParticleFX one, else the shared one.
+        void UltReadyFx(int who)
+        {
+            Vec2 at = m.fighters[who].pos;
+            if (!fx.MoveFx(m, who, "pfx_ult_ready", at)) fx.MoveFx(m, who, "sys_ult_ready", at);
         }
 
         public void UpdateCamera(bool snap)
@@ -154,7 +206,8 @@ namespace ClashHorizon.Game
             };
         }
 
-        // match_screen.cpp drawWorld + drawOverlay. shortcut: no beams, foreground or callouts yet (P3 step G2).
+        // match_screen.cpp drawWorld + drawOverlay (the stage foreground and the ultimate's front layer are empty there).
+        // shortcut: no stage lights yet (P3 step G3).
         public void Draw()
         {
             ++shown;
@@ -179,17 +232,60 @@ namespace ClashHorizon.Game
                 Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.6f * k));
                 Render.DrawFighter(m.fighters[star], m, time);
             }
+            Render.DrawBeams(m);
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
             Rl.EndMode2D();
             fx.DrawScreen(cam);
             Rl.BeginMode2D(cam);
             Render.DrawFighterTags(m);
+            DrawCallouts();
             Rl.EndMode2D();
             Render.DrawOffscreenBubbles(m, cam, time);
             Render.DrawItemPrompts(m, cam, time);
             Render.DrawHud(m, fx.hudHit, time);
             Render.DrawCountdown(m, shown / 60.0f);
+        }
+
+        // match_screen.cpp drawCallouts: the Clash Orb's spark over whoever holds the ultimate, « +14 % » over a hit fighter.
+        void DrawCallouts()
+        {
+            if (m.freezeTimer > 0) return;  // not over an ultimate's cinematic
+            foreach (var f in m.fighters)
+            {
+                if (!f.Active() || f.state == FState.Grabbed) continue;
+                int i = f.id;
+                if (f.finalSmash && i != starTo)  // the spark turning over whoever holds the ultimate
+                {
+                    Vec2 c = Render.UltStarPos(m, i);
+                    float rot = (float)((float)(time * 2.0f) * MathF.PI / 9.0f);
+                    Ui.Spark(new Vector2(c.x, c.y), 15.0f, rot, Ui.kInk, 0.24f);
+                    Ui.Spark(new Vector2(c.x, c.y), 12.0f, rot, Rl.WHITE);
+                }
+                if (i < popAge.Length && popAge[i] < 70 && !fx.ComboShown(i))  // « +14 % » rising over its tag (a combo has its counter)
+                {
+                    int age = popAge[i];
+                    float t = age / 70.0f, a = age < 50 ? 1.0f : (float)(1.0f - (age - 50) / 20.0f);
+                    float pop = age < 8 ? (float)(1.0f + (float)(0.15f * (float)(1.0f - age / 8.0f))) : 1.0f;
+                    string txt = "+" + Math.Max(1, (int)MathF.Round(popValue[i], MidpointRounding.AwayFromZero)) + " %";
+                    float size = 30.0f * pop, w = Common.TextWidth(txt, size, FontKind.Title);
+                    float y = (float)((float)(Render.TagTop(m, i) - 22.0f) - (float)(16.0f * (float)(1.0f - (float)((1.0f - t) * (1.0f - t)))));
+                    Common.DrawTextOutlined(txt, (float)(f.pos.x - (float)(w * 0.5f)), Common.CapsY(y, size, FontKind.Title), size,
+                                            Rl.WithAlpha(new Color32(255, 200, 112, 255), a), Rl.WithAlpha(Ui.kInk, a), 2.5f, FontKind.Title);
+                }
+            }
+            if (starTo >= 0)  // flying from the broken orb to its winner, on an arc
+            {
+                Fighter f = m.fighters[starTo];
+                Vec2 to = Render.UltStarPos(m, starTo), mid = (starFrom + to) * 0.5f + new Vec2(0.0f, -140.0f);
+                for (int k = 2; k >= 0; --k)  // two fading copies behind it
+                {
+                    float t = Smoothstep(Maxf(0.0f, starT - k * 3.0f) / 36.0f), u = 1.0f - t;
+                    Vec2 p = starFrom * (float)(u * u) + mid * (float)((float)(2.0f * u) * t) + to * (float)(t * t);
+                    float r = (k == 0 ? 18.0f : 14.0f - k * 2.0f) * (f.Active() ? 1.0f : 0.0f);
+                    Ui.Spark(new Vector2(p.x, p.y), r, (float)(time * 6.0f), Rl.WithAlpha(Rl.WHITE, k == 0 ? 1.0f : 0.35f));
+                }
+            }
         }
     }
 }
