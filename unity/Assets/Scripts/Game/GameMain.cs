@@ -42,6 +42,8 @@ namespace ClashHorizon.Game
                 screen = "match";
                 humans = 1;
             }
+            Audio.Init(gameObject);
+            Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
             rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
         }

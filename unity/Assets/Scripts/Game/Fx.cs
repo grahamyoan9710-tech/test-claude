@@ -8,7 +8,7 @@ namespace ClashHorizon.Game
 {
     // fx.cpp with the effects off (kVfx false): the ParticleFX marks, smoke and technique effects, the pixel chips, the KO
     // tear, the combo counter, the weapon names, the screen shake and the zoom punch.
-    // shortcut: no halo, auras, beams, callouts, flash, impact picture or audio yet; P3 steps G2 and H add them.
+    // shortcut: no flash or impact picture yet; the parity step (P7) adds them.
     public sealed class Fx
     {
         sealed class SpriteFx
@@ -151,9 +151,42 @@ namespace ClashHorizon.Game
             lastImpact = m.frame;
             impT = -1;  // Update brings it to frame 0
             impLen = len;
+            rng.Next();  // the old impact picture's seed
             punch = Maxf(punch, ko ? 0.1f : 0.16f);
             punchPos = pos;
             shake = Maxf(shake, ko ? 26.0f : 22.0f);
+            Audio.Play(Sfx.ImpactBoom, 1.0f, rng.Range(0.95f, 1.05f));
+        }
+
+        // hitSound: the element's sound, then the blow's (a heavier blow sounds lower)
+        void HitSound(HitFx fx, float kb, bool big)
+        {
+            float p = rng.Range(0.92f, 1.08f);
+            switch (fx)
+            {
+                case HitFx.Fire: Audio.Play(Sfx.HitFire, 0.7f, p); break;
+                case HitFx.Electric: Audio.Play(Sfx.HitElectric, 0.7f, p); break;
+                case HitFx.Slash: Audio.Play(Sfx.HitSlash, 0.8f, p); break;
+                case HitFx.Shadow: Audio.Play(Sfx.HitElectric, 0.5f, 0.6f * p); Audio.Play(Sfx.HitSlash, 0.75f, 0.85f * p); break;
+                case HitFx.Wind: Audio.Play(Sfx.WindGust, 0.55f, 1.25f * p); Audio.Play(Sfx.HitSlash, 0.4f, 1.1f * p); break;
+                case HitFx.Arcane: Audio.Play(Sfx.HitSlash, 0.8f, 0.85f * p); Audio.Play(Sfx.WindGust, 0.35f, 0.7f * p); break;
+                case HitFx.Rose: Audio.Play(Sfx.PetalSwish, 0.8f, p); Audio.Play(Sfx.HitSlash, 0.45f, 1.2f * p); break;
+                case HitFx.Light: Audio.Play(Sfx.HitHoly, 0.75f, p); break;
+                case HitFx.Moon: Audio.Play(Sfx.HitGloom, 0.8f, p); break;
+                case HitFx.Dark: Audio.Play(Sfx.HitGloom, 0.7f, 0.9f * p); Audio.Play(Sfx.HitSlash, 0.5f, 0.8f * p); break;
+                case HitFx.Ice: Audio.Play(Sfx.IceCrack, 0.8f, p); break;
+                case HitFx.Star: Audio.Play(Sfx.HitGloom, 0.55f, 1.3f * p); Audio.Play(Sfx.HitElectric, 0.25f, 1.5f * p); break;
+                case HitFx.Blood: Audio.Play(Sfx.HitSlash, 0.85f, 0.8f * p); break;
+                case HitFx.Magic: Audio.Play(Sfx.HitElectric, 0.35f, 1.4f * p); break;
+                case HitFx.Sun: Audio.Play(Sfx.WindGust, 0.45f, 1.5f * p); Audio.Play(Sfx.HitHoly, 0.35f, 0.8f * p); break;
+                case HitFx.Lightning: Audio.Play(Sfx.HitElectric, 0.8f, 1.15f * p); break;
+                case HitFx.Nature: Audio.Play(Sfx.HitGloom, 0.6f, 1.15f * p); Audio.Play(Sfx.BeamBlast, 0.3f, 1.4f * p); break;
+                case HitFx.Sand: Audio.Play(Sfx.HitSlash, 0.9f, 0.75f * p); Audio.Play(Sfx.HitHeavy, 0.3f, 0.8f * p); break;
+                case HitFx.Water: Audio.Play(Sfx.WindGust, 0.5f, 0.6f * p); Audio.Play(Sfx.HitLight, 0.4f, 0.7f * p); break;
+            }
+            Sfx s = kb < 40.0f ? Sfx.HitLight : kb < 100.0f ? Sfx.HitMedium : Sfx.HitHeavy;
+            float pitch = Clampf(1.15f - kb / 600.0f, 0.85f, 1.15f) * rng.Range(0.96f, 1.04f);
+            Audio.Play(s, Clampf(0.5f + kb / 150.0f, 0.5f, 1.0f) * (big ? 1.0f : 0.9f), pitch);
         }
 
         // What the fight's last frame did: marks, smoke, chips, the combo counters, the jolts.
@@ -197,6 +230,8 @@ namespace ClashHorizon.Game
                         if (lethal && e.b >= 0) lethalAt[e.b & 3] = m.frame;
                         shake = Maxf(shake, Minf(12.0f, kb / 12.0f));
                         if (e.b >= 0) hudHit[e.b & 3] = 0;
+                        HitSound(e.fx, kb, big);
+                        if (kb >= 100.0f && !lethal) Audio.Play(Sfx.ImpactBoom, Clampf(kb / 400.0f, 0.25f, 0.45f), 1.3f);  // a thump
                         if (lethal) StartImpact(m, pos, e.impact ? 4 : 3, false);
                         break;
                     }
@@ -205,12 +240,14 @@ namespace ClashHorizon.Game
                         if (Has(e.b)) PlayFx("pfx_shield_hit", e.pos, FxArt.Size("pfx_shield_hit", F[e.b].def));
                         PixelImpact(e.pos, e.dir, 25.0f, kShieldTint, false);
                         shake = Maxf(shake, 2.5f);
+                        Audio.Play(Sfx.ShieldHit, 0.6f, rng.Range(0.95f, 1.1f));
                         break;
                     }
                     case EvType.ShieldBreak:
                     {
                         if (Has(e.a)) PlayFx("pfx_shield_break", e.pos, FxArt.Size("pfx_shield_break", F[e.a].def));
                         shake = Maxf(shake, 12.0f);
+                        Audio.Play(Sfx.ShieldBreak, 1.0f);
                         break;
                     }
                     case EvType.KO:
@@ -218,14 +255,16 @@ namespace ClashHorizon.Game
                         Color32 c = Has(e.a) ? Common.SlotColor(F[e.a]) : Rl.WHITE;
                         if (Has(e.a)) kos.Add(new KoTear { pos = e.pos, dir = e.dir, color = Common.MixColor(c, Rl.WHITE, 0.35f) });
                         shake = Maxf(shake, 24.0f);
+                        Audio.Play(Sfx.KO, 1.0f);
+                        Audio.Play(Sfx.Crowd, 0.6f, rng.Range(0.95f, 1.05f));
                         if (e.a >= 0 && m.frame - lethalAt[e.a & 3] < 180) break;  // its lethal blow already had the picture
                         int killer = Has(e.b) && e.b != e.a && F[e.b].Active() ? e.b : -1;
                         StartImpact(m, e.pos, 5, true);
                         if (killer >= 0) punchPos = F[killer].Center();
                         break;
                     }
-                    case EvType.Jump: MoveFx(m, e.a, "pfx_jump", e.pos); break;
-                    case EvType.AirJump: MoveFx(m, e.a, "pfx_airjump", e.pos); break;
+                    case EvType.Jump: MoveFx(m, e.a, "pfx_jump", e.pos); Audio.Play(Sfx.Jump, 0.35f, rng.Range(0.95f, 1.05f)); break;
+                    case EvType.AirJump: MoveFx(m, e.a, "pfx_airjump", e.pos); Audio.Play(Sfx.AirJump, 0.35f, rng.Range(0.95f, 1.05f)); break;
                     case EvType.Dash: MoveFx(m, e.a, "pfx_dash", e.pos); break;
                     case EvType.Land:  // a landing, a slide when it lands running, the body thrown down on the ground
                     {
@@ -237,14 +276,44 @@ namespace ClashHorizon.Game
                             PixelImpact(e.pos, new Vec2(0.0f, -1.0f), 20.0f + e.strength * 3.0f, new Color32(226, 222, 214, 255), false);
                             shake = Maxf(shake, Minf(6.0f, e.strength * 0.4f));
                         }
+                        Audio.Play(Sfx.Land, Clampf(0.2f + e.strength / 25.0f, 0.2f, 0.8f));
                         break;
                     }
+                    case EvType.Grab: Audio.Play(Sfx.Grab, 0.8f); break;
+                    case EvType.Throw: Audio.Play(Sfx.Swing, 0.8f, 0.8f); break;
+                    case EvType.Projectile:  // the shot's own sound
+                    {
+                        float p = rng.Range(0.95f, 1.05f);
+                        switch (e.fx)
+                        {
+                            case HitFx.Wind: Audio.Play(Sfx.WindGust, 0.6f, 1.3f * p); break;
+                            case HitFx.Rose: Audio.Play(Sfx.PetalSwish, 0.7f, 0.9f * p); break;
+                            case HitFx.Light: Audio.Play(Sfx.HitHoly, 0.4f, 1.3f * p); Audio.Play(Sfx.Projectile, 0.4f, 1.2f * p); break;
+                            case HitFx.Moon: Audio.Play(Sfx.HitGloom, 0.5f, 1.2f * p); break;
+                            case HitFx.Ice: Audio.Play(Sfx.Swing, 0.7f, 0.8f * p); Audio.Play(Sfx.IceCrack, 0.3f, 1.3f * p); break;
+                            case HitFx.Star: Audio.Play(Sfx.BeamBlast, 0.4f, 1.6f * p); break;
+                            case HitFx.Shadow: Audio.Play(Sfx.HitSlash, 0.6f, 0.7f * p); Audio.Play(Sfx.WindGust, 0.4f, 0.8f * p); break;
+                            case HitFx.Arcane: Audio.Play(Sfx.BeamBlast, 0.5f, 1.3f * p); break;
+                            case HitFx.Blood: Audio.Play(Sfx.HitSlash, 0.5f, 1.4f * p); break;
+                            case HitFx.Electric:
+                            case HitFx.Lightning: Audio.Play(Sfx.HitElectric, 0.7f, 0.8f * p); break;
+                            case HitFx.Sun: Audio.Play(Sfx.WindGust, 0.6f, 1.4f * p); break;
+                            case HitFx.Nature: Audio.Play(Sfx.BeamBlast, 0.5f, 1.2f * p); break;
+                            case HitFx.Water: Audio.Play(Sfx.WindGust, 0.7f, 0.6f * p); break;
+                            case HitFx.Sand: Audio.Play(Sfx.BeamBlast, 0.5f, 0.9f * p); break;
+                            default: Audio.Play(Sfx.Projectile, 0.5f, e.fx == HitFx.Fire ? 0.8f : e.fx == HitFx.Dark ? 1.4f : 1.0f); break;
+                        }
+                        break;
+                    }
+                    case EvType.Tech: Audio.Play(Sfx.ShieldHit, 0.6f, 1.5f); break;
+                    case EvType.LedgeGrab: Audio.Play(Sfx.Ledge, 0.6f); break;
                     case EvType.Glint:  // a timed draw is ready: the move's spark on the hand at the hip
                     {
                         if (!Has(e.a)) break;
                         var f = F[e.a];
                         if (f.CurrentMove()?.sparkFx is string g)
                             PlayFx(g, f.pos + new Vec2(0.18f * f.Height() * f.facing, -0.45f * f.Height()), FxArt.Size(g, f.def));
+                        Audio.Play(Sfx.Counter, 0.45f, 1.6f);
                         break;
                     }
                     case EvType.Counter:  // the parrying move's own spark, where the blade meets the blow
@@ -255,43 +324,71 @@ namespace ClashHorizon.Game
                             PlayFx(g, e.pos + new Vec2(0.2f * f.Height() * f.facing, 0.0f), FxArt.Size(g, f.def));
                         }
                         shake = Maxf(shake, 6.0f);
+                        Audio.Play(Sfx.Counter, 0.9f);
                         break;
                     }
-                    case EvType.Reflect: shake = Maxf(shake, 5.0f); break;
+                    case EvType.Reflect: shake = Maxf(shake, 5.0f); Audio.Play(Sfx.Reflect, 0.9f, rng.Range(0.95f, 1.05f)); break;
+                    case EvType.Swing: Audio.Play(Sfx.Swing, Clampf(0.2f + e.strength / 30.0f, 0.2f, 0.7f), Clampf(1.3f - e.strength / 40.0f, 0.7f, 1.3f)); break;
+                    case EvType.Countdown: Audio.Play(Sfx.Beep, 0.4f); Audio.Voice(e.strength >= 2.5f ? "three" : e.strength >= 1.5f ? "two" : "one"); break;
+                    case EvType.Go: Audio.Play(Sfx.Go, 0.8f); Audio.Voice("go"); break;
+                    case EvType.GameSet: Audio.Play(Sfx.GameSet, 0.9f); Audio.Voice("game"); Audio.Play(Sfx.Crowd, 0.9f, 0.9f); break;
                     case EvType.Clank:
                     {
                         PixelImpact(e.pos, new Vec2(0.0f, -1.0f), 60.0f, Rl.WHITE);
                         shake = Maxf(shake, 4.0f);
+                        Audio.Play(Sfx.ShieldHit, 0.6f, 1.6f);
                         break;
                     }
-                    case EvType.OrbHit: shake = Maxf(shake, 3.0f); break;
+                    case EvType.OrbSpawn: Audio.Play(Sfx.Go, 0.6f, 1.4f); break;
+                    case EvType.OrbHit: shake = Maxf(shake, 3.0f); Audio.Play(Sfx.HitMedium, 0.6f, 1.4f); Audio.Play(Sfx.ShieldHit, 0.4f, 1.3f); break;
                     case EvType.OrbBreak:
                     {
                         for (int i = 0; i < 4; ++i)
                             PixelImpact(e.pos, new Vec2(MathF.Cos(i * kPi * 0.5f), MathF.Sin(i * kPi * 0.5f)), 140.0f,
                                         i % 2 == 1 ? new Color32(255, 181, 71, 255) : new Color32(95, 162, 255, 255), i == 0);
                         shake = Maxf(shake, 14.0f);
+                        Audio.Play(Sfx.ShieldBreak, 1.0f, 1.2f);
+                        Audio.Play(Sfx.GameSet, 0.8f, 1.25f);
+                        Audio.Play(Sfx.Crowd, 0.8f, 1.1f);
                         break;
                     }
-                    case EvType.FinalSmash: shake = Maxf(shake, 10.0f); break;
-                    case EvType.UltReady: shake = Maxf(shake, 3.0f); break;
-                    case EvType.Explosion: shake = Maxf(shake, Minf(20.0f, Maxf(20.0f, e.strength) / 5.0f)); break;
-                    case EvType.WeaponLand: shake = Maxf(shake, 4.0f); break;
+                    case EvType.FinalSmash:
+                        shake = Maxf(shake, 10.0f);
+                        Audio.Play(Sfx.UltUnleash, 1.0f);
+                        Audio.Play(Sfx.CutIn, 0.9f);
+                        Audio.Voice("superclash");
+                        Audio.Play(Sfx.DomainDrone, 0.85f, e.a >= 0 ? 0.85f + 0.05f * (e.a % 4) : 1.0f);
+                        Audio.Play(Sfx.Crowd, 0.9f, 1.15f);
+                        break;
+                    case EvType.UltReady: shake = Maxf(shake, 3.0f); Audio.Play(Sfx.UltReady, 0.95f); break;
+                    case EvType.SuperFlash: Audio.Play(Sfx.CutIn, 0.7f, 1.1f); break;
+                    case EvType.Explosion:
+                    {
+                        float r = Maxf(20.0f, e.strength);
+                        shake = Maxf(shake, Minf(20.0f, r / 5.0f));
+                        Audio.Play(Sfx.Explosion, Clampf(r / 90.0f, 0.5f, 1.0f), rng.Range(0.9f, 1.1f));
+                        break;
+                    }
+                    case EvType.WeaponSpawn: Audio.Play(Sfx.WeaponPickup, 0.4f, 0.7f); break;
+                    case EvType.WeaponLand: shake = Maxf(shake, 4.0f); Audio.Play(Sfx.Land, 0.7f, 0.8f); Audio.Play(Sfx.ShieldHit, 0.35f, 0.9f); break;
                     case EvType.WeaponSummon:  // the weapon's name over its holder, in its colour
                     {
                         var chars = Roster.All();
                         var w = chars[Math.Clamp((int)e.strength, 0, chars.Count - 1)].weapons[e.b & 1];
                         Vec2 at = Has(e.a) ? F[e.a].pos - new Vec2(0.0f, F[e.a].Height() + 100.0f) : e.pos - new Vec2(0.0f, 70.0f);
                         texts.Add(new FloatText { pos = at, text = w.name, color = Common.HitFxGlow(w.fx) });
+                        Audio.Play(Sfx.WeaponPickup, 0.9f);
                         break;
                     }
                     case EvType.Transform:  // Hakuen's shock wave (the others' waves show with the effects on)
                     {
                         if (Has(e.a) && F[e.a].def.hero == Hero.H01) MoveFx(m, e.a, "pfx_h01_wave", F[e.a].pos, 1.5f);
                         shake = Maxf(shake, 12.0f);
+                        Audio.Play(Sfx.UltReady, 0.9f, 0.8f);
+                        Audio.Play(Sfx.BeamBlast, 0.7f, 0.7f);
                         break;
                     }
-                    case EvType.Capture: shake = Maxf(shake, 8.0f); break;
+                    case EvType.Capture: shake = Maxf(shake, 8.0f); Audio.Play(Sfx.Counter, 0.8f, 0.8f); break;
                 }
         }
 
@@ -379,7 +476,10 @@ namespace ClashHorizon.Game
                     if (beamMark[i] != mark)
                     {
                         beamMark[i] = mark;
-                        shake = Maxf(shake, 4.0f + 8.0f * Clampf(w, 0.5f, 1.0f));
+                        float big = Clampf(w, 0.5f, 1.0f);
+                        Audio.Play(Sfx.BeamBlast, 0.6f + 0.4f * big, mv.beam.width > 100.0f ? 0.8f : 1.1f);
+                        Audio.Play(Sfx.BeamHum, 0.5f + 0.4f * big, mv.beam.width > 100.0f ? 0.8f : 1.2f);
+                        shake = Maxf(shake, 4.0f + 8.0f * big);
                     }
                     shake = Maxf(shake, 2.0f + 3.0f * Clampf(w, 0.0f, 1.0f));
                 }

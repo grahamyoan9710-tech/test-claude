@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause or audio yet; P3 step H adds them.
+    // shortcut: no pause yet; P3 step H3 adds it.
     public sealed class MatchScreen
     {
         public enum Result { Running, Finished }
@@ -42,6 +42,7 @@ namespace ClashHorizon.Game
             seenPercent = new float[m.fighters.Count];
             popAge = new int[m.fighters.Count];
             Array.Fill(popAge, 1000);
+            Audio.SetMusic(2);  // shortcut: also in attract mode until the menus (P4)
             UpdateCamera(true);
         }
 
@@ -55,7 +56,11 @@ namespace ClashHorizon.Game
             cutT = m.freezeTimer > 0 ? cutT + 1 : -1;
             UpdateCamera(false);
             shake = fx.ShakeOffset();  // shortcut: shakeScale 1 and no attract-mode halving until the menus (P4)
-            if (m.finished && ++endTimer > 87) return Result.Finished;
+            if (m.finished)
+            {
+                if (endTimer == 0) Audio.SetMusic(0);
+                if (++endTimer > 87) return Result.Finished;
+            }
             return Result.Running;
         }
 
