@@ -31,5 +31,18 @@ namespace ClashHorizon.Tests
             int At(float t) { p.sheetT = t; return FighterArt.ClipFrame(S, p); }
             Assert.AreEqual(new[] { 0, 2, 4, 7, 9 }, new[] { At(0f), At(0.2f), At(0.4f), At(0.75f), At(1f) });
         }
+
+        [Test]
+        public void TintOf_AnAwakenedFormShowsUnderAWeakFlash()
+        {
+            var white = new UnityEngine.Color32(255, 255, 255, 255);
+            var p = new Pose { form = Form.Awakened, formColor = new UnityEngine.Color32(100, 0, 0, 255) };
+            Assert.IsTrue(FighterArt.TintOf(p, white, 0.0f, out var tc, out float amount));
+            Assert.AreEqual((p.formColor, 0.08f), (tc, amount));
+            Assert.IsTrue(FighterArt.TintOf(p, white, 0.45f, out tc, out amount));  // a real hit flash wins
+            Assert.AreEqual((white, 0.45f), (tc, amount));
+            p.form = Form.None;
+            Assert.IsFalse(FighterArt.TintOf(p, white, 0.0f, out _, out _));
+        }
     }
 }

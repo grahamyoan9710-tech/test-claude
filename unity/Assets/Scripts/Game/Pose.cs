@@ -18,6 +18,8 @@ namespace ClashHorizon.Game
         public Vec2 sheetOffset;        // the clip is drawn from here instead of the feet (climbing a ledge: from the top)
         public float[] sheetHitA = { -1, -1, -1, -1 }, sheetHitB = { -1, -1, -1, -1 };  // the blows' windows, 0..1
         public int sheetHits;
+        public Form form;                          // the fighter's transformation, and its colour (palette 0's accent)
+        public UnityEngine.Color32 formColor;
 
         public Pose Copy()
         {
@@ -31,6 +33,9 @@ namespace ClashHorizon.Game
         public static Pose ComputePose(Fighter f, Match m, float time)
         {
             var p = new Pose();
+            p.form = f.FormKind();
+            Color3 a = f.def.palettes[0].accent;
+            p.formColor = new UnityEngine.Color32(a.r, a.g, a.b, 255);
             PickClip(p, f, m, (float)(time + (float)(f.id * 1.7f)));
             return p;
         }

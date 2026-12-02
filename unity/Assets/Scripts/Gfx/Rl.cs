@@ -27,6 +27,7 @@ namespace ClashHorizon.Game
         static bool boundFont;
         static Blend blend = Blend.Frame;
         static bool dirty = true;
+        static Vector4 tint;  // BeginTint: rgb as raw bytes / 255, a the amount
         static RenderTexture prevTarget;
         // rlPushMatrix / rlPopMatrix: the model matrix kept here, so nesting never depends on how GL composes
         static Matrix4x4 baseMv, model = Matrix4x4.identity;
@@ -91,11 +92,25 @@ namespace ClashHorizon.Game
             var m = Mat;
             m.mainTexture = t;
             m.SetFloat("_Font", font ? 1.0f : 0.0f);
+            m.SetVector("_Tint", tint);  // a vector, not SetColor: no gamma conversion
             SetBlend(m, blend);
             m.SetPass(0);
             bound = t;
             boundFont = font;
             dirty = false;
+        }
+
+        // fighter_art.cpp beginTint / EndShaderMode: what is drawn in between has its texels mixed towards c by amount.
+        public static void BeginTint(Color32 c, float amount)
+        {
+            tint = new Vector4(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, amount);
+            dirty = true;
+        }
+
+        public static void EndTint()
+        {
+            tint = Vector4.zero;
+            dirty = true;
         }
 
         static void V(float x, float y, Color32 c)
@@ -181,14 +196,35 @@ namespace ClashHorizon.Game
         public static void DrawCircleV(Vector2 c, float r, Color32 col)
         {
             if (r <= 0.0f) r = 0.1f;
-            Vector2 P(float deg) => new Vector2((float)(c.x + (float)(MathF.Cos(kDeg2Rad * deg) * r)),
-                                                (float)(c.y + (float)(MathF.Sin(kDeg2Rad * deg) * r)));
+            DrawEllipse(c, r, r, col);
+        }
+
+        // raylib's DrawEllipse (its centre on whole pixels: the caller truncates), the same fan.
+        public static void DrawEllipse(Vector2 c, float rh, float rv, Color32 col)
+        {
+            Vector2 P(float deg) => new Vector2((float)(c.x + (float)(MathF.Cos(kDeg2Rad * deg) * rh)),
+                                                (float)(c.y + (float)(MathF.Sin(kDeg2Rad * deg) * rv)));
             Use(null);
             GL.Begin(GL.TRIANGLES);
             for (int i = 0; i < 36; ++i)
             {
                 Vector2 a = P(i * 10.0f), b = P(i * 10.0f + 10.0f);
                 V(c.x, c.y, col); V(b.x, b.y, col); V(a.x, a.y, col);
+            }
+            GL.End();
+        }
+
+        // raylib's DrawEllipseLines: 36 one-pixel lines (p(a + 10), p(a)).
+        public static void DrawEllipseLines(Vector2 c, float rh, float rv, Color32 col)
+        {
+            Vector2 P(float deg) => new Vector2((float)(c.x + (float)(MathF.Cos(kDeg2Rad * deg) * rh)),
+                                                (float)(c.y + (float)(MathF.Sin(kDeg2Rad * deg) * rv)));
+            Use(null);
+            GL.Begin(GL.LINES);
+            for (int i = 0; i < 36; ++i)
+            {
+                Vector2 a = P(i * 10.0f), b = P(i * 10.0f + 10.0f);
+                V(b.x, b.y, col); V(a.x, a.y, col);
             }
             GL.End();
         }

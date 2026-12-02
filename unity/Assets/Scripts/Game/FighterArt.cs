@@ -247,7 +247,22 @@ namespace ClashHorizon.Game
         static Xf Xform(CharacterDef d, Vec2 feet, int facing, float scale) =>
             new Xf { center = new Vec2(feet.x, (float)(feet.y + (float)((float)(-d.height * 0.5f) * scale))), facing = facing, scale = scale };
 
-        // shortcut: no tint, form colour or lights (litBy) yet; add them with the fight screen's effects (P3).
+        // fighter_art.cpp tintOf: the hit flash, a transformation's colour. False when nothing tints the fighter.
+        // (no afterimage amount: the old game draws none)
+        public static bool TintOf(Pose pose, Color32 flashColor, float flash, out Color32 tc, out float amount)
+        {
+            tc = flashColor;
+            amount = Clampf(flash, 0.0f, 1.0f);
+            float formK = pose.form == Form.Awakened ? 0.08f : 0.0f;  // light: more made her whites look dirty
+            if (formK > amount)
+            {
+                tc = Common.MixColor(pose.formColor, flashColor, amount / formK);
+                amount = formK;
+            }
+            return amount > 0.01f;
+        }
+
+        // shortcut: no lights (litBy) on the fighter yet, they come with the stage lights (P3 step G3).
         static bool DrawSheet(CharacterDef d, Pose pose, Xf X, float alpha, Color32 flashColor, float flash)
         {
             if (pose.sheet < 0 || pose.sheet >= kSheetCount || alpha <= 0.0f) return false;
@@ -264,7 +279,10 @@ namespace ClashHorizon.Game
             float u0 = (float)(i * S.fw) / tw, u1 = (float)((i + 1) * S.fw) / tw, v1 = S.fh / th;
             Vector2[] uv = { new Vector2(u0, 0.0f), new Vector2(u1, 0.0f), new Vector2(u1, v1), new Vector2(u0, v1) };
             var c = new Color32(255, 255, 255, (byte)(float)(255.0f * Clampf(alpha, 0.0f, 1.0f)));
+            bool shaded = TintOf(pose, flashColor, flash, out Color32 tc, out float amount);
+            if (shaded) Rl.BeginTint(tc, amount);
             Rl.TexQuad(S.tex, q, uv, c);
+            if (shaded) Rl.EndTint();
             if (S.glow != null && flash < 1.0f)
             {
                 Rl.BeginBlendMode(Rl.Blend.Additive);

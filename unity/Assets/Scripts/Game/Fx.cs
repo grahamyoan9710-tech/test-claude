@@ -62,7 +62,7 @@ namespace ClashHorizon.Game
         public bool ComboShown(int id) => combos[id & 3].hits >= 3;
         public Vector2 ShakeOffset() => shake < 0.3f ? Vector2.zero : new Vector2(rng.Range(-shake, shake), rng.Range(-shake, shake));
 
-        static HitFx HeroElement(Hero h)  // render.hpp heroElement: the element of a fighter's effects
+        internal static HitFx HeroElement(Hero h)  // render.hpp heroElement: the element of a fighter's effects
         {
             foreach (var c in Roster.All())
                 if (c.hero == h) return c.element;

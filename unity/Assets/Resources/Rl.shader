@@ -11,6 +11,7 @@ Shader "Hidden/ClashHorizon/Rl"
         _DstA ("DstA", Float) = 10
         _Show ("Show", Float) = 0
         _Font ("Font", Float) = 0
+        _Tint ("Tint", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "Hidden/ClashHorizon/Rl"
 
             sampler2D _MainTex;
             float _Show;
+            float4 _Tint;  // fighter_art.cpp's tint shader: the texel mixed towards rgb by a (a hit flash, a form's colour)
             float _Font;  // 1 for a font atlas (Alpha8): white glyphs whose coverage is the texel's alpha, whatever rgb the platform returns
 
             struct appdata
@@ -60,6 +62,7 @@ Shader "Hidden/ClashHorizon/Rl"
                 }
                 float4 t = tex2D(_MainTex, i.uv);
                 if (_Font > 0.5) t.rgb = 1;
+                t.rgb = lerp(t.rgb, _Tint.rgb, _Tint.a);
                 return t * i.color;
             }
             ENDCG
