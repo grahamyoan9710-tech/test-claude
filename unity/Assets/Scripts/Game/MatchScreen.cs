@@ -6,11 +6,10 @@ using static ClashHorizon.Core.MathUtil;
 
 namespace ClashHorizon.Game
 {
-    // match_screen.cpp: one fight, its loop and its camera.
-    // shortcut: no pause yet; P3 step H3 adds it.
-    public sealed class MatchScreen
+    // match_screen.cpp: one fight, its loop and its camera (the pause is in MatchPause.cs).
+    public sealed partial class MatchScreen
     {
-        public enum Result { Running, Finished }
+        public enum Result { Running, Finished, Quit, Options }
 
         const int kCutHold = 66, kCutOut = 14;  // frames a final smash's cut-in holds the fight, then slides out
         readonly Match m;
@@ -46,10 +45,33 @@ namespace ClashHorizon.Game
             UpdateCamera(true);
         }
 
-        // One frame (1/60 s).
-        public Result Update()
+        // One frame (1/60 s). catchUp: an extra step this frame, whose keys were already read.
+        public Result Update(bool catchUp = false)
         {
             time += 1.0f / 60.0f;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (!catchUp && kb != null && kb.f1Key.wasPressedThisFrame) debug = !debug;
+            foreach (var f in m.fighters)  // a pad unplugged mid-fight pauses it
+            {
+                int dev = Controls.PortDevice(f.port);
+                bool lost = !f.cpu && !f.eliminated && dev >= Controls.kPad1 && !Controls.DeviceAvailable(dev);
+                if (lost && !padLost[f.port & 3] && !m.finished && !paused) { OpenPause(f.port); Audio.Play(Sfx.MenuBack); }
+                padLost[f.port & 3] = lost;
+            }
+            if (paused) return UpdatePause();
+            bool anyHuman = false;
+            foreach (var f in m.fighters)
+            {
+                if (f.cpu) continue;
+                anyHuman = true;
+                if (!catchUp && m.Started() && !m.finished && Controls.PortPausePressed(f.port))
+                {
+                    OpenPause(f.port);
+                    Audio.Play(Sfx.MenuSelect);
+                    return Result.Running;
+                }
+            }
+            if (!anyHuman && !catchUp && Controls.AnyPausePressed()) { OpenPause(-1); return Result.Running; }
             bool held = cutT >= 0 && cutT < kCutHold;
             bool slow = m.finished && endTimer < 36 && endTimer % 3 != 0;  // « GAME »: the fight's last blow at a third of the speed
             if (!held && !slow) StepFight();
@@ -68,7 +90,11 @@ namespace ClashHorizon.Game
         {
             Array.Clear(inputs, 0, inputs.Length);
             foreach (var f in m.fighters)
-                inputs[f.port] = f.cpu ? brains[f.id].Think(m, f.id) : Controls.Read(f.port);  // shortcut: no maskHeld until the menus (P4)
+            {
+                if (f.cpu) { inputs[f.port] = brains[f.id].Think(m, f.id); continue; }
+                inputs[f.port] = Controls.Read(f.port);
+                MaskHeld(ref inputs[f.port], ref heldIn[f.port & 3]);
+            }
             m.Step(inputs);
             fx.OnEvents(m);
             fx.Update(m);
@@ -249,9 +275,11 @@ namespace ClashHorizon.Game
             Render.DrawOffscreenBubbles(m, cam, time);
             Render.DrawItemPrompts(m, cam, time);
             Render.DrawHud(m, fx.hudHit, time);
-            Render.DrawCountdown(m, shown / 60.0f);
+            if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();
             if (m.finished) DrawGame();  // shortcut: shown in every fight, until attract mode (which skips it) comes with the menus (P4)
+            if (debug) Common.DrawTextOutlined("F1 : zones de coup", 10, Rl.kScreenH - 150, 16, Rl.WHITE, Ui.kInk);  // shortcut: the label only, no hitbox drawing until P7
+            if (paused) DrawPause();
         }
 
         // drawUltCutIn: a final smash's cut-in, held kCutHold frames, then slid out in kCutOut.

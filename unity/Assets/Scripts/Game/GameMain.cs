@@ -13,7 +13,7 @@ namespace ClashHorizon.Game
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
-        int quitAfter = -1, frames, tab, stage = -1, humans;
+        int quitAfter = -1, frames, tab, stage = -1, humans, pauseAt = -1;
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
@@ -36,12 +36,15 @@ namespace ClashHorizon.Game
                 else if (a == "--demo") screen = "match";
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
+                else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
             }
             if (screen == "")
             {
                 screen = "match";
                 humans = 1;
             }
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
             Audio.Init(gameObject);
             Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
@@ -52,7 +55,10 @@ namespace ClashHorizon.Game
         {
             ++frames;  // like frames_ in app.cpp: quit at the end of frame quitAfter
             time += 1.0f / 60.0f;
-            if (humans > 0 && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            Controls.UpdatePads();
+            Ui.NewFrame();
+            if (frames == pauseAt && match != null) match.ForcePause();
+            if (humans > 0 && match != null && !match.Paused && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
             {
                 Array.Reverse(fighters);  // shortcut: Tab swaps the two characters and starts over, until the character select (P4)
                 NewMatch();
@@ -85,7 +91,7 @@ namespace ClashHorizon.Game
         void StepMatch()
         {
             int steps = 1;
-            if (shots.Count == 0)
+            if (shots.Count == 0 && !match.Paused)  // the pause runs once a frame, the step clock waits
             {
                 float dt = Math.Min(Time.unscaledDeltaTime, 0.25f);
                 if (Math.Abs(dt - 1.0f / 60.0f) < 0.002f) dt = 1.0f / 60.0f;  // a 60 Hz frame is exactly one step: no judder
@@ -94,11 +100,15 @@ namespace ClashHorizon.Game
                 stepClock = Math.Min(stepClock - steps, 1.0f);
             }
             for (int k = 0; k < steps; ++k)
-                if (match.Update() == MatchScreen.Result.Finished)
+            {
+                var r = match.Update(k > 0);
+                if (r == MatchScreen.Result.Finished || r == MatchScreen.Result.Quit)
                 {
-                    NewMatch();  // shortcut: straight into a new match, no results screen until the menus (P4)
+                    NewMatch();  // shortcut: straight into a new match, no results screen or menus (OPTIONS does nothing) until P4
                     break;
                 }
+                if (match.Paused) break;
+            }
         }
 
         void OnGUI() => Rl.Show(rt);

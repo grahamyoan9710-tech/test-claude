@@ -44,6 +44,15 @@ namespace ClashHorizon.Game
             return new Color32(L(a.r, b.r, t), L(a.g, b.g, t), L(a.b, b.b, t), L(a.a, b.a, t));
         }
 
+        // common.hpp percentColor, « Ligne d'horizon »: Éclat, gold from 60 %, coral from 110 %, then red
+        public static Color32 PercentColor(float p)
+        {
+            if (p < 60.0f) return MixColor(new Color32(255, 243, 230, 255), new Color32(255, 200, 112, 255), p / 60.0f);
+            if (p < 110.0f) return MixColor(new Color32(255, 200, 112, 255), new Color32(255, 122, 82, 255), (p - 60.0f) / 50.0f);
+            if (p < 170.0f) return MixColor(new Color32(255, 122, 82, 255), new Color32(232, 52, 44, 255), (p - 110.0f) / 60.0f);
+            return MixColor(new Color32(232, 52, 44, 255), new Color32(150, 20, 28, 255), MathF.Min(1.0f, (p - 170.0f) / 80.0f));
+        }
+
         // The old game's SDF and bitmap faces of a kind share one font here.
         static Rl.GameFont[] fonts;
         public static Rl.GameFont GameFont(FontKind k)
@@ -60,11 +69,11 @@ namespace ClashHorizon.Game
 
         public static float TextSpacing(float size, FontKind k) => k == FontKind.Title ? size * 0.03f : k == FontKind.Display ? size * 0.035f
                                                                 : k == FontKind.Damage || k == FontKind.Body ? 0.0f : size * 0.01f;
-        static float FontScale(FontKind k) => k switch
+        internal static float FontScale(FontKind k) => k switch
         {
             FontKind.Title => 0.99f, FontKind.Damage => 1.1f, FontKind.Display => 1.088f, FontKind.Body => 1.21f, _ => 0.836f,
         };
-        static float FontRaise(FontKind k) => k == FontKind.Title ? 0.136f : k == FontKind.Ui ? -0.08f : 0.0f;
+        internal static float FontRaise(FontKind k) => k == FontKind.Title ? 0.136f : k == FontKind.Ui ? -0.08f : 0.0f;
 
         // The top y that centres a kind's capitals on cy.
         public static float CapsY(float cy, float size, FontKind k) => cy - size * (k switch

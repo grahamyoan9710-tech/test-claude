@@ -5,7 +5,7 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type and shape helpers so far; the rest of the UI comes with the menus (P4).
-    public static class Ui
+    public static partial class Ui
     {
         static float At(float u, float a, float b)  // 3a·u(1-u)² + 3b·u²(1-u) + u³, rounded at each step as in C++
         {
