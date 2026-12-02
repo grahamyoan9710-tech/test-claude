@@ -164,6 +164,8 @@ weapon A, weapon B).
 `RtxMask`, `RtxSeed`, `RtxJump`, `RtxTrace`, `RtxResolve`, `RtxComposite`.
 **Decisions:** each frame the loop reads input, latches presses until a step uses them, runs up to 8 steps from the
 accumulator, then draws (same as `app.cpp`). The fight renders at render resolution, the HUD at screen resolution.
+**Ruling (2 Dec):** the drawn stage light (`RenderLight.cs`, `Lit`, `Mirror`) and RTX (off by default) move to P7,
+for the shortest path to a playable zip. Until then floors don't mirror and effects don't light the platforms.
 **Tests:** `--demo --fighters 0,1 --shot 300` against raylib within the P2 threshold; speed: at 30, 60, 144 and
 uncapped FPS, 600 steps take 10 s (± 0.1 s); input latch; gamepad add and remove; no garbage per frame during a match
 (Profiler recorder); RTX Medium and High FPS logged on the laptop. For yoyo: side-by-side videos of Hakuen's ults and

@@ -12,7 +12,7 @@ namespace ClashHorizon.Game
     {
         public enum Result { Running, Finished }
 
-        const int kCutHold = 66;  // frames a final smash's cut-in holds the fight
+        const int kCutHold = 66, kCutOut = 14;  // frames a final smash's cut-in holds the fight, then slides out
         readonly Match m;
         readonly List<CpuBrain> brains = new List<CpuBrain>();
         readonly InputState[] inputs = new InputState[4];  // reused: no garbage per frame
@@ -207,7 +207,7 @@ namespace ClashHorizon.Game
         }
 
         // match_screen.cpp drawWorld + drawOverlay (the stage foreground and the ultimate's front layer are empty there).
-        // shortcut: no stage lights yet (P3 step G3).
+        // shortcut: no stage lights or reflections yet, until P7.
         public void Draw()
         {
             ++shown;
@@ -245,6 +245,106 @@ namespace ClashHorizon.Game
             Render.DrawItemPrompts(m, cam, time);
             Render.DrawHud(m, fx.hudHit, time);
             Render.DrawCountdown(m, shown / 60.0f);
+            DrawUltCutIn();
+            if (m.finished) DrawGame();  // shortcut: shown in every fight, until attract mode (which skips it) comes with the menus (P4)
+        }
+
+        // drawUltCutIn: a final smash's cut-in, held kCutHold frames, then slid out in kCutOut.
+        void DrawUltCutIn()
+        {
+            int c = cutT;
+            if (c < 0 || c >= kCutHold + kCutOut || m.freezeOwner < 0 || m.freezeOwner >= m.fighters.Count) return;
+            Fighter f = m.fighters[m.freezeOwner];
+            var (fill, deep) = Ui.Flood(f.def.hero);
+            float s = c / 60.0f, o = Ui.Seg((float)((c - kCutHold) / 60.0f), 0.0f, kCutOut / 60.0f, 0.7f, 0.0f, 0.2f, 1.0f), keep = 1.0f - o;
+            Rl.DrawRectangle(0, 0, Rl.kScreenW, Rl.kScreenH, Rl.WithAlpha(Ui.kNight, (float)(0.74f * Ui.Seg(s, 0.0f, 0.2f, 0.0f, 0.0f, 0.58f, 1.0f) * keep)));
+            Vector2 sh = Ui.Slam(s - 0.6f);
+            Rl.PushMatrix(Matrix4x4.Translate(new Vector3(sh.x, sh.y, 0.0f)));
+            float inT = Ui.Seg(s, 0.14f, 0.48f, 0.7f, 0.0f, 0.2f, 1.0f);
+            if (inT > 0.0f)  // the band, from the left
+            {
+                float bx = (float)(-1420.0f * (1.0f - inT) + 1420.0f * o), y = 196.0f;
+                Rl.DrawRectangleRec(bx, y, 1280, 328, fill);
+                Ui.SpeedFrame((int)(s * 24.0f), bx, y, 1280, 328, deep);
+                Rl.DrawRectangleRec(bx, y, 1280, 14, deep);
+                Rl.DrawRectangleRec(bx, y + 314, 1280, 14, deep);
+                Rl.DrawRectangleRec(bx, y - 4, 1350, 4, Ui.kSilver);
+                Rl.DrawRectangleRec(bx, y + 328, 1280, 4, Ui.kSilver);
+            }
+            float by = (float)(120.0f * (1.0f - Ui.Seg(s, 0.0f, 0.28f, 0.7f, 0.0f, 0.2f, 1.0f) * keep));
+            float ww = Ui.BigWidth("ULTIME ", 92, Ui.Face.Wide), run = (float)((time / 9.0f) % 1.0f) * 3.0f * ww;
+            // shortcut: hollow letters drawn as night letters with a coloured outline (they lie on the night bar), until the menus need a real hollow (P4)
+            Color32 ring = Color32.Lerp(Ui.kNight, fill, 0.6f);
+            for (int k = 0; k < 2; ++k)  // « ULTIME » running along two night bars
+            {
+                float y0 = k == 0 ? -by : 600.0f + by;
+                Rl.DrawRectangleRec(0, y0, Rl.kScreenW, 120, Ui.kNight);
+                Rl.BeginScissorMode(0, (int)MathF.Max(0.0f, y0), Rl.kScreenW, 120);
+                for (int r = 0; r < 6; ++r)
+                    Ui.Big("ULTIME ", (k == 0 ? -run : run - 3.0f * ww) + r * ww, y0 + 14, 92, Ui.Face.Wide, Ui.kNight, 1.0f, 0.0f, 1.5f, ring);
+                Rl.EndScissorMode();
+            }
+            float up = (float)((s - 0.32f) / 0.5f);
+            if (up > 0.0f)  // the fighter's side special, sliding in pixel-sharp at 4x
+            {
+                Hero h = f.def.hero;
+                int anim = FighterArt.kSheetMove0 + MoveId.SSpecial;
+                if (f.weapon == 0 && FighterArt.HasSheet(h, FighterArt.kSheetWeapon0 + MoveId.SSpecial)) anim = FighterArt.kSheetWeapon0 + MoveId.SSpecial;
+                if (f.weapon == 1 && FighterArt.HasSheet(h, FighterArt.kSheetWeapon1 + MoveId.SSpecial)) anim = FighterArt.kSheetWeapon1 + MoveId.SSpecial;
+                if (!FighterArt.HasSheet(h, anim)) anim = FighterArt.kSheetIdle;
+                int n = FighterArt.SheetFrames(f.def, anim);
+                if (n > 0)
+                {
+                    float k = Ui.Seg(up, 0.0f, 0.6f), dx = up < 0.6f ? -220.0f + 234.0f * k : 14.0f - 14.0f * Ui.Seg(up, 0.6f, 1.0f);
+                    FighterArt.DrawClipPx(f.def, anim, Math.Min(4, n - 1), (float)(20.0f + dx + 1420.0f * o),
+                                          (float)(690.0f - FighterArt.SheetHeight(f.def, anim) * 4.0f), 4.0f, k * keep);
+                }
+            }
+            float ut = Ui.Seg(s, 0.52f, 0.88f, 0.2f, 0.8f, 0.2f, 1.0f), at = ut * keep;
+            if (at > 0.0f)  // « J1  ULTIME · HAKUEN »
+            {
+                string tag = f.cpu ? "CPU" : "J" + (f.port + 1), txt = "ULTIME · " + Common.Nick(f.def);
+                float tw = (float)(Ui.CapsWidth(tag, 11, 0.08f) + 0.88f + 14.0f), xw = (float)(Ui.CapsWidth(txt, 13, 0.34f) + 4.42f);
+                float x0 = (float)(1218.0f - xw - 12.0f - tw), cy = (float)(299.0f + 12.0f * (1.0f - ut));
+                Rl.DrawRectangleRec(x0, cy - 11, tw, 22, Rl.WithAlpha(Ui.kNight, at));
+                Ui.Caps(tag, x0 + 7, cy, 11, 0.08f, Rl.WithAlpha(f.cpu ? Ui.kCpuTag : Common.SlotColor(f), at));
+                Ui.Caps(txt, x0 + tw + 12, cy, 13, 0.34f, Rl.WithAlpha(Ui.kNight, at));
+            }
+            if (s >= 0.5f) Ui.SwooshFrame((int)((s - 0.5f) * 24.0f), 370 + 1420.0f * o, 334, 900, 160, Rl.WithAlpha(deep, keep));
+            float un = Ui.Seg(s, 0.6f, 1.05f), an = un * keep;
+            if (an > 0.0f)  // the ultimate's name, fitted to 860 px
+            {
+                string nm = f.MoveDef(MoveId.FinalSmash).name.ToUpperInvariant();  // upperFr: the same for French names
+                float em = 96.0f;
+                while (em > 48.0f && Ui.BigWidth(nm, em, Ui.Face.Cond) > 860.0f) em -= 2.0f;
+                float w = Ui.BigWidth(nm, em, Ui.Face.Cond);
+                Ui.Big(nm, (float)(1224.0f - w + 60.0f * (1.0f - un) + 1420.0f * o), (float)(324.0f + (96.0f - em) * 0.42f), em, Ui.Face.Cond,
+                       Rl.WithAlpha(Rl.WHITE, an), 0.84f, 0.0f, 0.0f, Ui.kNight);
+            }
+            float us = Ui.Seg(s, 0.7f, 1.06f, 0.2f, 0.8f, 0.2f, 1.0f), asub = us * keep;
+            if (asub > 0.0f)  // the weapon it was won with
+            {
+                bool armed = f.weapon >= 0 && f.weapon < f.def.weapons.Length;
+                string sub = (armed ? f.def.weapons[f.weapon].name : "Mains nues") + " · gagnée en brisant la Clash Orb";
+                Common.DrawText(sub, 1218.0f - Common.TextWidth(sub, 15, FontKind.Body), (float)(420.0f + 12.0f * (1.0f - us)), 15,
+                                Rl.WithAlpha(Ui.kNight, asub), FontKind.Body);
+            }
+            Rl.PopMatrix();
+        }
+
+        // « GAME » (2.33 s, cut at 1.45 s by the brush): the screen darkens, bars close in, the word slams.
+        void DrawGame()
+        {
+            float u = (float)(endTimer / 60.0f / 2.33f), bar = 76.0f * Ui.Seg(u, 0.0f, 0.1f);
+            Rl.DrawRectangle(0, 0, Rl.kScreenW, Rl.kScreenH, Rl.WithAlpha(Ui.kNight, (float)(0.82f * Clampf((float)((u - 0.25f) / 0.02f), 0.0f, 1.0f))));
+            Rl.DrawRectangleRec(0, 0, Rl.kScreenW, bar, Ui.kNight);
+            Rl.DrawRectangleRec(0, Rl.kScreenH - bar, Rl.kScreenW, bar, Ui.kNight);
+            if (u < 0.26f) return;
+            float sc = u < 0.32f ? 1.7f - 0.73f * Ui.Seg(u, 0.26f, 0.32f) : u < 0.37f ? 0.97f + 0.04f * Ui.Seg(u, 0.32f, 0.37f) : 1.01f - 0.01f * Ui.Seg(u, 0.37f, 0.46f);
+            float split = u < 0.32f ? 44.0f - 28.0f * Ui.Seg(u, 0.26f, 0.32f) : 16.0f - 6.0f * Ui.Seg(u, 0.32f, 0.46f);
+            Ui.Scaled(sc, 640, 350, () => Ui.Choc("GAME", 640, 250, 200, split, Ui.Seg(u, 0.26f, 0.32f), 5.0f, Ui.Face.Wide, 1.0f, 0.04f));
+            float l = 700.0f * Ui.Seg(u, 0.32f, 0.46f);
+            Rl.DrawRectangleRec(640 - l * 0.5f, 470, l, 4, Ui.kSilver);
         }
 
         // match_screen.cpp drawCallouts: the Clash Orb's spark over whoever holds the ultimate, « +14 % » over a hit fighter.

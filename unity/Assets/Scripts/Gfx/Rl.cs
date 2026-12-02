@@ -313,6 +313,13 @@ namespace ClashHorizon.Game
             TexQuad(t, rq, ruv, c, font);
         }
 
+        // SetTextureFilter: the sampler is the texture's own, so the next draw binds it again.
+        public static void SetTextureFilter(Texture t, FilterMode f)
+        {
+            t.filterMode = f;
+            dirty = true;
+        }
+
         // DrawTexturePro with origin {0, 0} and rotation 0: corners TL, BL, BR, TR.
         // shortcut: no flip (a negative source width); stage pictures never flip, add it when a caller does.
         public static void DrawTexturePro(Texture t, Rect src, Rect dst, Color32 tint)

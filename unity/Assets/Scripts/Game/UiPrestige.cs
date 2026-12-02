@@ -107,6 +107,35 @@ namespace ClashHorizon.Game
         }
         public enum Face { Cond, Wide, Exo }
 
+        // flood: a fighter's cut-in colours, the band and its shade.
+        // shortcut: heroes the old game coloured by their aura take Hakuen's; port fx.cpp auraColor with their fighters (P8).
+        public static (Color32 fill, Color32 deep) Flood(Core.Hero h) => h switch
+        {
+            Core.Hero.P01 => (new Color32(139, 92, 246, 255), new Color32(76, 42, 158, 255)),
+            Core.Hero.P02 => (new Color32(143, 200, 255, 255), new Color32(63, 127, 196, 255)),
+            Core.Hero.P03 => (new Color32(255, 122, 61, 255), new Color32(184, 70, 28, 255)),
+            Core.Hero.P07 => (new Color32(255, 46, 99, 255), new Color32(163, 22, 62, 255)),
+            Core.Hero.P08 => (new Color32(244, 210, 122, 255), new Color32(184, 145, 58, 255)),
+            _ => (new Color32(229, 64, 79, 255), new Color32(158, 31, 49, 255)),
+        };
+
+        // speedFrame: the speed lines (12 frames of 1280 x 328, 3 a row) stretched over a band.
+        public static void SpeedFrame(int frame, float x, float y, float w, float h, Color32 col)
+        {
+            frame = ((frame % 12) + 12) % 12;
+            var t = StageArt.Picture("ui_vitesse");
+            if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 3 * 1280.0f, frame / 3 * 328.0f, 1280, 328), new Rect(x, y, w, h), col);
+        }
+
+        // swooshFrame: the brush underline (10 frames of 900 x 160, 5 a row); it stays on the last.
+        public static void SwooshFrame(int frame, float x, float y, float w, float h, Color32 col)
+        {
+            if (frame < 0) return;
+            frame = Math.Min(frame, 9);
+            var t = StageArt.Picture("ui_souligne");
+            if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 5 * 900.0f, frame / 5 * 160.0f, 900, 160), new Rect(x, y, w, h), col);
+        }
+
         // A slab leaning like the blade, from y0 to y1.
         public static void Lean(float x0, float x1, Color32 c, float k = kLean, float y0 = 0.0f, float y1 = 720.0f) =>
             Rl.Quad(new Vector2(x0 - k * y0, y0), new Vector2(x1 - k * y0, y0), new Vector2(x1 - k * y1, y1), new Vector2(x0 - k * y1, y1), c);
