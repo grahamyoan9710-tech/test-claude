@@ -245,12 +245,14 @@ namespace ClashHorizon.Game
         }
 
         public static bool PadPrompts() => padMode;
-        public static PadFamily PromptFamily() => promptFamily;
-        public static PadFamily DeviceFamily(int dev) => dev >= kPad1 && dev - kPad1 < Gamepad.all.Count ? FamilyOf(Gamepad.all[dev - kPad1]) : promptFamily;
+        // Paramètres > Commandes can force the buttons shown (a pad seen through Steam Input looks like an Xbox one).
+        static PadFamily Forced(PadFamily f) => Settings.Current.padStyle == 0 ? f : Settings.Current.padStyle == 1 ? PadFamily.Xbox : PadFamily.PlayStation;
+        public static PadFamily PromptFamily() => Forced(promptFamily);
+        public static PadFamily DeviceFamily(int dev) => Forced(dev >= kPad1 && dev - kPad1 < Gamepad.all.Count ? FamilyOf(Gamepad.all[dev - kPad1]) : promptFamily);
 
         static InputState ReadKeys(int port)
         {
-            var s = new InputState { tapJump = true, digital = true };  // tapJump: the settings' default, the Up key jumps too
+            var s = new InputState { tapJump = Settings.Current.tapJump, digital = true };  // the Up key jumps too (Paramètres > Jeu)
             var kb = Keyboard.current;
             if (kb == null || port > 1) return s;
             Key[] k = keys[port];
@@ -283,7 +285,7 @@ namespace ClashHorizon.Game
                 grab = g.leftShoulder.isPressed || g.rightShoulder.isPressed,
                 ultimate = g.selectButton.isPressed,
                 weapon = g.buttonNorth.isPressed,
-                tapJump = !g.dpad.up.isPressed,  // the stick jumps, the d-pad does not
+                tapJump = Settings.Current.tapJump && !g.dpad.up.isPressed,  // the stick jumps, the d-pad does not
             };
             if (g.dpad.left.isPressed) s.stick.x = -1.0f;
             if (g.dpad.right.isPressed) s.stick.x = 1.0f;

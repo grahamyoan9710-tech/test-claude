@@ -212,10 +212,9 @@ namespace ClashHorizon.Game
             return tagYs[Math.Min(id, 7)];
         }
 
-        // shortcut: the tags are always on until the settings (P4).
         public static void DrawFighterTags(Match m)
         {
-            if (m.freezeTimer > 0) return;  // no tags during an ultimate cinematic
+            if (!Settings.Current.playerTags || m.freezeTimer > 0) return;  // no tags during an ultimate cinematic
             foreach (var f in m.fighters)
             {
                 if (!f.Active() || f.state == FState.Grabbed) continue;

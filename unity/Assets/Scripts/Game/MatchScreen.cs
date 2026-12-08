@@ -31,6 +31,7 @@ namespace ClashHorizon.Game
         public MatchScreen(MatchConfig cfg)
         {
             m = new Match(cfg);
+            debug = Settings.Current.showHitboxes;
             foreach (var f in m.fighters)
             {
                 var b = new CpuBrain(f.cpuLevel, cfg.seed + 31u * (uint)(f.id + 1));
@@ -77,7 +78,7 @@ namespace ClashHorizon.Game
             if (!held && !slow) StepFight();
             cutT = m.freezeTimer > 0 ? cutT + 1 : -1;
             UpdateCamera(false);
-            shake = fx.ShakeOffset();  // shortcut: shakeScale 1 and no attract-mode halving until the menus (P4)
+            shake = fx.ShakeOffset() * Settings.Current.ShakeScale;  // shortcut: no attract-mode halving until an attract fight is ported
             if (m.finished)
             {
                 if (endTimer == 0) Audio.SetMusic(0);

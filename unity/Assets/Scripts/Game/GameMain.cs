@@ -47,14 +47,13 @@ namespace ClashHorizon.Game
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
             }
             if (screen == "") screen = "loading";
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
             Audio.Init(gameObject);
-            Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
+            Settings.Load();
+            Settings.Current.Apply();
             if (screen == "match") NewMatch();
             if (screen == "loading") loading = new LoadingScreen(kShipped);
             if (screen == "title") title = new TitleScreen();
-            if (screen == "menu") main = new MainMenuScreen();
+            if (screen == "menu") main = Menu();
             if (screen == "css") OpenCss();
             if (screen == "versus") StartFight();
             if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
@@ -86,7 +85,7 @@ namespace ClashHorizon.Game
             {
                 var r = title.Update(Controls.ReadMenuNav());
                 if (r == TitleScreen.Result.Quit) Application.Quit();
-                if (r == TitleScreen.Result.Menu) (title, main) = (null, new MainMenuScreen());
+                if (r == TitleScreen.Result.Menu) (title, main) = (null, Menu());
             }
             else if (main != null)
             {
@@ -104,12 +103,12 @@ namespace ClashHorizon.Game
             }
             else if (gallery != null)
             {
-                if (gallery.Update(Controls.ReadMenuNav())) (gallery, main) = (null, new MainMenuScreen(MainMenuScreen.kFighters));
+                if (gallery.Update(Controls.ReadMenuNav())) (gallery, main) = (null, Menu(MainMenuScreen.kFighters));
             }
             else if (css != null)
             {
                 var r = css.Update(Controls.ReadMenuNav());
-                if (r == CharSelectScreen.Result.Back) (css, main) = (null, new MainMenuScreen());
+                if (r == CharSelectScreen.Result.Back) (css, main) = (null, Menu());
                 if (r == CharSelectScreen.Result.Next) (css, pick) = (null, new StageSelectScreen(stage < 0 ? 1 : stage, false));
             }
             else if (pick != null)
@@ -117,7 +116,7 @@ namespace ClashHorizon.Game
                 var r = pick.Update(Controls.ReadMenuNav());
                 if (r == StageSelectScreen.Result.Back)
                 {
-                    if (pick.browse) main = new MainMenuScreen(MainMenuScreen.kArenas);
+                    if (pick.browse) main = Menu(MainMenuScreen.kArenas);
                     else OpenCss();
                     pick = null;
                 }
@@ -138,7 +137,7 @@ namespace ClashHorizon.Game
                     if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
                     results = null;
                     if (b == 1) OpenCss();
-                    else if (b == 3) main = new MainMenuScreen();
+                    else if (b == 3) main = Menu();
                     else StartFight();
                 }
             }
@@ -155,10 +154,19 @@ namespace ClashHorizon.Game
             else if (match != null) match.Draw();
             if (results != null) results.Draw(time);
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
+            if (Settings.Current.showFps)
+                Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
                 if (frame == frames) SaveFrame(path);
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
+        }
+
+        static MainMenuScreen Menu(int sel = 0)  // each visit features the next arena behind the quiet screens
+        {
+            Settings.Current.menuBg = (Settings.Current.menuBg + 1) % 3;
+            Settings.Save();
+            return new MainMenuScreen(sel);
         }
 
         void NewMatch()
@@ -175,12 +183,13 @@ namespace ClashHorizon.Game
         void OpenCss() => css = new CharSelectScreen(fighters, humans, training, kShipped);  // it edits fighters in place
 
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
-        // The first `humans` slots are players; their CPU opponents get the settings' default level, 5.
+        // The first `humans` slots are players; their CPU opponents get the settings' level, the rules are the settings'.
         public static MatchConfig DemoConfig(int[] fighters, int stage, int humans = 0)
         {
-            var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1 };
+            var st = Settings.Current;
+            var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items, weapons = st.weapons };
             for (int i = 0; i < 4 && i < fighters.Length; ++i)
-                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), i >= humans, humans > 0 ? 5 : 9 - i, i / 2);
+                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), i >= humans, humans > 0 ? st.cpuLevel : 9 - i, i / 2);
             return cfg;
         }
 
@@ -208,7 +217,7 @@ namespace ClashHorizon.Game
                 if (r == MatchScreen.Result.Quit)
                 {
                     match = null;
-                    main = new MainMenuScreen();  // shortcut: OPTIONS leaves too until the settings are ported (P4)
+                    main = Menu();  // shortcut: OPTIONS leaves too until the settings are ported (P4)
                     break;
                 }
                 if (match.Paused) break;

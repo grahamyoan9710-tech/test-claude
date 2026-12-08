@@ -44,7 +44,7 @@ namespace ClashHorizon.Game
                 float u = Math.Clamp((frames - from - delay) / len, 0.0f, 1.0f);
                 return 1.0f - (1.0f - u) * (1.0f - u) * (1.0f - u);
             }
-            Ui.StageBackdrop(0, t, 0.55f);  // shortcut: the menu backdrop setting is not ported, so arena 0; read it with the settings
+            Ui.StageBackdrop(Settings.Current.menuBg, t, 0.55f);
             Ui.Dusk(0.78f);
             Ui.Header("PERSONNAGES");
 

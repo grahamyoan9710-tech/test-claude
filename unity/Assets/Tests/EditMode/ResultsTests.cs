@@ -60,6 +60,18 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Settings_RoundTripAndClampBadLines()
+        {
+            var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3 };
+            Assert.AreEqual(s.ToText(), Settings.FromText(s.ToText()).ToText());
+            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb1.left=65\ncpu_level=x\nshow_fps = 1\n");
+            Assert.AreEqual(5, bad.stocks);
+            Assert.AreEqual(0, bad.musicVolume);
+            Assert.AreEqual(5, bad.cpuLevel);  // unreadable: the default
+            Assert.IsTrue(bad.showFps);
+        }
+
+        [Test]
         public void Loading_CyclesTipsLoadsAllThenHolds()
         {
             var l = new LoadingScreen(2, 6);
