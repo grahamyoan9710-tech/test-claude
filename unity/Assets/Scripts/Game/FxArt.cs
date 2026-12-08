@@ -46,6 +46,16 @@ namespace ClashHorizon.Game
                               loop = v[6] != 0, hit = v[7], pixel = v[8] != 0, own = v[9] != 0 };
         }
 
+        // Every effect's key, once, in the index's order; the loading screen decodes each with Preload.
+        public static List<string> Keys()
+        {
+            var keys = new List<string>();
+            foreach (var line in FighterArt.SpriteIndex().Split('\n'))
+                if (Parse(line, out string key) != null && !keys.Contains(key)) keys.Add(key);
+            return keys;
+        }
+        public static void Preload(string name) => Of(name);
+
         // The first line of that key wins; its sheet missing, the effect is missing.
         static Fx Of(string name)
         {

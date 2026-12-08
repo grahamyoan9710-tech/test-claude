@@ -8,7 +8,7 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // A plain launch opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT go through the character and arena selects.
+    // A plain launch loads (the loading screen), opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT go through the character and arena selects.
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
@@ -16,6 +16,7 @@ namespace ClashHorizon.Game
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
+        LoadingScreen loading;
         TitleScreen title;
         MainMenuScreen main;
         CharSelectScreen css;
@@ -45,12 +46,13 @@ namespace ClashHorizon.Game
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
             }
-            if (screen == "") screen = "title";
+            if (screen == "") screen = "loading";
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
             Audio.Init(gameObject);
             Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
+            if (screen == "loading") loading = new LoadingScreen(kShipped);
             if (screen == "title") title = new TitleScreen();
             if (screen == "menu") main = new MainMenuScreen();
             if (screen == "css") OpenCss();
@@ -76,7 +78,11 @@ namespace ClashHorizon.Game
             Ui.NewFrame();
             if (frames == pauseAt && match != null) match.ForcePause();
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
-            if (title != null)
+            if (loading != null)
+            {
+                if (loading.Update(Controls.ReadMenuNav().confirm)) (loading, title) = (null, new TitleScreen());
+            }
+            else if (title != null)
             {
                 var r = title.Update(Controls.ReadMenuNav());
                 if (r == TitleScreen.Result.Quit) Application.Quit();
@@ -139,6 +145,7 @@ namespace ClashHorizon.Game
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
+            loading?.Draw(time);
             title?.Draw();
             main?.Draw(time);
             gallery?.Draw(time);

@@ -66,14 +66,14 @@ namespace ClashHorizon.Game
         internal static (string art, string style) Fiche(CharacterDef d) =>
             d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "p02" ? ("Taekwondo", "Rapide en l'air") : ("", "");
 
-        internal static List<string> Wrap(string text, float width, float size)
+        internal static List<string> Wrap(string text, float width, float size, FontKind kind = kU)
         {
             var lines = new List<string>();
             string line = "";
             foreach (string word in text.Split(' '))
             {
                 string next = line.Length == 0 ? word : line + " " + word;
-                if (line.Length > 0 && Common.TextWidth(next, size, kU) > width) { lines.Add(line); line = word; }
+                if (line.Length > 0 && Common.TextWidth(next, size, kind) > width) { lines.Add(line); line = word; }
                 else line = next;
             }
             if (line.Length > 0) lines.Add(line);

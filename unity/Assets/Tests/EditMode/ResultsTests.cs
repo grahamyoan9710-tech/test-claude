@@ -60,6 +60,19 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Loading_CyclesTipsLoadsAllThenHolds()
+        {
+            var l = new LoadingScreen(2, 6);
+            Assert.Greater(l.Count, 3);
+            Assert.IsFalse(l.Update(true));
+            Assert.AreEqual(0, l.tip);
+            int f = 1;
+            while (!l.Update(false)) Assert.Less(++f, 5000);
+            Assert.AreEqual(l.Count, l.next);
+            Assert.GreaterOrEqual(f, 30);  // « PRÊT » holds before the title
+        }
+
+        [Test]
         public void Gallery_WrapsBothWaysAndGoesBack()
         {
             var g = new GalleryScreen(2);

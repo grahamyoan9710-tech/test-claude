@@ -161,6 +161,9 @@ namespace ClashHorizon.Game
             return A;
         }
 
+        // The loading screen's: the fighter's clips now, not in his first fight.
+        public static void Preload(Hero h) => ClipsOf(h);
+
         public static bool HasSheet(Hero h, int a)
         {
             var A = ClipsOf(h);
