@@ -21,7 +21,7 @@ namespace ClashHorizon.Game
         public static Color32 AuraColor(Core.Hero h)
         {
             Core.HitFx e = Fx.HeroElement(h);
-            return e == Core.HitFx.Dark ? Common.HitFxColor(e) : Common.HitFxGlow(e);
+            return e == Core.HitFx.Dark ? Common.HitFxGlow(e) : Common.HitFxColor(e);  // fx.cpp AuraLook: outer is the colour, inner the glow
         }
 
         public static void Glow(Vector2 c, float radius, Color32 col)

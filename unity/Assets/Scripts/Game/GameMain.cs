@@ -92,7 +92,7 @@ namespace ClashHorizon.Game
             if (screen == "versus") StartFight();
             if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
             if (screen == "settings") options = new SettingsScreen(tab);
-            if (screen == "stage") pick = new StageSelectScreen(stage < 0 ? 1 : stage, false);
+            if (screen == "stage") pick = new StageSelectScreen(Math.Max(stage, 0), false);
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
                 humans = 1;
@@ -138,7 +138,7 @@ namespace ClashHorizon.Game
                     humans = item == MainMenuScreen.kVersus ? 2 : 1;
                     training = item == MainMenuScreen.kTraining || item == MainMenuScreen.kArenas;
                     main = null;
-                    if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(stage < 0 ? 1 : stage, true);
+                    if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(Math.Max(stage, 0), true);
                     else OpenCss();
                 }
             }
@@ -160,7 +160,7 @@ namespace ClashHorizon.Game
             {
                 var r = css.Update(Controls.ReadMenuNav());
                 if (r == CharSelectScreen.Result.Back) (css, main) = (null, Menu());
-                if (r == CharSelectScreen.Result.Next) (css, pick) = (null, new StageSelectScreen(stage < 0 ? 1 : stage, false));
+                if (r == CharSelectScreen.Result.Next) (css, pick) = (null, new StageSelectScreen(Math.Max(stage, 0), false));
             }
             else if (pick != null)
             {
