@@ -23,7 +23,7 @@ namespace ClashHorizon.Game
 
         sealed class Part  // a pixel chip, or one ray of a star
         {
-            public bool ray;
+            public bool ray, ink;  // ink: a drop of the launch trail's brush stroke, drawn with the ribbon sheet
             public Vec2 pos, vel;
             public float life, maxLife, size, size1, gravity, drag = 0.92f, rot, rotVel;
             public Color32 color;
@@ -87,6 +87,8 @@ namespace ClashHorizon.Game
             parts.Add(p);
             return p;
         }
+
+        void Ink(Vec2 pos, Vec2 vel, float size, float life, Color32 c, float gravity, float drag) => Add(false, pos, vel, life, size, 0.0f, c, gravity, drag).ink = true;
 
         // Only the ParticleFX (pfx_) sheets: the old game's effects switch (kVfx) is off, which hides the others.
         void PlayFx(string name, Vec2 at, float size, float rot = 0.0f, bool flip = false, Color32? tint = null)
@@ -408,11 +410,22 @@ namespace ClashHorizon.Game
                 var tr = trails[i];
                 foreach (var p in tr) ++p.age;
                 tr.RemoveAll(p => p.age > kTrailLife);
+                if (tr.Count > 12 && boil % 3 == 0)  // the frayed tail sheds a few dry specks while it lasts
+                {
+                    var t = tr[tr.Count - 1 - (int)rng.Range(0.0f, 4.0f)];
+                    Ink(t.pos, new Vec2(rng.Range(-1.5f, 1.5f), rng.Range(-1.5f, 0.5f)), 0.25f * t.w, 14.0f, trailColor[i], 0.15f, 0.85f);
+                }
                 Vec2 v = f.vel + f.kbVel;
                 bool fed = tr.Count > 0 && tr[0].age == 1;  // a live ribbon keeps following the fighter as it slows at the top of its arc
                 if (!f.Active() || f.state != FState.Hitstun || f.grounded || f.hitlag > 0 || v.Len2() <= (fed ? 9.0f : 144.0f)) continue;
                 trailColor[i] = Common.MixColor(Common.SlotColor(f), new Color32(58, 54, 62, 255), Minf(0.2f, f.percent / 800.0f));
                 tr.Insert(0, new TrailPt { pos = f.Center() + v * 2.0f, w = Clampf(MathF.Sqrt(v.Len2()) / 24.0f, 0.6f, 1.15f) * 0.5f * f.Height() });  // the head leads by 2 frames of flight: the sheet's rounded start sat behind the body
+                if (tr.Count >= 5 && tr.Count <= 14)  // f5-f14 of the flight: drops flung off the stroke's edges, fast, then hanging and sagging
+                {
+                    float vl = MathF.Sqrt(v.Len2()), side = (tr.Count & 1) == 0 ? 1.0f : -1.0f;
+                    var nrm = new Vec2(-v.y / vl, v.x / vl) * side;
+                    Ink(f.Center() + nrm * (0.45f * tr[0].w), v * 0.5f + nrm * rng.Range(2.5f, 4.5f), rng.Range(0.3f, 0.45f) * tr[0].w, rng.Range(16.0f, 20.0f), trailColor[i], 0.25f, 0.8f);
+                }
             }
             for (int i = 0; i < Math.Min(F.Count, castSeen.Length); ++i)  // a move's technique effect, once per move
             {
@@ -542,9 +555,20 @@ namespace ClashHorizon.Game
             foreach (var p in parts) DrawPart(p);
         }
 
-        static void DrawPart(Part p)
+        void DrawPart(Part p)
         {
             float k = p.life / p.maxLife, a = Minf(1.0f, k * (p.ray ? 2.0f : 3.0f));
+            if (p.ink)  // a short piece of the ribbon, head at the drop, stretched behind it by its speed
+            {
+                float sp = MathF.Sqrt(p.vel.Len2());
+                float hw = 0.3f * p.size * MathF.Sqrt(k);
+                Vector2 d = sp > 0.01f ? V(p.vel) / sp : Vector2.right, nn = new Vector2(-d.y, d.x) * hw, at = V(p.pos);
+                Vector2 tail = at - d * Maxf(5.0f * hw, p.size * (1.0f + 0.5f * sp));  // always a streak, never a square plank
+                trailQuad[0] = at - nn; trailQuad[1] = tail - nn * 0.15f; trailQuad[2] = tail + nn * 0.15f; trailQuad[3] = at + nn;  // tapered tail
+                FxArt.DrawSlice("pfx_trail_ribbon", boil / 4 % 6, trailQuad, 0.0f, 0.3f,  // the stroke's solid head
+                    Rl.WithAlpha(p.color, a));
+                return;
+            }
             if (p.ray)
             {
                 var d = new Vector2(MathF.Cos(p.rot), MathF.Sin(p.rot));

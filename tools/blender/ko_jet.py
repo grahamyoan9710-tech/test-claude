@@ -286,11 +286,16 @@ for a0, a1, rk in ((22, 64, 1.0), (98, 151, 0.86), (70, 92, 1.18), (160, 172, 0.
     arcs.append((ob, pts, rk))
 
 # --- flecks: small light drops thrown inward, fast then hanging ---------------------------------------------
-m_fk = Tree("Gouttes")
-uf, vf = m_fk.uv()
-fk = m_fk.math('MULTIPLY', m_fk.math('POWER', m_fk.math('SUBTRACT', 1.0, m_fk.math('ABSOLUTE', m_fk.math('SUBTRACT', m_fk.math('MULTIPLY', uf, 2.0), 1.0))), 1.5),
-               m_fk.math('POWER', vf, 1.5))
-m_fk.light(m_fk.math('MULTIPLY', fk, m_fk.param('k', 3.0)))
+def fleck_mat(name):
+    m = Tree(name)
+    uf, vf = m.uv()
+    fk = m.math('MULTIPLY', m.math('POWER', m.math('SUBTRACT', 1.0, m.math('ABSOLUTE', m.math('SUBTRACT', m.math('MULTIPLY', uf, 2.0), 1.0))), 1.5),
+                m.math('POWER', vf, 1.5))
+    m.light(m.math('MULTIPLY', fk, m.param('k', 3.0)))
+    return m
+
+
+m_fk, m_emb = fleck_mat("Gouttes"), fleck_mat("Braises")
 flecks = []
 for i in range(34):
     ob = strip("Goutte%d" % i, 1.0, lambda t: 0.5 * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7, n=8, mat=m_fk.m)
@@ -299,6 +304,10 @@ for i in range(34):
     flecks.append(dict(ob=ob, p0=Vector((x0, -0.6, rnd.uniform(0.1, 1.2))), d=Vector((math.sin(ang), 0, math.cos(ang))),
                        dist=rnd.uniform(1.8, 5.4), t0=rnd.choice((1, 1, 2, 2, 3, 4, 5, 6)), life=rnd.uniform(8, 15),
                        w=rnd.uniform(0.025, 0.06), ln=rnd.uniform(0.25, 0.7)))
+for d in flecks[::4]:  # 9 ember slivers outlive the jet and dim into its residue: the KO's tail (review: empty f33-f57)
+    d['life'], d['ember'] = 22 - d['t0'], True
+    d['w'], d['ln'] = d['w'] * 3.5, d['ln'] * 2.0  # big enough to read at the screen's edge
+    d['ob'].data.materials[0] = m_emb.m
 
 
 def state(f):
@@ -331,12 +340,12 @@ def state(f):
         ob.location.z = rise
         ob.hide_render = kk <= 0.0
     m_res.p['hi'].default_value = 1.0
-    m_res.p['lo'].default_value = 0.25 + 0.6 * smooth((f - 8) / 12)
+    m_res.p['lo'].default_value = 0.25 + 0.45 * smooth((f - 8) / 14)
     m_res.p['flow'].default_value = 0.03 * f
-    m_res.p['erode'].default_value = key({6: -0.15, 21: 0.22}, f)
-    m_res.p['k'].default_value = key({5: 0.0, 8: 0.85, 13: 0.7, 21: 0.0}, f)
-    res.location.z = 0.6 + 2.0 * ease_out((f - 6) / 16, 2)
-    res.hide_render = f < 6 or f > 21
+    m_res.p['erode'].default_value = key({6: -0.15, 22: 0.22}, f)
+    m_res.p['k'].default_value = key({5: 0.0, 8: 0.85, 14: 0.8, 20: 0.55, 22: 0.0}, f)
+    res.location.z = 0.6 + 1.1 * ease_out((f - 6) / 17, 2)  # drifts out slowly and stays in frame
+    res.hide_render = f < 6 or f > 22
     # bristles: reveal fast, then the base retracts toward the tip and they thin
     m_br.p['k'].default_value = key({1: 3.0, 4: 2.6, 9: 1.2, 15: 0.0}, f)
     for ob, pts, delay, sp_ in bristles:
@@ -357,8 +366,9 @@ def state(f):
         speed = 3 * (1 - a) ** 2
         ob.location = pos - d['d'] * 0.0
         ob.rotation_euler = (0, -math.atan2(d['d'].x, d['d'].z), 0)
-        ob.scale = (d['w'] * 2 * (1 - 0.5 * a), 1, d['ln'] * (0.3 + speed))
+        ob.scale = (d['w'] * 2 * (1 - (0.4 if d.get('ember') else 0.5) * a), 1, d['ln'] * (0.3 + speed))
     m_fk.p['k'].default_value = 3.0
+    m_emb.p['k'].default_value = key({0: 3.0, 12: 2.6, 18: 2.0, 22: 0.6}, f)
 
 
 def glow_png(exr, png):
@@ -412,8 +422,8 @@ for f in FRAMES:
         done[f] = np.zeros((H, W, 4))
     else:
         state(f)
-        if CORE:  # the white-hot pass: only the core line and the contact light; the game adds it over the tinted body
-            for ob in [body, res] + [b[0] for b in bristles] + [d['ob'] for d in flecks]:
+        if CORE:  # the white-hot pass: the core line, the contact light and the embers' hot hearts; the game adds it over the tinted body
+            for ob in [body, res] + [b[0] for b in bristles] + [d['ob'] for d in flecks if not d.get('ember')]:
                 ob.hide_render = True
         sc.frame_set(f + 1)
         sc.render.filepath = exr
