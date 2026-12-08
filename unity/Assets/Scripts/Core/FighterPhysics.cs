@@ -9,6 +9,17 @@ namespace ClashHorizon.Core
     {
         const float kKnockbackDecay = 0.26f;
 
+        // A launched fighter bounces off walls, floors and ceilings (Smash, Brawlhalla), with a bit more hitstun to follow up.
+        const float kBounce = 0.7f, kBounceMin = 3.0f;
+        bool Bounce(Fighter f, ref float v, float into)
+        {
+            if (oldGame || f.state != FState.Hitstun || v * into <= kBounceMin) return false;
+            v *= -kBounce;
+            f.hitstun = Math.Max(f.hitstun, 12);
+            Emit(EvType.Land, f.pos, f.id, -1, MathF.Abs(v));
+            return true;
+        }
+
         public void MoveFighter(Fighter f)
         {
             switch (f.state)
@@ -38,9 +49,10 @@ namespace ClashHorizon.Core
                 if (!p.solid) continue;
                 var body = new Rect(f.pos.x - w * 0.5f, f.pos.y - h, w, h);
                 if (!body.Overlaps(p.rect) || f.pos.y <= p.rect.Top() + 1.0f) continue;
-                f.pos.x = (f.pos.x < p.rect.Center().x) ? p.rect.Left() - w * 0.5f - 0.01f
-                                                        : p.rect.Right() + w * 0.5f + 0.01f;
-                if (f.state == FState.Hitstun && MathF.Abs(f.kbVel.x) > 6.0f) f.kbVel.x *= -0.5f;
+                float into = (f.pos.x < p.rect.Center().x) ? 1.0f : -1.0f;
+                f.pos.x = into > 0.0f ? p.rect.Left() - w * 0.5f - 0.01f : p.rect.Right() + w * 0.5f + 0.01f;
+                if (Bounce(f, ref f.kbVel.x, into)) { }
+                else if (f.state == FState.Hitstun && MathF.Abs(f.kbVel.x) > 6.0f) f.kbVel.x *= -0.5f;
                 else f.kbVel.x = 0.0f;
                 f.vel.x = 0.0f;
             }
@@ -110,7 +122,7 @@ namespace ClashHorizon.Core
                             {
                                 f.pos.y = p.rect.Bottom() + h;
                                 f.vel.y = 0.0f;
-                                if (f.kbVel.y < 0.0f) f.kbVel.y *= -0.4f;
+                                if (f.kbVel.y < 0.0f && !Bounce(f, ref f.kbVel.y, -1.0f)) f.kbVel.y *= -0.4f;
                             }
                         }
                     }
@@ -120,10 +132,10 @@ namespace ClashHorizon.Core
                         if (!p.solid) continue;
                         var body = new Rect(f.pos.x - w * 0.5f, f.pos.y - h, w, h);
                         if (!body.Overlaps(p.rect) || f.pos.y <= p.rect.Top() + 1.0f) continue;
-                        f.pos.x = (f.pos.x < p.rect.Center().x) ? p.rect.Left() - w * 0.5f - 0.01f
-                                                                : p.rect.Right() + w * 0.5f + 0.01f;
+                        float into = (f.pos.x < p.rect.Center().x) ? 1.0f : -1.0f;
+                        f.pos.x = into > 0.0f ? p.rect.Left() - w * 0.5f - 0.01f : p.rect.Right() + w * 0.5f + 0.01f;
                         f.vel.x = 0.0f;
-                        f.kbVel.x = 0.0f;
+                        if (!Bounce(f, ref f.kbVel.x, into)) f.kbVel.x = 0.0f;
                     }
                 }
             }
@@ -177,13 +189,16 @@ namespace ClashHorizon.Core
                             f.vel.x = 0.0f;
                             Emit(EvType.Tech, f.pos, f.id);
                         }
-                        else if (f.kbVel.y > 9.0f)
+                        else if (f.kbVel.y > (oldGame ? 9.0f : kBounceMin))
                         {
                             f.grounded = false;
                             f.groundPlat = -1;
-                            f.kbVel.y = -f.kbVel.y * 0.6f;
                             f.pos.y -= 1.0f;
-                            Emit(EvType.Land, f.pos, f.id, -1, impact);
+                            if (!Bounce(f, ref f.kbVel.y, 1.0f))
+                            {
+                                f.kbVel.y = -f.kbVel.y * 0.6f;
+                                Emit(EvType.Land, f.pos, f.id, -1, impact);
+                            }
                         }
                         else
                         {

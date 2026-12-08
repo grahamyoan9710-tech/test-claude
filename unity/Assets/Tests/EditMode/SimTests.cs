@@ -371,6 +371,26 @@ namespace ClashHorizon.Tests
             Assert.IsTrue(edge.f.grounded && edge.f.pos.x <= right, $"never off the edge (x {edge.f.pos.x:F1}, edge {right:F1})");
         }
 
+        [Test]
+        public void TestBounce()
+        {
+            var m = new Match(Duel(0, 4, 2, false, false));
+            SkipCountdown(m);
+            var f = m.fighters[0];
+            Platform ground = m.platforms[0];
+            foreach (var pl in m.platforms) if (pl.solid && pl.rect.Top() == 0.0f) ground = pl;
+            f.state = FState.Hitstun; f.hitstun = 20; f.tumble = true;
+            f.grounded = false; f.groundPlat = -1; f.vel = new Vec2(0, 0);
+            f.pos = new Vec2(ground.rect.Center().x, ground.rect.Top() - 2.0f);
+            f.kbVel = new Vec2(0, 6.0f);
+            m.MoveFighter(f);
+            Assert.IsTrue(f.state == FState.Hitstun && f.kbVel.y < -3.0f && !f.grounded, $"a spiked fighter bounces off the floor (state {f.state}, kb.y {f.kbVel.y:F1})");
+            f.pos = new Vec2(ground.rect.Left() - f.Width() * 0.5f - 2.0f, ground.rect.Top() + 30.0f);  // flying into the stage's side
+            f.kbVel = new Vec2(8.0f, 0); f.vel = new Vec2(0, 0);
+            m.MoveFighter(f);
+            Assert.IsTrue(f.kbVel.x < -3.0f && f.hitstun >= 12, $"... and off a wall (kb.x {f.kbVel.x:F1})");
+        }
+
         static MatchConfig TeamsCfg()
         {
             var cfg = new MatchConfig { stage = 0, stocks = 2, teams = true };
