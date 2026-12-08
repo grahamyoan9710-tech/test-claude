@@ -8,7 +8,8 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // A plain launch opens the match setup (P1 against a CPU or 2 players). shortcut: only --screen anim and --demo besides; no options screen until P7.
+    // A plain launch opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT open the match setup.
+    // shortcut: the setup stands for the character and arena selects until they are ported (P4).
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
@@ -16,7 +17,10 @@ namespace ClashHorizon.Game
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
+        TitleScreen title;
+        MainMenuScreen main;
         MenuScreen menu;
+        bool training;
         MatchScreen match;
         ResultsScreen results;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
@@ -39,13 +43,15 @@ namespace ClashHorizon.Game
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
             }
-            if (screen == "") screen = "menu";
+            if (screen == "") screen = "title";
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
             Audio.Init(gameObject);
             Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
-            if (screen == "menu") OpenMenu();
+            if (screen == "title") title = new TitleScreen();
+            if (screen == "menu") main = new MainMenuScreen();
+            if (screen == "setup") OpenMenu();
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
                 humans = 1;
@@ -64,10 +70,29 @@ namespace ClashHorizon.Game
             Controls.UpdatePads();
             Ui.NewFrame();
             if (frames == pauseAt && match != null) match.ForcePause();
-            if (menu != null)
+            if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
+            if (title != null)
+            {
+                var r = title.Update(Controls.ReadMenuNav());
+                if (r == TitleScreen.Result.Quit) Application.Quit();
+                if (r == TitleScreen.Result.Menu) (title, main) = (null, new MainMenuScreen());
+            }
+            else if (main != null)
+            {
+                int item = main.Update(Controls.ReadMenuNav());
+                if (item == MainMenuScreen.kQuit) Application.Quit();
+                else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT
+                {
+                    humans = item == MainMenuScreen.kVersus ? 2 : 1;
+                    training = item == MainMenuScreen.kTraining;
+                    main = null;
+                    OpenMenu();
+                }
+            }
+            else if (menu != null)
             {
                 var r = menu.Update(Controls.ReadMenuNav());
-                if (r == MenuScreen.Result.Quit) Application.Quit();
+                if (r == MenuScreen.Result.Quit) (menu, main) = (null, new MainMenuScreen());
                 if (r == MenuScreen.Result.Fight)
                 {
                     stage = menu.stage;
@@ -84,13 +109,16 @@ namespace ClashHorizon.Game
                 {
                     if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
                     results = null;
-                    if (b == 1 || b == 3) OpenMenu();
+                    if (b == 1) OpenMenu();
+                    else if (b == 3) main = new MainMenuScreen();
                     else NewMatch();
                 }
             }
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
+            title?.Draw();
+            main?.Draw(time);
             if (menu != null) menu.Draw(time);
             if (match != null) match.Draw();
             if (results != null) results.Draw(time);
@@ -101,7 +129,12 @@ namespace ClashHorizon.Game
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
         }
 
-        void NewMatch() => match = new MatchScreen(DemoConfig(fighters, stage, humans));
+        void NewMatch()
+        {
+            var cfg = DemoConfig(fighters, stage, humans);
+            cfg.training = training;
+            match = new MatchScreen(cfg);
+        }
         void OpenMenu() => menu = new MenuScreen(fighters, stage, humans, kShipped);  // the menu edits fighters in place
 
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
@@ -138,7 +171,7 @@ namespace ClashHorizon.Game
                 if (r == MatchScreen.Result.Quit)
                 {
                     match = null;
-                    OpenMenu();  // shortcut: OPTIONS does nothing until P7
+                    main = new MainMenuScreen();  // shortcut: OPTIONS leaves too until the settings are ported (P4)
                     break;
                 }
                 if (match.Paused) break;

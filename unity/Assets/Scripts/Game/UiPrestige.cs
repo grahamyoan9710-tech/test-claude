@@ -4,7 +4,7 @@ using static ClashHorizon.Core.MathUtil;
 
 namespace ClashHorizon.Game
 {
-    // ui_prestige.cpp. shortcut: only bezier, seg, slam and the HUD's type and shape helpers so far; the rest of the UI comes with the menus (P4).
+    // ui_prestige.cpp. shortcut: the HUD, title and main menu helpers so far; the other menu helpers come with their screens (P4).
     public static partial class Ui
     {
         static float At(float u, float a, float b)  // 3a·u(1-u)² + 3b·u²(1-u) + u³, rounded at each step as in C++
@@ -204,6 +204,73 @@ namespace ClashHorizon.Game
         {
             Rl.DrawTextEx(Common.GameFont(FontKind.Display), s, new Vector2(x, cy - 0.535f * size), size * 1.088f, ls * size, col);
             return CapsWidth(s, size, ls);
+        }
+
+        // A key in small capitals on a night plate (filled: silver), or its pad glyph when the prompts are a pad's; returns its width.
+        public static float PKeyWidth(string key, Controls.PadButton pad, float h) =>
+            Controls.PadPrompts() && pad != Controls.PadButton.None ? PadGlyphWidth(pad, h, Controls.PromptFamily())
+                                                                     : MathF.Max(h, CapsWidth(key, h * 0.4f, 0.1f) + h * 0.6f);
+        public static float PKey(string key, Controls.PadButton pad, float x, float y, float h, bool filled = false, float alpha = 1.0f)
+        {
+            if (Controls.PadPrompts() && pad != Controls.PadButton.None) return PadGlyph(pad, x, y, h, Controls.PromptFamily());
+            float w = PKeyWidth(key, pad, h), ts = h * 0.4f;
+            if (filled) Rl.DrawRectangleRec(x, y, w, h, Rl.WithAlpha(kSilver, alpha));
+            else
+            {
+                Rl.DrawRectangleRec(x, y, w, h, Rl.WithAlpha(kNight, 0.6f * alpha));
+                Rl.DrawRectangleLinesEx(x, y, w, h, 1.0f, Rl.WithAlpha(kSilver, 0.55f * alpha));
+            }
+            Caps(key, x + (w - CapsWidth(key, ts, 0.1f)) * 0.5f, y + h * 0.5f, ts, 0.1f, Rl.WithAlpha(filled ? kNight : kSilver, alpha));
+            return w;
+        }
+
+        // The logo's entrance: CLASH (< 0: not there yet), H◎RIZON and its lines, the star's pop (it overshoots, degrees).
+        public struct LogoIn
+        {
+            public float cut, word, lines, starScale, starRot;
+            public static LogoIn Done => new LogoIn { cut = 1, word = 1, lines = 1, starScale = 1 };
+        }
+
+        // ui_prestige.cpp prestigeLogo: CLASH over H◎RIZON between two lines, in a 1200-wide box at (x, y) scaled by s.
+        // shortcut: CLASH rises whole instead of its halves sliding along the cut (Rl has no slanted clip); add a stencil if missed.
+        public static void PrestigeLogo(float x, float y, float s, float time, LogoIn inn)
+        {
+            Rl.PushMatrix(Matrix4x4.Translate(new Vector3(x, y, 0)) * Matrix4x4.Scale(new Vector3(s, s, 1)));
+            if (inn.cut >= 0.0f)
+                Big("CLASH", (1200.0f - BigWidth("CLASH", 300, Face.Cond)) * 0.5f, 93.0f + 60.0f * (1.0f - inn.cut), 300, Face.Cond,
+                    Rl.WithAlpha(Rl.WHITE, inn.cut), 1.0f, 0.0f, 0.0f, kNight);
+            // H◎RIZON, 64 px spaced 0.26 em, centred (the padding balances the last letter's spacing)
+            var F = Common.GameFont(FontKind.Display);
+            float em = 64.0f, ls = 0.26f * em, size = em * 1.088f;
+            float hW = Rl.MeasureTextEx(F, "H", size, ls).x + ls, rW = Rl.MeasureTextEx(F, "RIZON", size, ls).x + ls;
+            float ringW = 64.8f, x0 = ls + (1200.0f - ls - (hW + ringW + ls + rW)) * 0.5f;
+            float wy = 380.0f + 16.0f * (1.0f - inn.word), ty = wy + (1.0f - 1.088f) * 0.5f * em;
+            Color32 ink = Rl.WithAlpha(kSilver, inn.word);
+            if (inn.word > 0.0f)
+            {
+                Rl.DrawTextEx(F, "H", new Vector2(x0, ty), size, ls, ink);
+                Rl.DrawTextEx(F, "RIZON", new Vector2(x0 + hW + ringW + ls, ty), size, ls, ink);
+                var oc = new Vector2(x0 + hW + 32.5f * ringW / 65.0f, wy + 31.0f);  // the ring: an ellipse band 10 thick
+                Vector2 Pt(float a, float rx, float ry) => new Vector2(oc.x + MathF.Cos(a) * rx, oc.y + MathF.Sin(a) * ry);
+                for (int i = 0; i < 72; ++i)
+                {
+                    float a0 = i * 2.0f * MathF.PI / 72, a1 = (i + 1) * 2.0f * MathF.PI / 72;
+                    Rl.Quad(Pt(a0, 29.5f, 23.5f), Pt(a1, 29.5f, 23.5f), Pt(a1, 19.5f, 13.5f), Pt(a0, 19.5f, 13.5f), ink);
+                }
+                if (inn.starScale > 0.0f)  // the star turns once in 15.7 s and breathes (x1.12 every 1.2 s)
+                {
+                    float sc = (1.0f + 0.12f * (0.5f - 0.5f * MathF.Cos(time * MathF.PI / 1.2f))) * inn.starScale;
+                    Glow(oc, 17.0f * sc, Rl.WithAlpha(kBlue, 0.6f * inn.word));
+                    Spark(oc, 12.5f * sc, (time / 15.7f * 360.0f + inn.starRot) * Mathf.Deg2Rad, Rl.WithAlpha(kBlue, inn.word), 0.2307f);
+                }
+            }
+            if (inn.lines > 0.0f)  // the two thin lines, growing from the word outwards
+            {
+                float l = 87.0f * inn.lines;
+                Rl.DrawRectangleRec(244.0f + 87.0f - l, 410, l, 3, kSilver);
+                Rl.DrawRectangleRec(869.0f, 410, l, 3, kSilver);
+            }
+            Rl.PopMatrix();
         }
     }
 }

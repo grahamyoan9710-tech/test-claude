@@ -207,8 +207,8 @@ namespace ClashHorizon.Game
         public static float SheetHeight(CharacterDef d, int sheet) => Ok(d, sheet)?.fh ?? 0.0f;
 
         // fighter_art.cpp drawClipPx: a clip's frame, its top left at (x, y) on screen, each pixel `scale` px and unsmoothed.
-        // shortcut: no flip or tint, the ultimate's cut-in needs neither; add them with the menus' fighters (P4).
-        public static void DrawClipPx(CharacterDef d, int anim, int frame, float x, float y, float scale, float alpha)
+        // flip: facing left. shortcut: no tint, nothing on screen asks for one yet.
+        public static void DrawClipPx(CharacterDef d, int anim, int frame, float x, float y, float scale, float alpha, bool flip = false)
         {
             var S = Ok(d, anim);
             if (S == null || alpha <= 0.0f) return;
@@ -216,7 +216,7 @@ namespace ClashHorizon.Game
             x = MathF.Round(x, MidpointRounding.AwayFromZero);  // on the frame's own pixel grid (render scale 1)
             y = MathF.Round(y, MidpointRounding.AwayFromZero);
             Rl.SetTextureFilter(S.tex, FilterMode.Point);
-            Rl.DrawTexturePro(S.tex, new UnityEngine.Rect(i * S.fw, 0, S.fw, S.fh),
+            Rl.DrawTexturePro(S.tex, flip ? new UnityEngine.Rect((i + 1) * S.fw, 0, -S.fw, S.fh) : new UnityEngine.Rect(i * S.fw, 0, S.fw, S.fh),
                               new UnityEngine.Rect(x, y, (float)(S.fw * scale), (float)(S.fh * scale)), Rl.WithAlpha(Rl.WHITE, alpha));
             Rl.SetTextureFilter(S.tex, FilterMode.Trilinear);
         }

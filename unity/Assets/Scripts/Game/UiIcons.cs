@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace ClashHorizon.Game
 {
-    // ui.hpp Icon. shortcut: only the results screen's four, the menus (P4) add the rest
-    public enum Icon { Fighters, Arenas, Rematch, Home }
+    // ui.hpp Icon: the results screen's and the main menu's
+    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit }
 
     // ui.cpp icon: line icons drawn on a 24-unit grid
     public static partial class Ui
@@ -16,6 +16,7 @@ namespace ClashHorizon.Game
         static readonly float[] kRematchHook = { 17.3f, 3.5f, 17.3f, 6.7f, 14, 6.7f };
         static readonly float[] kHomePath = { 4, 11, 12, 4, 20, 11, kBreak, 0, 6.5f, 9.5f, 6.5f, 20, 17.5f, 20, 17.5f, 9.5f, kBreak, 0,
                                               10, 20, 10, 14, 14, 14, 14, 20 };
+        static readonly float[] kQuitPath = { 14, 4, 6, 4, 6, 20, 14, 20, kBreak, 0, 10, 12, 20, 12, kBreak, 0, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f };
         static readonly Vector2[] iconRun = new Vector2[16], iconArc = new Vector2[15];
 
         public static void DrawIcon(Icon i, Vector2 c, float size, Color32 col, float stroke = 1.75f)
@@ -38,6 +39,16 @@ namespace ClashHorizon.Game
                     Strokes(kRematchHook, c, k, t, col);
                     break;
                 case Icon.Home: Strokes(kHomePath, c, k, t, col); break;
+                case Icon.Options:  // a gear
+                    CircleStroke(c, k, 12, 12, 3, t, col);
+                    for (int j = 0; j < 8; ++j)
+                    {
+                        float a = j * MathF.PI / 4.0f, x = MathF.Cos(a), y = MathF.Sin(a);
+                        Strokes(new[] { 12 + x * 6.5f, 12 + y * 6.5f, 12 + x * 9, 12 + y * 9 }, c, k, t, col);
+                    }
+                    CircleStroke(c, k, 12, 12, 6.5f, t, col);
+                    break;
+                case Icon.Quit: Strokes(kQuitPath, c, k, t, col); break;  // a door and an arrow out
             }
         }
 
