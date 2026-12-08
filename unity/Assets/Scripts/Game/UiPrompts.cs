@@ -105,8 +105,8 @@ namespace ClashHorizon.Game
         public static bool MousePressed => pressed;
         public static bool Clicked(Rect r) => Hovered(r) && MousePressed;
 
-        // The cursors of the approved design: a silver arrow for the mouse, a ring in the player's colour with its J tag for each pad.
-        // Arrow 2 (Prestige): silver dart, Éclat band on its leading edge (the band is the dart clipped 4.5 px from that edge, x1.5).
+        // The cursors of the approved design (Prestige): arrow 2 for the mouse, pointer G3 for each pad.
+        // Arrow 2: silver dart, a band on its leading edge (the dart clipped 4.5 px from that edge, x1.5).
         static readonly Vector2[] arrowPts = { new Vector2(0, 0), new Vector2(45, 33), new Vector2(24, 37.5f), new Vector2(9, 57) };
         static readonly Vector2[] bandPts = { new Vector2(0, 0), new Vector2(7.73f, 5.67f), new Vector2(14.67f, 49.63f), new Vector2(9, 57) };
 
@@ -116,41 +116,27 @@ namespace ClashHorizon.Game
             for (int i = 0; i < 8; ++i)
             {
                 if (!ringOn[i]) continue;
+                // G3: the dart with its band in the player's colour, and a silver plate cut at 12 degrees with J1, J2...
                 Vector2 c = ring[i];
-                // Ring A2 (Prestige): the white O of the logo, its star in the player's colour, one turn per 15.7 s.
-                EllipseBand(c, 25.5f, 19.5f, 10.2f, kNight);
-                EllipseBand(c, 25.5f, 19.5f, 4.8f, kSilver);
-                float spin = Time.unscaledTime * (MathF.PI * 2.0f / 15.7f);
-                Star(c, 11.6f, spin, kNight);
-                Star(c, 9.75f, spin, Common.PortColor(i));
+                Dart(c, Common.PortColor(i));
+                Vector2 V(float x, float y) => c + new Vector2(x, y);
+                Rl.Quad(V(26.7f, 41.7f), V(63.8f, 41.7f), V(59.4f, 63.3f), V(26.7f, 63.3f), kNight);
+                Rl.Quad(V(28.5f, 43.5f), V(61.5f, 43.5f), V(57.6f, 61.5f), V(28.5f, 61.5f), kSilver);
+                Big($"J{i + 1}", c.x + 33.0f, c.y + 44.5f, 16.5f, Face.Cond, kNight, 1.0f, 0.0f, 0.0f, kNight);
             }
-            if (!arrowOn) return;
-            Vector2 P(int k) => phys + arrowPts[k];
-            Vector2 B(int k) => phys + bandPts[k];
+            if (arrowOn) Dart(phys, kBlue);
+        }
+
+        static void Dart(Vector2 at, Color32 band)
+        {
+            Vector2 P(int k) => at + arrowPts[k];
+            Vector2 B(int k) => at + bandPts[k];
             for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 6.0f, kNight); Rl.DrawCircleV(P(k), 3.0f, kNight); }
             Rl.DrawTriangle(P(0), P(1), P(2), kSilver);
             Rl.DrawTriangle(P(0), P(2), P(3), kSilver);
-            Rl.Quad(B(0), B(1), B(2), B(3), kBlue);
-            Rl.DrawLineEx(phys + new Vector2(3, 9), phys + new Vector2(11.4f, 48), 1.35f, Rl.WithAlpha(kNight, 0.55f));
+            Rl.Quad(B(0), B(1), B(2), B(3), band);
+            Rl.DrawLineEx(at + new Vector2(3, 9), at + new Vector2(11.4f, 48), 1.35f, Rl.WithAlpha(kNight, 0.55f));
             for (int k = 0; k < 4; ++k) Rl.DrawLineEx(P(k), P((k + 1) % 4), 1.5f, kNight);
-        }
-
-        // An ellipse outline w thick, as 36 quads.
-        static void EllipseBand(Vector2 c, float rx, float ry, float w, Color32 col)
-        {
-            Vector2 P(int k, float d) { float a = k * MathF.PI / 18.0f; return new Vector2(c.x + MathF.Cos(a) * (rx + d), c.y + MathF.Sin(a) * (ry + d)); }
-            for (int k = 0; k < 36; ++k) Rl.Quad(P(k, w * 0.5f), P(k, -w * 0.5f), P(k + 1, -w * 0.5f), P(k + 1, w * 0.5f), col);
-        }
-
-        // The logo's 4-point star (tips r, waist r * 0.325), turned by rot radians.
-        static void Star(Vector2 c, float r, float rot, Color32 col)
-        {
-            Vector2 At(float a, float d) => new Vector2(c.x + MathF.Cos(a + rot) * d, c.y + MathF.Sin(a + rot) * d);
-            for (int k = 0; k < 4; ++k)
-            {
-                float a = k * MathF.PI * 0.5f;
-                Rl.Quad(c, At(a - MathF.PI * 0.25f, r * 0.325f), At(a, r), At(a + MathF.PI * 0.25f, r * 0.325f), col);
-            }
         }
 
         // A rounded rectangle shaded from top to bottom: a fan around its centre.
