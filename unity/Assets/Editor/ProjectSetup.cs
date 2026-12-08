@@ -31,7 +31,7 @@ namespace ClashHorizon.Editor
             GraphicsSettings.defaultRenderPipeline = urp;
 
             PlayerSettings.productName = "Clash Horizon";  // the window title, like app.cpp
-            PlayerSettings.colorSpace = ColorSpace.Linear;  // raw colour math: see the translation rules in PORT_PLAN.md
+            PlayerSettings.colorSpace = ColorSpace.Gamma;  // raw colour math, no sRGB step anywhere: see the translation rules in PORT_PLAN.md
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;  // kScreenW x kScreenH, FLAG_WINDOW_RESIZABLE
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;

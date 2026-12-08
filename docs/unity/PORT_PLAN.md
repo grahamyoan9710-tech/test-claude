@@ -105,9 +105,10 @@ What the phase tests could miss, most likely first. The owning phase adds a test
 - **Order:** `List<T>` keeps the `std::vector` order; the only sort in core is a `std::stable_sort` (ranking), so use
   a stable sort with the same key.
 - **No Unity in the sim:** no `Time`, no `UnityEngine.Random`, no physics. The sim only moves in `Match.Step(inputs)`.
-- **Colour:** raylib does all colour math on raw (gamma) values. Keep that: the project is in Linear colour space,
-  sprites are imported without sRGB, render textures do no conversion, and one final pass converts once for the
-  screen. Result: the same numbers as raylib.
+- **Colour:** raylib does all colour math on raw (gamma) values. Keep that: the project is in Gamma colour space
+  (no sRGB step anywhere; a Linear project went dark on screen because IMGUI's sRGB write differs per platform),
+  sprites are imported without sRGB, render textures do no conversion, and the frame goes to the screen as it is.
+  Result: the same numbers as raylib.
 - **Pixel art:** sprites imported uncompressed, no mipmaps, clamped, never resized (an `AssetPostprocessor` enforces
   it); filters set at load time exactly like the C++ (`SetTextureFilter`).
 

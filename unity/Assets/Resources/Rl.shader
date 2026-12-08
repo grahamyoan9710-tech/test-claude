@@ -1,5 +1,5 @@
 // raylib's default shader (texel * vertex colour) for Rl.cs. Colours arrive in TEXCOORD1/2 as raw bytes / 255,
-// since GL.Color is gamma-converted in a linear project. _Show = 1 shows the frame on the sRGB back buffer.
+// as raylib's raw colour maths wants. _Show = 1 shows the frame on the back buffer as it is (Gamma project: no sRGB anywhere).
 Shader "Hidden/ClashHorizon/Rl"
 {
     Properties
@@ -55,11 +55,7 @@ Shader "Hidden/ClashHorizon/Rl"
 
             float4 frag(v2f i) : SV_Target
             {
-                if (_Show > 0.5)  // DrawTexture sends no TEXCOORD1/2; the exact decode round-trips the bytes through the sRGB back buffer
-                {
-                    float3 c = tex2D(_MainTex, i.uv).rgb;
-                    return float4(GammaToLinearSpaceExact(c.r), GammaToLinearSpaceExact(c.g), GammaToLinearSpaceExact(c.b), 1);
-                }
+                if (_Show > 0.5) return float4(tex2D(_MainTex, i.uv).rgb, 1);  // DrawTexture sends no TEXCOORD1/2
                 float4 t = tex2D(_MainTex, i.uv);
                 if (_Font > 0.5) t.rgb = 1;
                 t.rgb = lerp(t.rgb, _Tint.rgb, _Tint.a);
