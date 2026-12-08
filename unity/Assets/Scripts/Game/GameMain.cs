@@ -36,7 +36,8 @@ namespace ClashHorizon.Game
         bool optionsFromMatch;  // the settings opened from the pause: back to the paused fight
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
-        RenderTexture snap;  // the last frame of the screen being left
+        RenderTexture snap;  // the last frame of the screen being left (the blade's halves)
+        Action leaving;  // the screen being left, drawn live under the wipe until its swap (app.cpp keeps screen_ until enterScreen)
         int wipeAt = -1;  // the transition's frame; input waits for it to end
         Ui.WipeKind wipe;
         (Color32 fill, Color32 deep) wipeA, wipeB;
@@ -114,6 +115,7 @@ namespace ClashHorizon.Game
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
             string from = Now();
             var left = match?.Match;
+            Action drawFrom = Screens();
             bool blocked = wipeAt >= 0;
             if (blocked && ++wipeAt >= Ui.WipeFrames(wipe)) wipeAt = -1;
             if (blocked) { }
@@ -193,26 +195,11 @@ namespace ClashHorizon.Game
                 }
             }
             string to = Now();
-            if (to != from && from != "loading") StartWipe(from, to, left);
+            if (to != from && from != "loading") { leaving = drawFrom; StartWipe(from, to, left); }
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
-            // shortcut: the screen being left stays frozen under the brush (the old one kept drawing it), fine for 0.4 s
-            if (wipeAt >= 0 && wipeAt < Ui.WipeSwap(wipe))
-                Rl.DrawTexturePro(snap, new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), Rl.WHITE);
-            else
-            {
-                loading?.Draw(time);
-                title?.Draw();
-                main?.Draw(time);
-                gallery?.Draw(time);
-                css?.Draw(time);
-                pick?.Draw(time);
-                if (options != null) options.Draw();
-                else if (vs != null) vs.Draw(time);
-                else if (match != null) match.Draw();
-                if (results != null) results.Draw(time);
-            }
+            (wipeAt >= 0 && wipeAt < Ui.WipeSwap(wipe) ? leaving : Screens())();
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
@@ -224,6 +211,24 @@ namespace ClashHorizon.Game
                 SaveFrame(Path.Combine(recDir, $"f_{frames:D5}.png"));
             if (uncapped && match != null && benchSteps > 0) { benchTime += Time.unscaledDeltaTime; ++benchFrames; }
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
+        }
+
+        Action Screens()  // draws the screens open now, even after they are closed
+        {
+            var (l, t, mn, g, c, p, o, v, m, r) = (loading, title, main, gallery, css, pick, options, vs, match, results);
+            return () =>
+            {
+                l?.Draw(time);
+                t?.Draw();
+                mn?.Draw(time);
+                g?.Draw(time);
+                c?.Draw(time);
+                p?.Draw(time);
+                if (o != null) o.Draw();
+                else if (v != null) v.Draw(time);
+                else if (m != null) m.Draw();
+                r?.Draw(time);
+            };
         }
 
         string Now() => loading != null ? "loading" : title != null ? "title" : main != null ? "menu" : options != null ? "settings"

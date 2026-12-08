@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,21 +6,20 @@ namespace ClashHorizon.Editor
 {
     // Fighter sheets import the way fighter_art.cpp loads them in raylib: raw bytes, box mips,
     // trilinear with a -0.6 bias; glow sheets bilinear without mips; pictures (pictureOf: arenas, portraits, icons)
-    // clamped, no bias; pfx effects (fxOf) trilinear, no bias.
+    // clamped, no bias; effects (fxOf) trilinear, no bias. Every sprite imports raw: a sheet shrunk or rescaled on
+    // import breaks DrawTexturePro's pixel rects (the brush wipe and the VICTOIRE swoosh showed the wrong frames).
     public class SpriteImport : AssetPostprocessor
     {
-        static readonly Regex kFighterSheet = new Regex(@"^[hp]\d\d_");  // h01_idle.png, p02_w0_jab_glow.png
-
-        public override uint GetVersion() => 2;  // 2: the pfx effects and the fighters' pictures
+        public override uint GetVersion() => 3;  // 3: every sprite (menus, ui, all effects)
 
         void OnPreprocessTexture()
         {
             var name = Path.GetFileName(assetPath);
-            bool arena = name.StartsWith("arena_"), fx = name.StartsWith("fx_pfx_");
-            if (!assetPath.StartsWith("Assets/Resources/Sprites/") || !(arena || fx || kFighterSheet.IsMatch(name))) return;
+            if (!assetPath.StartsWith("Assets/Resources/Sprites/")) return;
+            bool fx = name.StartsWith("fx_");
             var ti = (TextureImporter)assetImporter;
             bool glow = name.EndsWith("_glow.png");
-            bool picture = arena || name.EndsWith("_portrait.png") || name.EndsWith("_still.png") || name.Contains("_icon_");
+            bool picture = name.StartsWith("arena_") || name.StartsWith("ui_") || name.StartsWith("menu_") || name.StartsWith("sys_") || name.EndsWith("_portrait.png") || name.EndsWith("_still.png") || name.Contains("_icon_");
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = false;          // raylib passes the bytes through untouched
             ti.alphaIsTransparency = false;  // no colour bleeding into transparent texels
