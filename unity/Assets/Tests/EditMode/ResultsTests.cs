@@ -18,5 +18,20 @@ namespace ClashHorizon.Tests
             Assert.GreaterOrEqual(res.rows[0].bestHit, 0.0f);
             Assert.AreEqual(-1, res.Update(new Controls.MenuNav { confirm = true }));  // input waits 40 frames
         }
+
+        [Test]
+        public void Menu_SetsUpTheFightThenGoes()
+        {
+            var fighters = new[] { 0, 1 };
+            var menu = new MenuScreen(fighters, -1, 0, 2);
+            Assert.AreEqual(MenuScreen.Result.Stay, menu.Update(new Controls.MenuNav { up = true }));  // COMBAT -> ARÈNE
+            menu.Update(new Controls.MenuNav { right = true });
+            menu.Update(new Controls.MenuNav { up = true, left = true });  // MODE: 1 -> 2 players
+            menu.Update(new Controls.MenuNav { up = true });
+            menu.Update(new Controls.MenuNav { up = true, right = true });  // JOUEUR 1: 0 -> 1
+            Assert.AreEqual(MenuScreen.Result.Fight, menu.Update(new Controls.MenuNav { start = true }));
+            Assert.AreEqual(new[] { 1, 1 }, fighters);
+            Assert.AreEqual((2, 2), (menu.stage, menu.humans));
+        }
     }
 }

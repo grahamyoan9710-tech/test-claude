@@ -4,12 +4,11 @@ using System.Globalization;
 using System.IO;
 using ClashHorizon.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // A plain launch plays: P1 (keyboard or pad) against a CPU. shortcut: only --screen anim and --demo besides; the menus and options come with P4.
+    // A plain launch opens the match setup (P1 against a CPU or 2 players). shortcut: only --screen anim and --demo besides; no options screen until P7.
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
@@ -17,6 +16,7 @@ namespace ClashHorizon.Game
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
+        MenuScreen menu;
         MatchScreen match;
         ResultsScreen results;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
@@ -39,16 +39,13 @@ namespace ClashHorizon.Game
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
             }
-            if (screen == "")
-            {
-                screen = "match";
-                humans = 1;
-            }
+            if (screen == "") screen = "menu";
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;  // shortcut: no vsync or uncapped option until the settings (P4)
             Audio.Init(gameObject);
             Audio.SetVolumes(80, 60, 90);  // the settings' defaults until the menus (P4)
             if (screen == "match") NewMatch();
+            if (screen == "menu") OpenMenu();
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
                 humans = 1;
@@ -67,26 +64,34 @@ namespace ClashHorizon.Game
             Controls.UpdatePads();
             Ui.NewFrame();
             if (frames == pauseAt && match != null) match.ForcePause();
-            if (humans > 0 && match != null && !match.Paused && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+            if (menu != null)
             {
-                Array.Reverse(fighters);  // shortcut: Tab swaps the two characters and starts over, until the character select (P4)
-                NewMatch();
+                var r = menu.Update(Controls.ReadMenuNav());
+                if (r == MenuScreen.Result.Quit) Application.Quit();
+                if (r == MenuScreen.Result.Fight)
+                {
+                    stage = menu.stage;
+                    humans = menu.humans;
+                    menu = null;
+                    NewMatch();
+                }
             }
-            if (match != null) StepMatch();
+            else if (match != null) StepMatch();
             else if (results != null)
             {
                 int b = results.Update(Controls.ReadMenuNav());
-                if (b >= 0)  // shortcut: the buttons replay at once, no character or arena select until the menus (P4)
+                if (b >= 0)  // rematch, other fighters, next arena, main menu
                 {
-                    if (b == 1) Array.Reverse(fighters);
                     if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
                     results = null;
-                    NewMatch();
+                    if (b == 1 || b == 3) OpenMenu();
+                    else NewMatch();
                 }
             }
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
+            if (menu != null) menu.Draw(time);
             if (match != null) match.Draw();
             if (results != null) results.Draw(time);
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
@@ -97,6 +102,7 @@ namespace ClashHorizon.Game
         }
 
         void NewMatch() => match = new MatchScreen(DemoConfig(fighters, stage, humans));
+        void OpenMenu() => menu = new MenuScreen(fighters, stage, humans, kShipped);  // the menu edits fighters in place
 
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
         // The first `humans` slots are players; their CPU opponents get the settings' default level, 5.
@@ -131,7 +137,8 @@ namespace ClashHorizon.Game
                 }
                 if (r == MatchScreen.Result.Quit)
                 {
-                    NewMatch();  // shortcut: quit replays, no menus (OPTIONS does nothing) until P4
+                    match = null;
+                    OpenMenu();  // shortcut: OPTIONS does nothing until P7
                     break;
                 }
                 if (match.Paused) break;

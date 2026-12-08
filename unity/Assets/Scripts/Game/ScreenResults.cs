@@ -96,7 +96,7 @@ namespace ClashHorizon.Game
                 }
                 if (ready[i]) ++readyCount;
             }
-            if (nav.back) { Audio.Play(Sfx.MenuBack); return 1; }  // shortcut: back goes to the character swap until the menus (P4)
+            if (nav.back) { Audio.Play(Sfx.MenuBack); return 1; }  // back goes to the match setup
             bool go = click || (sel == 0 ? nav.start || (humans == 0 && nav.confirm) : nav.confirm || nav.start);
             if (go) { Audio.Play(Sfx.MenuSelect); return sel; }
             if (humans > 0 && readyCount == humans)
