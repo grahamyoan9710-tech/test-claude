@@ -288,7 +288,7 @@ namespace ClashHorizon.Game
             return amount > 0.01f;
         }
 
-        // shortcut: no lights (litBy) on the fighter yet, they come with the stage lights (P3 step G3).
+        // shortcut: no lights (litBy) on the fighter: the two shipped fighters' effects cast none, port it with one whose do.
         static bool DrawSheet(CharacterDef d, Pose pose, Xf X, float alpha, Color32 flashColor, float flash)
         {
             if (pose.sheet < 0 || pose.sheet >= kSheetCount || alpha <= 0.0f) return false;
