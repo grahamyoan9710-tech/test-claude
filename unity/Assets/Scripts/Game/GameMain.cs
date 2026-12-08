@@ -8,8 +8,7 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // The game's only MonoBehaviour (app.cpp and main.cpp): the frame loop, the screens, --shot.
-    // A plain launch opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT open the match setup.
-    // shortcut: the setup stands for the character and arena selects until they are ported (P4).
+    // A plain launch opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT go through the character and arena selects.
     public class GameMain : MonoBehaviour
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
@@ -19,10 +18,12 @@ namespace ClashHorizon.Game
         int[] fighters = { 0, 1 };
         TitleScreen title;
         MainMenuScreen main;
-        MenuScreen menu;
+        CharSelectScreen css;
+        StageSelectScreen pick;
         bool training;
         MatchScreen match;
         ResultsScreen results;
+        VersusScreen vs;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
 
@@ -51,7 +52,9 @@ namespace ClashHorizon.Game
             if (screen == "match") NewMatch();
             if (screen == "title") title = new TitleScreen();
             if (screen == "menu") main = new MainMenuScreen();
-            if (screen == "setup") OpenMenu();
+            if (screen == "css") OpenCss();
+            if (screen == "versus") StartFight();
+            if (screen == "stage") pick = new StageSelectScreen(stage < 0 ? 1 : stage, false);
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
                 humans = 1;
@@ -81,26 +84,38 @@ namespace ClashHorizon.Game
             {
                 int item = main.Update(Controls.ReadMenuNav());
                 if (item == MainMenuScreen.kQuit) Application.Quit();
-                else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT
+                else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
                 {
                     humans = item == MainMenuScreen.kVersus ? 2 : 1;
-                    training = item == MainMenuScreen.kTraining;
+                    training = item == MainMenuScreen.kTraining || item == MainMenuScreen.kArenas;
                     main = null;
-                    OpenMenu();
+                    if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(stage < 0 ? 1 : stage, true);
+                    else OpenCss();
                 }
             }
-            else if (menu != null)
+            else if (css != null)
             {
-                var r = menu.Update(Controls.ReadMenuNav());
-                if (r == MenuScreen.Result.Quit) (menu, main) = (null, new MainMenuScreen());
-                if (r == MenuScreen.Result.Fight)
+                var r = css.Update(Controls.ReadMenuNav());
+                if (r == CharSelectScreen.Result.Back) (css, main) = (null, new MainMenuScreen());
+                if (r == CharSelectScreen.Result.Next) (css, pick) = (null, new StageSelectScreen(stage < 0 ? 1 : stage, false));
+            }
+            else if (pick != null)
+            {
+                var r = pick.Update(Controls.ReadMenuNav());
+                if (r == StageSelectScreen.Result.Back)
                 {
-                    stage = menu.stage;
-                    humans = menu.humans;
-                    menu = null;
-                    NewMatch();
+                    if (pick.browse) main = new MainMenuScreen(MainMenuScreen.kArenas);
+                    else OpenCss();
+                    pick = null;
+                }
+                if (r == StageSelectScreen.Result.Go)
+                {
+                    stage = pick.Chosen();
+                    pick = null;
+                    StartFight();
                 }
             }
+            else if (vs != null) { if (vs.Update(Controls.ReadMenuNav())) vs = null; }
             else if (match != null) StepMatch();
             else if (results != null)
             {
@@ -109,9 +124,9 @@ namespace ClashHorizon.Game
                 {
                     if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
                     results = null;
-                    if (b == 1) OpenMenu();
+                    if (b == 1) OpenCss();
                     else if (b == 3) main = new MainMenuScreen();
-                    else NewMatch();
+                    else StartFight();
                 }
             }
             Rl.BeginTextureMode(rt);
@@ -119,8 +134,10 @@ namespace ClashHorizon.Game
             Rl.BeginBlendMode(Rl.Blend.Frame);
             title?.Draw();
             main?.Draw(time);
-            if (menu != null) menu.Draw(time);
-            if (match != null) match.Draw();
+            css?.Draw(time);
+            pick?.Draw(time);
+            if (vs != null) vs.Draw(time);
+            else if (match != null) match.Draw();
             if (results != null) results.Draw(time);
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
             Rl.EndTextureMode();
@@ -135,7 +152,12 @@ namespace ClashHorizon.Game
             cfg.training = training;
             match = new MatchScreen(cfg);
         }
-        void OpenMenu() => menu = new MenuScreen(fighters, stage, humans, kShipped);  // the menu edits fighters in place
+        void StartFight()  // a fight shows who fights whom first
+        {
+            NewMatch();
+            if (!training) vs = new VersusScreen(match.Match);
+        }
+        void OpenCss() => css = new CharSelectScreen(fighters, humans, training, kShipped);  // it edits fighters in place
 
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
         // The first `humans` slots are players; their CPU opponents get the settings' default level, 5.

@@ -66,7 +66,7 @@ namespace ClashHorizon.Game
         internal static (string art, string style) Fiche(CharacterDef d) =>
             d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "p02" ? ("Taekwondo", "Rapide en l'air") : ("", "");
 
-        static List<string> Wrap(string text, float width, float size)
+        internal static List<string> Wrap(string text, float width, float size)
         {
             var lines = new List<string>();
             string line = "";

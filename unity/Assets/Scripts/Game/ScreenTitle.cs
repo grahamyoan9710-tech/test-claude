@@ -179,7 +179,7 @@ namespace ClashHorizon.Game
             ("EN LIGNE", "BIENTÔT", "Le jeu en ligne arrive dans une prochaine version.", "Le jeu en ligne arrive plus tard.", false),
             ("PERSONNAGES", "", "La galerie des combattants : leur style, leurs armes, leurs compétences.",
              "Les deux armes de chacun tombent sur l'arène pendant le combat.", false),
-            ("ARÈNES", "", "L'aperçu des arènes et de leurs plateformes ; ENTRÉE pour s'y entraîner.", "Chaque arène a ses propres plateformes.", false),
+            ("ARÈNES", "", "L'aperçu des arènes et de leurs plateformes ; ENTRÉE pour s'y entraîner.", "Chaque arène a ses propres plateformes.", true),
             ("OPTIONS", "", "Son, affichage, règles du jeu, touches et manettes.", "Plein écran : touche F11.", false),
             ("QUITTER", "", "Quitter Clash Horizon.", "À bientôt sur l'horizon.", true),
         };

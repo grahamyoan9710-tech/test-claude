@@ -1,3 +1,4 @@
+using ClashHorizon.Core;
 using ClashHorizon.Game;
 using NUnit.Framework;
 
@@ -20,18 +21,42 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
-        public void Menu_SetsUpTheFightThenGoes()
+        public void Selects_PickBothFightersThenTheArena()
         {
             var fighters = new[] { 0, 1 };
-            var menu = new MenuScreen(fighters, -1, 0, 2);
-            Assert.AreEqual(MenuScreen.Result.Stay, menu.Update(new Controls.MenuNav { up = true }));  // COMBAT -> ARÈNE
-            menu.Update(new Controls.MenuNav { right = true });
-            menu.Update(new Controls.MenuNav { up = true, left = true });  // MODE: 1 -> 2 players
-            menu.Update(new Controls.MenuNav { up = true });
-            menu.Update(new Controls.MenuNav { up = true, right = true });  // JOUEUR 1: 0 -> 1
-            Assert.AreEqual(MenuScreen.Result.Fight, menu.Update(new Controls.MenuNav { start = true }));
-            Assert.AreEqual(new[] { 1, 1 }, fighters);
-            Assert.AreEqual((2, 2), (menu.stage, menu.humans));
+            var css = new CharSelectScreen(fighters, 1, false, 2);
+            css.Update(new Controls.MenuNav { right = true });  // J1: 0 -> 1
+            Assert.AreEqual(CharSelectScreen.Result.Stay, css.Update(new Controls.MenuNav { confirm = true }));  // the CPU's turn
+            css.Update(new Controls.MenuNav { left = true });  // CPU: 1 -> 0
+            css.Update(new Controls.MenuNav { back = true });  // J1 again
+            Assert.AreEqual(0, css.picking);
+            css.Update(new Controls.MenuNav { confirm = true });
+            css.Update(new Controls.MenuNav { confirm = true });
+            Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { confirm = true }));
+            Assert.AreEqual(new[] { 1, 0 }, fighters);
+            Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(fighters, 1, false, 2).Update(new Controls.MenuNav { back = true }));
+
+            var pick = new StageSelectScreen(Stage.List().Count - 1, false);
+            pick.Update(new Controls.MenuNav { right = true });  // the last arena -> "?"
+            Assert.IsTrue(pick.random);
+            pick.Update(new Controls.MenuNav { right = true });  // wraps to the first
+            Assert.AreEqual((false, 0), (pick.random, pick.stage));
+            Assert.AreEqual(StageSelectScreen.Result.Go, pick.Update(new Controls.MenuNav { confirm = true }));
+            Assert.AreEqual(0, pick.Chosen());
+            foreach (var d in Roster.All()) Assert.That(CharSelectScreen.StatBars(d), Has.Length.EqualTo(5).And.All.InRange(1, 10));
+        }
+
+        [Test]
+        public void Versus_SkipsOnlyAfter24FramesElseEndsOnItsOwn()
+        {
+            var m = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1)).Match;
+            var vs = new VersusScreen(m);
+            Assert.IsFalse(vs.Update(new Controls.MenuNav { confirm = true }));  // frame 1: too soon
+            for (int f = 2; f < 25; ++f) Assert.IsFalse(vs.Update(default));
+            Assert.IsTrue(vs.Update(new Controls.MenuNav { confirm = true }));  // frame 25
+            var idle = new VersusScreen(m);
+            for (int f = 1; f < VersusScreen.kFrames; ++f) Assert.IsFalse(idle.Update(default));
+            Assert.IsTrue(idle.Update(default));
         }
 
         [Test]

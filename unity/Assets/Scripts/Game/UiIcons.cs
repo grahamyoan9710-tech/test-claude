@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // ui.hpp Icon: the results screen's and the main menu's
-    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit }
+    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit, Dice }
 
     // ui.cpp icon: line icons drawn on a 24-unit grid
     public static partial class Ui
@@ -17,7 +17,7 @@ namespace ClashHorizon.Game
         static readonly float[] kHomePath = { 4, 11, 12, 4, 20, 11, kBreak, 0, 6.5f, 9.5f, 6.5f, 20, 17.5f, 20, 17.5f, 9.5f, kBreak, 0,
                                               10, 20, 10, 14, 14, 14, 14, 20 };
         static readonly float[] kQuitPath = { 14, 4, 6, 4, 6, 20, 14, 20, kBreak, 0, 10, 12, 20, 12, kBreak, 0, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f };
-        static readonly Vector2[] iconRun = new Vector2[16], iconArc = new Vector2[15];
+        static readonly Vector2[] iconRun = new Vector2[16], iconArc = new Vector2[15], iconDie = new Vector2[21];
 
         public static void DrawIcon(Icon i, Vector2 c, float size, Color32 col, float stroke = 1.75f)
         {
@@ -49,6 +49,19 @@ namespace ClashHorizon.Game
                     CircleStroke(c, k, 12, 12, 6.5f, t, col);
                     break;
                 case Icon.Quit: Strokes(kQuitPath, c, k, t, col); break;  // a door and an arrow out
+                case Icon.Dice:  // a rounded square (radius 3.5) and the five
+                    for (int q = 0, n = 0; q < 4; ++q)
+                        for (int j = 0; j < 5; ++j)
+                        {
+                            float a = (q - 1 + j / 4.0f) * MathF.PI * 0.5f;
+                            iconDie[n++] = new Vector2(c.x + ((q <= 1 ? 4.5f : -4.5f) + MathF.Cos(a) * 3.5f) * k,
+                                                       c.y + ((q == 0 || q == 3 ? -4.5f : 4.5f) + MathF.Sin(a) * 3.5f) * k);
+                        }
+                    iconDie[20] = iconDie[0];
+                    Polyline(iconDie, 21, t, col);
+                    foreach (var (x, y) in new[] { (8.5f, 8.5f), (15.5f, 8.5f), (12.0f, 12.0f), (8.5f, 15.5f), (15.5f, 15.5f) })
+                        Rl.DrawCircleV(new Vector2(c.x + (x - 12.0f) * k, c.y + (y - 12.0f) * k), 1.2f * k, col);
+                    break;
             }
         }
 

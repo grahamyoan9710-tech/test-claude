@@ -73,6 +73,15 @@ namespace ClashHorizon.Game
                               new UnityEngine.Rect((float)(skyX + (float)((float)(bw - kw) * 0.5f)), (float)(skyY + (float)((float)(bh - kh) * 0.5f)), kw, kh), Rl.WHITE);
         }
 
+        // A card's picture: the middle of the sky, cropped to cover it.
+        public static void DrawThumb(StageTheme theme, UnityEngine.Rect r)
+        {
+            string name = PictureName(kArenas[(int)theme], "bg");
+            if (!PictureSize(name, out float w, out float h)) return;
+            float k = Maxf(r.width / w, r.height / h), sw = r.width / k, sh = r.height / k;
+            Rl.DrawTexturePro(Picture(name), new UnityEngine.Rect((w - sw) * 0.5f, (h - sh) * 0.5f, sw, sh), r, Rl.WHITE);
+        }
+
         // Scaled as a whole, its proportions kept (stretched pixel art smears).
         public static void DrawPlatform(Platform p, StageTheme theme)
         {
