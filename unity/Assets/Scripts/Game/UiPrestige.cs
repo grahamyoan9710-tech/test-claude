@@ -213,25 +213,27 @@ namespace ClashHorizon.Game
             Rl.MeasureTextEx(Common.GameFont(KindOf(f)), s, em * BoxOf(f), ls * em).x;
 
         // Display type set by its em, its top on the line box of lh em.
-        // shortcut: the stroke is copies of the text around a circle of half the stroke, not the old SDF band (fades stack the
-        // copies' alpha); move to an SDF font material if the edges look off.
+        // shortcut: the stroke is copies of the text around a circle of half the stroke, not the old SDF band (a fading word is
+        // drawn whole on a layer so the copies don't show through); move to an SDF font material if the edges look off.
         public static void Big(string s, float x, float top, float em, Face f, Color32 fill, float lh, float ls, float stroke, Color32 strokeCol)
         {
             if (fill.a == 0) return;
             float size = em * BoxOf(f), y = top + (lh - BoxOf(f)) * 0.5f * em;
             var font = Common.GameFont(KindOf(f));
+            bool fade = stroke > 0.0f && fill.a < 255 && RenderTexture.active != null;  // the frame is always a target
+            if (fade) Rl.BeginLayer();
             if (stroke > 0.0f)
             {
                 float r = 0.5f * stroke;
                 int dirs = r > 3.0f ? 16 : 8;
-                var sc = Rl.WithAlpha(strokeCol, strokeCol.a / 255.0f * fill.a / 255.0f);
                 for (int i = 0; i < dirs; ++i)
                 {
                     float a = i * 2.0f * MathF.PI / dirs;
-                    Rl.DrawTextEx(font, s, new Vector2(x + MathF.Cos(a) * r, y + MathF.Sin(a) * r), size, ls * em, sc);
+                    Rl.DrawTextEx(font, s, new Vector2(x + MathF.Cos(a) * r, y + MathF.Sin(a) * r), size, ls * em, strokeCol);
                 }
             }
-            Rl.DrawTextEx(font, s, new Vector2(x, y), size, ls * em, fill);
+            Rl.DrawTextEx(font, s, new Vector2(x, y), size, ls * em, fade ? Rl.WithAlpha(fill, 1.0f) : fill);
+            if (fade) Rl.EndLayer(fill.a / 255.0f);
         }
 
         // The word torn in red and blue around its white self, centred on cx.

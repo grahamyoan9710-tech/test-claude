@@ -15,7 +15,7 @@ namespace ClashHorizon.Game
         public static readonly Color32 RED = new Color32(230, 41, 55, 255);
         public static readonly Color32 PURPLE = new Color32(200, 122, 255, 255);
 
-        public enum Blend { Frame, Additive, Copy }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite
+        public enum Blend { Frame, Additive, Copy, Premul }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite, a premultiplied layer
 
         // Camera2D without rotation (the game never turns it): screen = (world - target) * zoom + offset
         public struct Camera2D { public Vector2 offset, target; public float zoom; }
@@ -64,6 +64,34 @@ namespace ClashHorizon.Game
             RenderTexture.active = prevTarget;
         }
 
+        // A layer: what is drawn until EndLayer lands on the target as one picture at alpha, as the old SDF type fades whole
+        // (copies drawn straight at alpha would stack). Layers don't nest.
+        static RenderTexture layer, layerPrev;
+        public static void BeginLayer()
+        {
+            layerPrev = RenderTexture.active;
+            layer = RenderTexture.GetTemporary(layerPrev.descriptor);
+            RenderTexture.active = layer;
+            GL.Clear(false, true, Color.clear);
+            dirty = true;
+        }
+
+        public static void EndLayer(float alpha)
+        {
+            RenderTexture.active = layerPrev;
+            GL.modelview = baseMv;  // the layer is already placed
+            var (was, clip) = (blend, scissor);
+            scissor = false;  // the glyphs were clipped on their way in
+            BeginBlendMode(Blend.Premul);  // the layer's colours are premultiplied by the Frame blend
+            byte a = (byte)Math.Clamp((float)(alpha * 255.0f), 0.0f, 255.0f);
+            DrawTexturePro(layer, new Rect(0, 0, layer.width, layer.height), new Rect(0, 0, layer.width, layer.height), new Color32(a, a, a, a));
+            BeginBlendMode(was);
+            scissor = clip;
+            GL.modelview = baseMv * model;
+            dirty = true;
+            RenderTexture.ReleaseTemporary(layer);
+        }
+
         public static void BeginBlendMode(Blend b)
         {
             if (b != blend) dirty = true;
@@ -76,6 +104,7 @@ namespace ClashHorizon.Game
             {
                 Blend.Additive => (BlendMode.SrcAlpha, BlendMode.One, BlendMode.SrcAlpha, BlendMode.One),
                 Blend.Copy => (BlendMode.One, BlendMode.Zero, BlendMode.One, BlendMode.Zero),
+                Blend.Premul => (BlendMode.One, BlendMode.OneMinusSrcAlpha, BlendMode.One, BlendMode.OneMinusSrcAlpha),
                 _ => (BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, BlendMode.One, BlendMode.OneMinusSrcAlpha),
             };
             m.SetFloat("_Src", (float)src);
