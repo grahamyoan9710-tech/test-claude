@@ -144,8 +144,6 @@ fx pfx_hit_slash 19 68 78 31.0 41.7 30 0 0 1
 fx pfx_hit_wave 50 126 40 63.0 19.0 30 0 0 1
 fx pfx_jump 12 76 43 38.0 39.0 30 0 0 1
 fx pfx_ko 20 700 720 350.0 700.0 30 0 0 1 1
-fx pfx_ko_jet 24 700 720 350.0 700.0 30 0 0 1 1
-fx pfx_ko_jet_core 24 700 720 350.0 700.0 30 0 0 1 1
 fx pfx_land 13 124 33 62.0 19.0 30 0 0 1
 fx pfx_p02_a_s 24 639 250 90.0 215.0 30 0 0 0 1
 fx pfx_p02_a_u 16 400 620 200.0 340.0 30 0 0 0 1
@@ -211,7 +209,6 @@ fx pfx_sparkle 20 326 342 149.0 173.0 10 1
 fx pfx_stun_stars 30 132 52 66.0 29.5 30 1
 fx pfx_sword_rain 30 193 206 98.0 161.0 15 1 69
 fx pfx_trail 10 27 28 13.0 14.0 30 0 0 1
-fx pfx_trail_ribbon 12 512 128 0.0 64.0 15 1 0 1 1
 fx pfx_ult_ready 42 114 113 57.0 87.7 15 0 0 1
 fx px_impact_burst 7 44 46 22.0 25.0 15.873 0 20
 fx px_shockwave 8 112 46 56.0 23.0 14.0845 0
@@ -908,3 +905,13 @@ sheet p08 w1_uspecial 12 223 231 102.5 229.0 133.0 0 6,7,9,10 15
 sheet p08 w1_uthrow 8 136 230 63.5 229.0 133.0 0 4 15
 sheet p08 w1_walk 8 128 156 55.5 155.0 133.0 1 -1 15
 sheet p08 walk 8 111 142 61.5 141.0 133.0 1 -1 15
+fx pfx_hb_hit 12 256 256 128.0 128.0 30 0 0 0
+fx pfx_hb_hit_core 12 256 256 128.0 128.0 30 0 0 0 1
+fx pfx_hb_jump 12 224 112 112.0 92.0 30 0 0 0
+fx pfx_hb_land 12 288 96 144.0 76.0 30 0 0 0
+fx pfx_hb_dash 12 224 96 176.0 76.0 30 0 0 0
+fx pfx_hb_smoke 12 96 96 48.0 48.0 30 0 0 0
+fx pfx_hb_bolt 8 128 128 64.0 64.0 30 0 0 0
+fx pfx_hb_bolt_core 8 128 128 64.0 64.0 30 0 0 0 1
+fx pfx_hb_ko 24 512 720 256.0 700.0 30 0 0 0
+fx pfx_hb_ko_core 24 512 720 256.0 700.0 30 0 0 0 1

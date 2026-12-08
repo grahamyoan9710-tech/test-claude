@@ -84,7 +84,7 @@ namespace ClashHorizon.Game
         }
 
         // Dust and smoke: no bloom (too bright) and no light (they lit the floor like lamps).
-        static readonly string[] kSmoke = { "pfx_jump", "pfx_airjump", "pfx_land", "pfx_dash", "pfx_trail" };
+        static readonly string[] kSmoke = { "pfx_jump", "pfx_airjump", "pfx_land", "pfx_dash", "pfx_trail", "pfx_hb_jump", "pfx_hb_land", "pfx_hb_dash", "pfx_hb_smoke" };
         const int kGlowPad = 32, kGlowDown = 4;
 
         // glowOf: the light a ParticleFX effect's site draws live is lost in its GIF export, so each frame is padded by

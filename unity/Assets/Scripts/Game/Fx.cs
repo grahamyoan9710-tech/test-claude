@@ -23,14 +23,13 @@ namespace ClashHorizon.Game
 
         sealed class Part  // a pixel chip, or one ray of a star
         {
-            public bool ray, ink;  // ink: a drop of the launch trail's brush stroke, drawn with the ribbon sheet
+            public bool ray;
             public Vec2 pos, vel;
             public float life, maxLife, size, size1, gravity, drag = 0.92f, rot, rotVel;
             public Color32 color;
         }
 
         sealed class KoTear { public Vec2 pos, dir; public Color32 color; public int t; }
-        sealed class TrailPt { public Vec2 pos; public float w; public int age; }  // one frame of a launched fighter's flight
         sealed class FloatText { public Vec2 pos; public string text; public Color32 color; public int t; }
 
         sealed class Combo
@@ -47,9 +46,7 @@ namespace ClashHorizon.Game
         readonly List<SpriteFx> sprites = new List<SpriteFx>();
         readonly List<Part> parts = new List<Part>();
         readonly List<KoTear> kos = new List<KoTear>();
-        const int kTrailLife = 26;  // frames a trail point lives: the ribbon's length, head (age 0) to tail
-        readonly List<TrailPt>[] trails = { new List<TrailPt>(), new List<TrailPt>(), new List<TrailPt>(), new List<TrailPt>() };
-        readonly Color32[] trailColor = new Color32[4];
+        readonly int[] flight = new int[4];  // frames each fighter's launch trail has been fed; 0: none
         int boil;
         readonly List<FloatText> texts = new List<FloatText>();
         readonly Combo[] combos = { new Combo(), new Combo(), new Combo(), new Combo() };
@@ -88,8 +85,6 @@ namespace ClashHorizon.Game
             return p;
         }
 
-        void Ink(Vec2 pos, Vec2 vel, float size, float life, Color32 c, float gravity, float drag) => Add(false, pos, vel, life, size, 0.0f, c, gravity, drag).ink = true;
-
         // Only the ParticleFX (pfx_) sheets: the old game's effects switch (kVfx) is off, which hides the others.
         void PlayFx(string name, Vec2 at, float size, float rot = 0.0f, bool flip = false, Color32? tint = null)
         {
@@ -105,18 +100,14 @@ namespace ClashHorizon.Game
             return true;
         }
 
-        // The owner's ParticleFX mark: a critical blow, a blade's cut, a launch upward or a quick hit.
-        bool HitSpark(Vec2 pos, Vec2 dir, float kb, HitFx fx, bool big, Color32 tint, float px)
+        // The drawn hit: star flare, crescent, lightning, sparks and ink in the owner's colour, its white-hot core on top.
+        bool HitSpark(Vec2 pos, Vec2 dir, float kb, bool big, Color32 tint)
         {
-            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f);
+            if (FxArt.InfoOf("pfx_hb_hit") == null) return false;
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
-            bool crit = big || kb >= 110.0f, cut = fx == HitFx.Slash, up = dir.y < -0.8f && kb >= 40.0f, flip = dir.x < 0.0f;
-            float rot = cut && !crit ? (flip ? MathF.Atan2(-dir.y, -dir.x) : MathF.Atan2(dir.y, dir.x)) : 0.0f;
-            float size = 0.55f + 0.25f * Minf(heavy, 1.2f);
-            string p = crit ? "pfx_hit_crit" : cut ? "pfx_hit_slash" : up ? "pfx_hit_rise" : "pfx_hit_quick";
-            var I = FxArt.InfoOf(p);
-            if (I == null) return false;  // (the old drawn mark shows only with the effects on)
-            PlayFx(p, pos, I.pixel ? px : 1.8f * size, I.pixel ? 0.0f : rot, flip, cut && !crit ? tint : Rl.WHITE);
+            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f), size = 0.45f + 0.3f * Minf(heavy, 1.4f), rot = MathF.Atan2(dir.y, dir.x);
+            PlayFx("pfx_hb_hit", pos, size, rot, false, tint);
+            PlayFx("pfx_hb_hit_core", pos, size, rot);
             return true;
         }
 
@@ -219,7 +210,7 @@ namespace ClashHorizon.Game
                         Color32 hitCol = e.fx == HitFx.Normal ? new Color32(255, 196, 72, 255) : Common.HitFxColor(e.fx);
                         Color32 tint = Common.MixColor(Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol, Rl.WHITE, 0.35f);
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
-                        if (!HitSpark(pos, e.dir, kb, e.fx, big, tint, px)) PixelImpact(pos, e.dir, kb, hitCol, false);
+                        if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
                         {
@@ -270,14 +261,14 @@ namespace ClashHorizon.Game
                         if (killer >= 0) punchPos = F[killer].Center();
                         break;
                     }
-                    case EvType.Jump: MoveFx(m, e.a, "pfx_jump", e.pos); Audio.Play(Sfx.Jump, 0.35f, rng.Range(0.95f, 1.05f)); break;
-                    case EvType.AirJump: MoveFx(m, e.a, "pfx_airjump", e.pos); Audio.Play(Sfx.AirJump, 0.35f, rng.Range(0.95f, 1.05f)); break;
-                    case EvType.Dash: MoveFx(m, e.a, "pfx_dash", e.pos); break;
+                    case EvType.Jump: MoveFx(m, e.a, "pfx_hb_jump", e.pos); Audio.Play(Sfx.Jump, 0.35f, rng.Range(0.95f, 1.05f)); break;
+                    case EvType.AirJump: MoveFx(m, e.a, "pfx_hb_jump", e.pos, 0.8f); Audio.Play(Sfx.AirJump, 0.35f, rng.Range(0.95f, 1.05f)); break;
+                    case EvType.Dash: MoveFx(m, e.a, "pfx_hb_dash", e.pos); break;
                     case EvType.Land:  // a landing, a slide when it lands running, the body thrown down on the ground
                     {
                         bool down = Has(e.a) && (F[e.a].state == FState.Knockdown || F[e.a].state == FState.Hitstun);
                         bool sliding = Has(e.a) && MathF.Abs(F[e.a].vel.x) > 5.0f;
-                        MoveFx(m, e.a, sliding && !down ? "pfx_dash" : "pfx_land", e.pos);
+                        MoveFx(m, e.a, sliding && !down ? "pfx_hb_dash" : "pfx_hb_land", e.pos);
                         if (down)
                         {
                             PixelImpact(e.pos, new Vec2(0.0f, -1.0f), 20.0f + e.strength * 3.0f, new Color32(226, 222, 214, 255), false);
@@ -404,28 +395,22 @@ namespace ClashHorizon.Game
             var F = m.fighters;
             foreach (var s in sprites) ++s.t;
             boil = m.frame;
-            for (int i = 0; i < Math.Min(F.Count, trails.Length); ++i)  // the Blender brush ribbon (pfx_trail_ribbon) behind a launched fighter
+            for (int i = 0; i < Math.Min(F.Count, flight.Length); ++i)  // the launch trail: drawn smoke puffs, struck by small bolts
             {
                 var f = F[i];
-                var tr = trails[i];
-                foreach (var p in tr) ++p.age;
-                tr.RemoveAll(p => p.age > kTrailLife);
-                if (tr.Count > 12 && boil % 3 == 0)  // the frayed tail sheds a few dry specks while it lasts
-                {
-                    var t = tr[tr.Count - 1 - (int)rng.Range(0.0f, 4.0f)];
-                    Ink(t.pos, new Vec2(rng.Range(-1.5f, 1.5f), rng.Range(-1.5f, 0.5f)), 0.25f * t.w, 14.0f, trailColor[i], 0.15f, 0.85f);
-                }
                 Vec2 v = f.vel + f.kbVel;
-                bool fed = tr.Count > 0 && tr[0].age == 1;  // a live ribbon keeps following the fighter as it slows at the top of its arc
-                if (!f.Active() || f.state != FState.Hitstun || f.grounded || f.hitlag > 0 || v.Len2() <= (fed ? 9.0f : 144.0f)) continue;
-                trailColor[i] = Common.MixColor(Common.SlotColor(f), new Color32(58, 54, 62, 255), Minf(0.2f, f.percent / 800.0f));
-                tr.Insert(0, new TrailPt { pos = f.Center() + v * 2.0f, w = Clampf(MathF.Sqrt(v.Len2()) / 24.0f, 0.6f, 1.15f) * 0.5f * f.Height() });  // the head leads by 2 frames of flight: the sheet's rounded start sat behind the body
-                if (tr.Count >= 5 && tr.Count <= 14)  // f5-f14 of the flight: drops flung off the stroke's edges, fast, then hanging and sagging
-                {
-                    float vl = MathF.Sqrt(v.Len2()), side = (tr.Count & 1) == 0 ? 1.0f : -1.0f;
-                    var nrm = new Vec2(-v.y / vl, v.x / vl) * side;
-                    Ink(f.Center() + nrm * (0.45f * tr[0].w), v * 0.5f + nrm * rng.Range(2.5f, 4.5f), rng.Range(0.3f, 0.45f) * tr[0].w, rng.Range(16.0f, 20.0f), trailColor[i], 0.25f, 0.8f);
-                }
+                // a live trail keeps following the fighter as it slows at the top of its arc
+                if (!f.Active() || f.state != FState.Hitstun || f.grounded || f.hitlag > 0 || v.Len2() <= (flight[i] > 0 ? 9.0f : 144.0f)) { flight[i] = 0; continue; }
+                int n = flight[i]++;
+                float sp = MathF.Sqrt(v.Len2()), k = Clampf(sp / 24.0f, 0.6f, 1.15f);
+                Vec2 nrm = new Vec2(-v.y / sp, v.x / sp), at = f.Center() + nrm * rng.Range(-6.0f, 6.0f);
+                Color32 slot = Common.SlotColor(f);
+                if (n % 2 == 0)
+                    sprites.Add(new SpriteFx { name = "pfx_hb_smoke", pos = at, size = FxArt.Size("pfx_hb_smoke", f.def, 2.0f * k), rot = rng.Range(-0.4f, 0.4f),
+                                               flip = rng.Range(0.0f, 1.0f) < 0.5f, follow = -2, tint = Common.MixColor(slot, Rl.WHITE, 0.8f) });
+                if (n % 6 == 3)
+                    foreach (var (name, c) in new[] { ("pfx_hb_bolt", slot), ("pfx_hb_bolt_core", Rl.WHITE) })
+                        sprites.Add(new SpriteFx { name = name, pos = at, size = FxArt.Size(name, f.def, 1.6f * k), rot = MathF.Atan2(v.y, v.x), follow = -2, tint = c });
             }
             for (int i = 0; i < Math.Min(F.Count, castSeen.Length); ++i)  // a move's technique effect, once per move
             {
@@ -513,38 +498,8 @@ namespace ClashHorizon.Game
         // The techniques' effects behind the fighters.
         public void DrawBack()
         {
-            for (int i = 0; i < trails.Length; ++i) DrawTrail(trails[i], trailColor[i]);
             foreach (var s in sprites)
                 if (s.follow != -1) DrawSprite(s);
-        }
-
-        static readonly Vector2[] trailQuad = new Vector2[4];
-
-        // The launch trail: the ribbon sheet laid along the last kTrailLife positions, u = age, so when the flight ends
-        // the stroke slides toward its worn tail and runs out. Tinted in the slot colour, then a light pass for its core.
-        void DrawTrail(List<TrailPt> tr, Color32 c)
-        {
-            if (tr.Count < 2) return;
-            int frame = boil / 4 % 6;  // the sheet's 6 boil frames at 15 fps
-            Vector2 N(int j)  // the unit normal of the path at point j
-            {
-                Vector2 d = V(tr[Math.Max(0, j - 1)].pos) - V(tr[Math.Min(tr.Count - 1, j + 1)].pos);
-                return d.sqrMagnitude < 1e-4f ? Vector2.up : new Vector2(-d.y, d.x).normalized;
-            }
-            var was = Rl.CurrentBlend;
-            for (int pass = 0; pass < 2; ++pass)
-            {
-                if (pass == 1) Rl.BeginBlendMode(Rl.Blend.Additive);
-                Color32 col = pass == 0 ? c : new Color32(255, 255, 255, 230);  // pass 1: the sheet's core row, white-hot
-                for (int j = 0; j + 1 < tr.Count; ++j)
-                {
-                    TrailPt a = tr[j], b = tr[j + 1];
-                    Vector2 na = N(j) * (0.5f * a.w), nb = N(j + 1) * (0.5f * b.w), pa = V(a.pos), pb = V(b.pos);
-                    trailQuad[0] = pa - na; trailQuad[1] = pb - nb; trailQuad[2] = pb + nb; trailQuad[3] = pa + na;
-                    FxArt.DrawSlice("pfx_trail_ribbon", frame + 6 * pass, trailQuad, a.age / (float)kTrailLife, b.age / (float)kTrailLife, col);
-                }
-                if (pass == 1) Rl.BeginBlendMode(was);
-            }
         }
 
         // The marks, the smoke and the pixel chips in front of everything in the world.
@@ -558,17 +513,6 @@ namespace ClashHorizon.Game
         void DrawPart(Part p)
         {
             float k = p.life / p.maxLife, a = Minf(1.0f, k * (p.ray ? 2.0f : 3.0f));
-            if (p.ink)  // a short piece of the ribbon, head at the drop, stretched behind it by its speed
-            {
-                float sp = MathF.Sqrt(p.vel.Len2());
-                float hw = 0.3f * p.size * MathF.Sqrt(k);
-                Vector2 d = sp > 0.01f ? V(p.vel) / sp : Vector2.right, nn = new Vector2(-d.y, d.x) * hw, at = V(p.pos);
-                Vector2 tail = at - d * Maxf(5.0f * hw, p.size * (1.0f + 0.5f * sp));  // always a streak, never a square plank
-                trailQuad[0] = at - nn; trailQuad[1] = tail - nn * 0.15f; trailQuad[2] = tail + nn * 0.15f; trailQuad[3] = at + nn;  // tapered tail
-                FxArt.DrawSlice("pfx_trail_ribbon", boil / 4 % 6, trailQuad, 0.0f, 0.3f,  // the stroke's solid head
-                    Rl.WithAlpha(p.color, a));
-                return;
-            }
             if (p.ray)
             {
                 var d = new Vector2(MathF.Cos(p.rot), MathF.Sin(p.rot));
@@ -586,17 +530,15 @@ namespace ClashHorizon.Game
         // On the screen: the KO tears at its edge, the combo counters, the weapons' names.
         public void DrawScreen(Rl.Camera2D cam)
         {
-            if (FxArt.InfoOf("pfx_ko_jet") != null)
+            if (FxArt.InfoOf("pfx_hb_ko") != null)
                 foreach (var k in kos)
                 {
                     Vector2 sp = Rl.GetWorldToScreen2D(V(k.pos), cam);
                     float rot = Round(MathF.Atan2(-k.dir.x, k.dir.y) / (0.5f * kPi)) * 0.5f * kPi;
                     var at = new Vector2(Clampf(sp.x, 0.0f, Rl.kScreenW), Clampf(sp.y, 0.0f, Rl.kScreenH));
                     float size = MathF.Abs(MathF.Sin(rot)) > 0.5f ? 0.95f : 0.62f;
-                    FxArt.Draw("pfx_ko_jet", k.t / 60.0f, at, size, rot, false, 1.0f, k.color, false);
-                    Rl.BeginBlendMode(Rl.Blend.Additive);
-                    FxArt.Draw("pfx_ko_jet_core", k.t / 60.0f, at, size, rot, false, 1.0f, null, false);  // the white-hot core over the tinted body
-                    Rl.BeginBlendMode(Rl.Blend.Frame);
+                    FxArt.Draw("pfx_hb_ko", k.t / 60.0f, at, size, rot, false, 1.0f, k.color, false);
+                    FxArt.Draw("pfx_hb_ko_core", k.t / 60.0f, at, size, rot, false, 1.0f, null, false);  // the white-hot core over the tinted body
                 }
             foreach (var c in combos)
             {
