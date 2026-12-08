@@ -211,11 +211,11 @@ namespace ClashHorizon.Game
             float[] colX = { 992, 1064, 1160, 1234 };
             for (int c = 0; c < 4; ++c) Ui.Caps(cols[c], colX[c] - 2 - Ui.CapsWidth(cols[c], 10, 0.2f) + dx, cy, 10, 0.2f, head);
 
-            int maxKo = -1, maxOrb = -1, best = -1;
+            int maxKo = 0, maxOrb = 0, best = -1;
             for (int i = 0; i < n; ++i)
             {
-                if (rows[i].kos > 0 && (maxKo < 0 || rows[i].kos > rows[maxKo].kos)) maxKo = i;
-                if (rows[i].orbs > 0 && (maxOrb < 0 || rows[i].orbs > rows[maxOrb].orbs)) maxOrb = i;
+                maxKo = Math.Max(maxKo, rows[i].kos);
+                maxOrb = Math.Max(maxOrb, rows[i].orbs);
                 if (rows[i].bestHit >= 1 && (best < 0 || rows[i].bestHit > rows[best].bestHit)) best = i;
             }
             for (int i = 0; i < n; ++i)
@@ -224,21 +224,23 @@ namespace ClashHorizon.Game
                 u = Slide(0.62f + 0.06f * i);
                 float x = 660 + 48 * (1 - u), y = 124 + 80 * i;
                 Rl.DrawRectangleLinesEx(x, y, 584, 72, 1, i == 0 ? Rl.WithAlpha(Ui.kSilver, 0.6f * u) : Rl.WithAlpha(kRim, 0.16f * u));
-                Ui.Exo((i + 1).ToString(), x + 12, y + 51.56f, 44, Rl.WithAlpha(i == 0 ? Ui.kSilver : kRim, u));
+                Ui.Exo((i + 1).ToString(), x + 12, y + 51.56f, 44, Rl.WithAlpha(i == 0 ? Ui.kSilver : Ui.kMist, u));
                 Rl.DrawRectangleRec(x + 56, y + 12, 48, 48, Rl.WithAlpha(new Color32(14, 22, 64, 255), u));
                 Face(r.def, x + 56, y + 12, u);
+                // its tag in its colour on a night plate, its name condensed (shrunk to fit), its first award under them (tied: everyone gets it)
                 string tag = Tag(r);
-                float tw = Ui.CapsWidth(tag, 10, 0.08f) + 0.8f + 14;
-                Rl.DrawRectangleRec(x + 118, y + 14, tw, 18, Rl.WithAlpha(RowColor(r), u));
-                Ui.Caps(tag, x + 125, y + 23.08f, 10, 0.08f, Rl.WithAlpha(Ui.kNight, u));
+                float tw = Ui.CapsWidth(tag, 10, 0.08f) + 0.8f + 14, ty = y + 23.08f;
+                Rl.DrawRectangleRec(x + 118, ty - 9, tw, 18, Rl.WithAlpha(Ui.kNight, u));
+                Ui.Caps(tag, x + 125, ty, 10, 0.08f, Rl.WithAlpha(RowColor(r), u));
                 string nick = Nick(r.def);
                 float em = 24;
-                while (em > 14 && Ui.CapsWidth(nick, em, 0.04f) > 296 - (118 + tw + 8)) em -= 1;
-                Ui.Caps(nick, x + 118 + tw + 8, y + 23.08f, em, 0.04f, Rl.WithAlpha(Rl.WHITE, u));
-                string award = i == maxKo ? "Le plus de KO" : i == maxOrb ? "Casseur d'orbe" : i == best ? $"Plus gros coup : {(int)r.bestHit} %" : "";
+                while (em > 14 && Ui.BigWidth(nick, em, Ui.Face.Cond) > 296 - (118 + tw + 8)) em -= 0.5f;
+                Ui.Big(nick, x + 118 + tw + 8, ty - 0.42f * em, em, Ui.Face.Cond, Rl.WithAlpha(Ui.kSilver, u), 0.84f, 0, 0, Ui.kNight);
+                string award = maxKo > 0 && r.kos == maxKo ? "Le plus de KO" : maxOrb > 0 && r.orbs == maxOrb ? "Casseur d'orbe"
+                    : i == best ? $"Plus gros coup : {(int)MathF.Round(r.bestHit, MidpointRounding.AwayFromZero)} %" : "";
                 float ax = x + 118;
-                if (award != "") { DrawText(award, ax, y + 42, 13, Rl.WithAlpha(Ui.kBlue, u), FontKind.Body); ax += TextWidth(award, 13, FontKind.Body) + 6; }
-                if (r.cpu) DrawText(award != "" ? $"· niveau {r.level}" : $"Niveau {r.level}", ax, y + 42, 13, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
+                if (award != "") { DrawText(award, ax, y + 42, 12, Rl.WithAlpha(Ui.kBlue, u), FontKind.Body); ax += TextWidth(award, 12, FontKind.Body) + (r.cpu ? 6 : 0); }
+                if (r.cpu) DrawText(award != "" ? $"· niveau {r.level}" : $"Niveau {r.level}", ax, y + 42, 12, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
                 string[] vals = { r.kos.ToString(), r.falls.ToString(), ((int)r.damage).ToString(), r.orbs.ToString() };
                 Color32 vc = i == 0 ? Ui.kSilver : new Color32(201, 209, 230, 255);
                 for (int c = 0; c < 4; ++c) Ui.Exo(vals[c], x + kColRight[c] - Ui.ExoWidth(vals[c], 27), y + 46.27f, 27, Rl.WithAlpha(vc, u));
@@ -256,17 +258,18 @@ namespace ClashHorizon.Game
                 if (!r.cpu) { ++humans; if (ready[i]) ++readyCount; }
                 Color32 pc = RowColor(r);
                 Rl.DrawRectangleLinesEx(c.x + dx, c.y, c.width, c.height, 1, on && !r.cpu ? Rl.WithAlpha(pc, 0.7f * u) : Rl.WithAlpha(kRim, 0.2f * u));
-                float ccy = c.y + 14, lx = c.x + dx + 8;
-                lx += Ui.Caps(Tag(r), lx, ccy, 10, 0.08f, Rl.WithAlpha(pc, u)) + 8;
-                if (r.cpu) DrawText("Auto", lx, ccy - 8, 13, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
+                float ccy = c.y + 14, lx = c.x + dx + 10;
+                lx += Ui.Caps(Tag(r), lx, ccy, 10, 0.08f, Rl.WithAlpha(r.cpu ? Ui.kSilver : pc, u)) + 6;
+                if (r.cpu) DrawText("Auto", lx, CapsY(ccy, 11, FontKind.Body), 11, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
                 else if (ready[i])
                 {
-                    Color32 ok = Rl.WithAlpha(Rl.WHITE, u);
+                    Color32 ok = Rl.WithAlpha(Ui.kSilver, u);
+                    DrawText("Prêt", lx, CapsY(ccy, 11, FontKind.Body), 11, ok, FontKind.Body);
+                    lx += TextWidth("Prêt", 11, FontKind.Body) + 6;
                     Rl.DrawLineEx(new Vector2(lx, ccy + 0.5f), new Vector2(lx + 3.5f, ccy + 4), 2, ok);
                     Rl.DrawLineEx(new Vector2(lx + 3.5f, ccy + 4), new Vector2(lx + 10, ccy - 4), 2, ok);
-                    DrawText("Prêt", lx + 14, ccy - 8, 13, ok, FontKind.Body);
                 }
-                else
+                else if (u >= 0.95f)  // the key that makes it ready: no fade, it comes once the line has landed
                 {
                     int dev = Controls.PortDevice(r.port);
                     if (dev >= Controls.kPad1) Ui.PadGlyph(Controls.PadButton.A, lx, ccy - 9, 18, Controls.PromptFamily());
