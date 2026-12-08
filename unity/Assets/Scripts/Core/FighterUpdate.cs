@@ -885,10 +885,15 @@ namespace ClashHorizon.Core
             {
                 GroundFriction(f, m.frictionMul);
                 // Jabs and tilts: the stick shuffles the fighter forward or back while it hits (a little, without
-                // turning around), but never off the edge of its platform.
-                if (f.move <= DTilt && MathF.Abs(@in.stick.x) > 0.3f && f.groundPlat >= 0)
+                // turning around), but never off the edge of its platform. No direction held: the jabs step forward
+                // a little until their first blow is out, as in fighting games.
+                float sx = @in.stick.x;
+                if (MathF.Abs(sx) <= 0.3f)
+                    sx = !oldGame && MathF.Abs(@in.stick.y) <= 0.5f && f.move <= Jab3 && m.hitboxes.Count > 0 &&
+                         t < m.hitboxes[0].end ? f.facing : 0.0f;
+                if (f.move <= DTilt && sx != 0.0f && f.groundPlat >= 0)
                 {
-                    float want = Clampf(@in.stick.x, -1.0f, 1.0f) * f.def.walkSpeed * kAttackStep;
+                    float want = Clampf(sx, -1.0f, 1.0f) * f.def.walkSpeed * kAttackStep;
                     float v = f.vel.x;
                     if (want > 0.0f ? v < want : v > want)
                         v = Approach(v, want, f.def.groundAccel * 0.5f + f.def.friction * m.frictionMul);

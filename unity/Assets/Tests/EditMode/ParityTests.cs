@@ -195,12 +195,12 @@ namespace ClashHorizon.Tests
         static readonly string[] Traces =
             { "jab_hit", "smash_ko", "projectile", "weapon_pickup_switch", "ult_capture", "hakuen_rift", "moving_platform" };
 
-        [TestCaseSource(nameof(Traces))]
+        [TestCaseSource(nameof(Traces)), OldGame]
         public void Trace_MatchesCpp(string name) => Parity.Compare(name, Trace(name));
 
         // Review Focus 5: Mono's double intermediates could make long CPU fights drift. Logs the first line that differs
         // at all, then fails past the print rounding.
-        [Test]
+        [Test, OldGame]
         public void CpuVsCpu600_MatchesCpp()
         {
             var cfg = new MatchConfig { stage = 1, stocks = 3, seed = 777 };

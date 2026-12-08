@@ -11,6 +11,8 @@ namespace ClashHorizon.Core
     // The (float) casts keep float32 rounding where a value sets frame timing (Mono computes floats in double).
     public sealed partial class Match
     {
+        // Tests only: the old game's rules (overlapping bodies whiff, no step on the jabs), to compare with its dumps.
+        public static bool oldGame;
         const float kLaunchScale = 0.15f;  // knockback units -> px/frame
         // Ultimates: a little more damage, less knockback (they KO'd far too early), and they crush shields.
         const float kUltDamageMul = 1.1f;
@@ -168,6 +170,7 @@ namespace ClashHorizon.Core
                                      (!v.grounded && v.pos.y < a.pos.y - 40.0f)))
                         continue;
                     Rect hurt = v.Hurtbox();
+                    bool inside = !oldGame && a.Hurtbox().Overlaps(hurt);
                     foreach (HitboxDef h in m.hitboxes)
                     {
                         if (a.moveFrame < h.start || a.moveFrame >= h.end) continue;
@@ -176,7 +179,15 @@ namespace ClashHorizon.Core
                         HitboxDef x = WorldBox(h);
                         Vec2 hp = v.Center();
                         // A held victim is struck by every hitbox of the move, wherever it is.
-                        if (!held && !HitboxTouches(a, x, (c, r) => CircleRect(c, r, hurt), ref hp)) continue;
+                        if (!held && !HitboxTouches(a, x, (c, r) => CircleRect(c, r, hurt), ref hp))
+                        {
+                            // Bodies inside each other (no push between fighters): a hitbox at the victim's height lands
+                            // on either side, and sends the victim away from the attacker (the old game whiffed here).
+                            if (!inside || !HitboxTouches(a, x, (c, r) => c.y + r >= hurt.Top() && c.y - r <= hurt.Bottom(), ref hp))
+                                continue;
+                            hp.x = v.Center().x;
+                            x.reverse = (v.pos.x - a.pos.x) * a.facing < 0.0f;
+                        }
                         if (m.isGrab) grabs.Add((a.id, v.id));
                         else hits.Add((a.id, v.id, x, hp, mul, held));
                         a.hitList.Add(key);

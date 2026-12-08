@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using ClashHorizon.Core;
 using static ClashHorizon.Core.MathUtil;
 using static ClashHorizon.Core.MoveId;
@@ -12,6 +13,14 @@ using static ClashHorizon.Tests.Sim;
 
 namespace ClashHorizon.Tests
 {
+    // Plays the old game's rules (Match.oldGame) for a test that compares whole matches with its dumps.
+    sealed class OldGameAttribute : Attribute, ITestAction
+    {
+        public ActionTargets Targets => ActionTargets.Test;
+        public void BeforeTest(ITest t) => ClashHorizon.Core.Match.oldGame = true;
+        public void AfterTest(ITest t) => ClashHorizon.Core.Match.oldGame = false;
+    }
+
     // Shared helpers for the match tests and the parity traces.
     static class Sim
     {
@@ -106,6 +115,23 @@ namespace ClashHorizon.Tests
             for (int i = 0; i < 20; ++i) m.Step(@in);
             Assert.IsTrue(m.fighters[1].percent > 0.0f, $"victim percent {m.fighters[1].percent}");
             Assert.IsTrue(m.fighters[0].percent == 0.0f, "attacker untouched");
+        }
+
+        [Test]
+        public void TestJabHitsWhenOverlapping()
+        {   // fighters standing inside each other (victim a little in front, on top, or just behind) still get hit
+            foreach (int c in new[] { 0, 1 })
+                foreach (float vx in new[] { 10.0f, 0.0f, -12.0f })
+                {
+                    var m = new Match(Duel(0, c, c, false, false));
+                    SkipCountdown(m);
+                    m.fighters[0].pos = new Vec2(0, 0); m.fighters[0].facing = 1; m.fighters[1].pos = new Vec2(vx, 0);
+                    var @in = new InputState[4];
+                    for (int i = 0; i < 20; ++i) m.Step(@in);
+                    @in[0].attack = true; m.Step(@in); @in[0].attack = false;
+                    for (int i = 0; i < 20; ++i) m.Step(@in);
+                    Assert.IsTrue(m.fighters[1].percent > 0.0f, $"char {c}, victim at {vx}: percent {m.fighters[1].percent}");
+                }
         }
 
         [Test]
@@ -332,7 +358,7 @@ namespace ClashHorizon.Tests
         public void TestAttackStep()
         {
             var still = JabStep(-200.0f, 0.0f);
-            Assert.IsTrue(still.move == Jab && MathF.Abs(still.dx) < 2.0f, $"a jab without the stick stays in place (moved {still.dx:F1})");
+            Assert.IsTrue(still.move == Jab && still.dx > 3.0f && still.dx < 30.0f, $"no direction held: a jab steps forward a little (moved {still.dx:F1})");
             var fwd = JabStep(-200.0f, 1.0f);
             Assert.IsTrue(fwd.move == Jab && fwd.dx > 8.0f && fwd.f.facing == 1, $"the stick forward moves the jab forward (moved {fwd.dx:F1})");
             var back = JabStep(-200.0f, -1.0f);
@@ -413,7 +439,7 @@ namespace ClashHorizon.Tests
             var p = new Pad(m);
             for (int i = 0; i < 400 && !f.finalSmash; ++i)
             {
-                m.orb.pos = new Vec2(-55, -60); m.orb.vel = new Vec2(0, 0);
+                m.orb.pos = new Vec2(-55, -60); m.orb.vel = new Vec2(0, 0); f.pos.x = -100;  // the jab's step would walk it past the orb
                 p.Run(1, Key(0, 0, i % 4 == 0));
             }
             Assert.IsTrue(f.finalSmash && f.ult >= kUltMax, $"breaking the orb fills the ultimate meter (orb hp {m.orb.hp:F0}, meter {f.ult:F0})");
@@ -497,7 +523,7 @@ namespace ClashHorizon.Tests
             }
         }
 
-        [Test]
+        [Test, OldGame]
         public void TestWeapons()
         {
             int lancer = CharIndex("N° 02"), other = CharIndex("N° 07");
@@ -1027,7 +1053,7 @@ namespace ClashHorizon.Tests
 
         // 800 CPU duels. Every line must match the C++ one exactly (sim_test balance, run by scripts/unity_parity.sh):
         // one flipped duel moves a rate. Unity stops a test after 180 s by default: this one may need longer.
-        [Test, Timeout(600000)]
+        [Test, Timeout(600000), OldGame]
         public void TestBalance()
         {
             var roster = Roster.All();
