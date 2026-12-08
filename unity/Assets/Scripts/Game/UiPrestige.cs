@@ -136,6 +136,60 @@ namespace ClashHorizon.Game
             if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 5 * 900.0f, frame / 5 * 160.0f, 900, 160), new Rect(x, y, w, h), col);
         }
 
+        // brushFrame: the wipe's brush (20 frames of 640 x 360, 5 a row) over the whole screen.
+        public static void BrushFrame(int frame, Color32 col)
+        {
+            if (frame < 0 || frame >= 20) return;
+            var t = StageArt.Picture("ui_pinceau");
+            if (t != null) Rl.DrawTexturePro(t, new Rect(frame % 5 * 640.0f, frame / 5 * 360.0f, 640, 360), new Rect(0, 0, Rl.kScreenW, Rl.kScreenH), col);
+        }
+
+        // ---- Transition (ui.cpp wipe): the brush between the menus (53 frames, covered at 25), the choc into a fight
+        // (48, covered at 23), the blade into the VS (60, the old screen's halves fly apart over the new one).
+        public enum WipeKind { Horizon, Game, Flash, Cut }
+        public static int WipeFrames(WipeKind w) => w == WipeKind.Flash ? 48 : w == WipeKind.Cut ? 60 : 53;
+        public static int WipeSwap(WipeKind w) => w == WipeKind.Cut ? 0 : w == WipeKind.Flash ? 23 : 25;
+        static readonly Vector2[] kHalfA = { new Vector2(0, 0), new Vector2(716, 0), new Vector2(563, 720), new Vector2(0, 720) },
+                                  kHalfB = { new Vector2(716, 0), new Vector2(1280, 0), new Vector2(1280, 720), new Vector2(563, 720) };
+
+        public static void Wipe(WipeKind w, int frame, Texture old, (Color32 fill, Color32 deep) a, (Color32 fill, Color32 deep) b)
+        {
+            float sec = frame / 60.0f;
+            if (w == WipeKind.Flash)  // in (0-42 %), they hold, out again (56-100 %)
+            {
+                float u = sec / 0.8f;
+                float off = u < 0.42f ? 780.0f * (1.0f - Bezier(u / 0.42f, 0.7f, 0.0f, 0.3f, 1.0f))
+                            : u < 0.56f ? 0.0f : 780.0f * Bezier((u - 0.56f) / 0.44f, 0.7f, 0.0f, 0.3f, 1.0f);
+                Lean(-400.0f - off, 719.0f - off, a.fill);
+                Lean(713.0f + off, 1700.0f + off, b.fill);
+            }
+            else if (w == WipeKind.Cut)  // the blade grows down (0-20 %), the halves fly apart (22-100 %), the blade fades (45-100 %)
+            {
+                float k = Seg(sec, 0.22f, 1.0f, 0.6f, 0.0f, 0.2f, 1.0f);
+                if (old != null)
+                {
+                    SnapQuad(old, kHalfA, new Vector2(-560.0f * k, -50.0f * k), 1.0f - k);
+                    SnapQuad(old, kHalfB, new Vector2(560.0f * k, 50.0f * k), 1.0f - k);
+                }
+                float grow = Seg(sec, 0.0f, 0.2f, 0.7f, 0.0f, 0.2f, 1.0f), fade = sec < 0.45f ? 1.0f : 1.0f - (sec - 0.45f) / 0.55f, y1 = 720.0f * grow;
+                Rl.Quad(new Vector2(712, 0), new Vector2(720, 0), new Vector2(720 - kLean * y1, y1), new Vector2(712 - kLean * y1, y1), Rl.WithAlpha(kSilver, fade));
+            }
+            else
+            {
+                BrushFrame((int)MathF.Floor(sec * 24.0f), a.deep);
+                BrushFrame((int)MathF.Floor(sec * 24.0f) - 1, a.fill);
+            }
+        }
+
+        // The old screen's polygon p (screen points) moved by off.
+        static void SnapQuad(Texture t, Vector2[] p, Vector2 off, float alpha)
+        {
+            var q = new Vector2[4];
+            var uv = new Vector2[4];
+            for (int i = 0; i < 4; ++i) (q[i], uv[i]) = (p[i] + off, new Vector2(p[i].x / Rl.kScreenW, p[i].y / Rl.kScreenH));
+            Rl.TexQuad(t, q, uv, Rl.WithAlpha(Rl.WHITE, alpha));
+        }
+
         // A slab leaning like the blade, from y0 to y1.
         public static void Lean(float x0, float x1, Color32 c, float k = kLean, float y0 = 0.0f, float y1 = 720.0f) =>
             Rl.Quad(new Vector2(x0 - k * y0, y0), new Vector2(x1 - k * y0, y0), new Vector2(x1 - k * y1, y1), new Vector2(x0 - k * y1, y1), c);

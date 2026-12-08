@@ -30,6 +30,10 @@ namespace ClashHorizon.Game
         bool optionsFromMatch;  // the settings opened from the pause: back to the paused fight
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
+        RenderTexture snap;  // the last frame of the screen being left
+        int wipeAt = -1;  // the transition's frame; input waits for it to end
+        Ui.WipeKind wipe;
+        (Color32 fill, Color32 deep) wipeA, wipeB;
 
         static int Int(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 0;  // atoi
 
@@ -80,7 +84,12 @@ namespace ClashHorizon.Game
             Ui.NewFrame();
             if (frames == pauseAt && match != null) match.ForcePause();
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
-            if (loading != null)
+            string from = Now();
+            var left = match?.Match;
+            bool blocked = wipeAt >= 0;
+            if (blocked && ++wipeAt >= Ui.WipeFrames(wipe)) wipeAt = -1;
+            if (blocked) { }
+            else if (loading != null)
             {
                 if (loading.Update(Controls.ReadMenuNav().confirm)) (loading, title) = (null, new TitleScreen());
             }
@@ -155,26 +164,55 @@ namespace ClashHorizon.Game
                     else StartFight();
                 }
             }
+            string to = Now();
+            if (to != from && from != "loading") StartWipe(from, to, left);
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);
-            loading?.Draw(time);
-            title?.Draw();
-            main?.Draw(time);
-            gallery?.Draw(time);
-            css?.Draw(time);
-            pick?.Draw(time);
-            if (options != null) options.Draw();
-            else if (vs != null) vs.Draw(time);
-            else if (match != null) match.Draw();
-            if (results != null) results.Draw(time);
+            // shortcut: the screen being left stays frozen under the brush (the old one kept drawing it), fine for 0.4 s
+            if (wipeAt >= 0 && wipeAt < Ui.WipeSwap(wipe))
+                Rl.DrawTexturePro(snap, new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), Rl.WHITE);
+            else
+            {
+                loading?.Draw(time);
+                title?.Draw();
+                main?.Draw(time);
+                gallery?.Draw(time);
+                css?.Draw(time);
+                pick?.Draw(time);
+                if (options != null) options.Draw();
+                else if (vs != null) vs.Draw(time);
+                else if (match != null) match.Draw();
+                if (results != null) results.Draw(time);
+            }
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
+            if (wipeAt >= 0) Ui.Wipe(wipe, wipeAt, snap, wipeA, wipeB);
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
                 if (frame == frames) SaveFrame(path);
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
+        }
+
+        string Now() => loading != null ? "loading" : title != null ? "title" : main != null ? "menu" : options != null ? "settings"
+                        : gallery != null ? "gallery" : css != null ? "css" : pick != null ? "stage" : vs != null ? "versus"
+                        : match != null ? "match" : results != null ? "results" : "";
+
+        // app.cpp goTo: the blade cuts into the VS, the choc opens a fight (the first two fighters' colours), a brush closes it
+        // (the winner's) and wipes between the menus (Hakuen's).
+        void StartWipe(string from, string to, Match left)
+        {
+            wipe = to == "versus" ? Ui.WipeKind.Cut : to == "match" && from != "settings" ? Ui.WipeKind.Flash
+                   : from == "match" && to == "results" ? Ui.WipeKind.Game : Ui.WipeKind.Horizon;
+            (wipeA, wipeB) = (Ui.Flood(Hero.H01), Ui.Flood(Hero.P02));
+            if (wipe == Ui.WipeKind.Flash && match.Match.fighters.Count >= 2)
+                (wipeA, wipeB) = (Ui.Flood(match.Match.fighters[0].def.hero), Ui.Flood(match.Match.fighters[1].def.hero));
+            if (wipe == Ui.WipeKind.Game && left != null && left.winner >= 0)
+                wipeA = Ui.Flood(left.fighters[left.cfg.teams ? left.Ranking()[0] : left.winner].def.hero);
+            if (snap == null) snap = new RenderTexture(rt.descriptor);
+            Graphics.CopyTexture(rt, snap);
+            wipeAt = 0;
         }
 
         static MainMenuScreen Menu(int sel = 0)  // each visit features the next arena behind the quiet screens
