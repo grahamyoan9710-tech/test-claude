@@ -196,6 +196,7 @@ namespace ClashHorizon.Game
             }
             string to = Now();
             if (to != from && from != "loading") { leaving = drawFrom; StartWipe(from, to, left); }
+            FxArt.NewFrame();
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);

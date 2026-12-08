@@ -12,6 +12,7 @@ Shader "Hidden/ClashHorizon/Rl"
         _Show ("Show", Float) = 0
         _Font ("Font", Float) = 0
         _Tint ("Tint", Vector) = (0, 0, 0, 0)
+        _Clip ("Clip", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -27,6 +28,7 @@ Shader "Hidden/ClashHorizon/Rl"
             sampler2D _MainTex;
             float _Show;
             float4 _Tint;  // fighter_art.cpp's tint shader: the texel mixed towards rgb by a (a hit flash, a form's colour)
+            float4 _Clip;  // Rl.BeginClip: frame px x0, y0, x1, y1 (none: x1 <= x0)
             float _Font;  // 1 for a font atlas (Alpha8): white glyphs whose coverage is the texel's alpha, whatever rgb the platform returns
 
             struct appdata
@@ -42,6 +44,7 @@ Shader "Hidden/ClashHorizon/Rl"
                 float4 pos : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float4 color : TEXCOORD1;
+                float2 p : TEXCOORD2;  // frame px (GL.LoadPixelMatrix: the modelview places in pixels)
             };
 
             v2f vert(appdata v)
@@ -50,12 +53,14 @@ Shader "Hidden/ClashHorizon/Rl"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
                 o.color = float4(v.rgb, v.a.x);
+                o.p = mul(UNITY_MATRIX_MV, v.vertex).xy;
                 return o;
             }
 
             float4 frag(v2f i) : SV_Target
             {
                 if (_Show > 0.5) return float4(tex2D(_MainTex, i.uv).rgb, 1);  // DrawTexture sends no TEXCOORD1/2
+                if (_Clip.z > _Clip.x && (i.p.x < _Clip.x || i.p.x > _Clip.z || i.p.y < _Clip.y || i.p.y > _Clip.w)) discard;
                 float4 t = tex2D(_MainTex, i.uv);
                 if (_Font > 0.5) t.rgb = 1;
                 t.rgb = lerp(t.rgb, _Tint.rgb, _Tint.a);

@@ -533,9 +533,9 @@ namespace ClashHorizon.Game
                     float rot = Round(MathF.Atan2(-k.dir.x, k.dir.y) / (0.5f * kPi)) * 0.5f * kPi;
                     var at = new Vector2(Clampf(sp.x, 0.0f, Rl.kScreenW), Clampf(sp.y, 0.0f, Rl.kScreenH));
                     float size = MathF.Abs(MathF.Sin(rot)) > 0.5f ? 0.95f : 0.62f;
-                    FxArt.Draw("pfx_ko", k.t / 60.0f, at, size, rot, false, 1.0f, k.color);
+                    FxArt.Draw("pfx_ko", k.t / 60.0f, at, size, rot, false, 1.0f, k.color, false);
                     Rl.BeginBlendMode(Rl.Blend.Additive);
-                    FxArt.Draw("pfx_ko", k.t / 60.0f, at, size, rot, false, 0.6f);
+                    FxArt.Draw("pfx_ko", k.t / 60.0f, at, size, rot, false, 0.6f, null, false);
                     Rl.BeginBlendMode(Rl.Blend.Frame);
                 }
             foreach (var c in combos)

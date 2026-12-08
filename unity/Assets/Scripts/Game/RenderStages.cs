@@ -6,26 +6,27 @@ using static ClashHorizon.Core.MathUtil;
 namespace ClashHorizon.Game
 {
     // render_stages.cpp: each arena is painted pictures, a backdrop and one per platform kind.
-    // shortcut: whole platform pictures only (drawRows part 0); the front cuts, rain, lamps and lights come with the effects (P3 step G2).
+    // shortcut: whole platform pictures only (drawRows part 0); the front cuts, rain and lamps come later (P7).
     public static class StageArt
     {
         // The picture row a solid, thin or small platform's top lies on, and a solid picture's painted rim past its ends.
         // The solid picture's top floor: its back and front rows, how much it mirrors, rain on it, and its insets from each
-        // end of the picture on its back and front rows.
+        // end of the picture on its back and front rows; light: how strongly the effects light it (more at night).
         struct Arena
         {
             public string key;
-            public float solidTop, thinTop, smallTop, edge, floorBack, floorFront, gloss, insetBack, insetFront;
+            public float solidTop, thinTop, smallTop, edge, floorBack, floorFront, gloss, insetBack, insetFront, light;
             public bool rain;
         }
         static readonly Arena[] kArenas =  // by StageTheme
         {
-            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9, floorBack = 3, floorFront = 48, gloss = 0.40f, insetBack = 30, insetFront = 4 },
-            new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72, floorBack = 10, floorFront = 31, gloss = 0.35f, insetBack = 76, insetFront = 62 },
-            new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12, floorBack = 4, floorFront = 26 },
-            new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, gloss = 1.0f, rain = true, insetBack = 142, insetFront = 108 },
-            new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, gloss = 0.22f, insetBack = 72, insetFront = 4 },
+            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9, floorBack = 3, floorFront = 48, gloss = 0.40f, insetBack = 30, insetFront = 4, light = 0.9f },
+            new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72, floorBack = 10, floorFront = 31, gloss = 0.35f, insetBack = 76, insetFront = 62, light = 0.6f },
+            new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12, floorBack = 4, floorFront = 26, light = 1.0f },
+            new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, gloss = 1.0f, rain = true, insetBack = 142, insetFront = 108, light = 1.6f },
+            new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, gloss = 0.22f, insetBack = 72, insetFront = 4, light = 0.5f },
         };
+        public static float LightGain(StageTheme t) => kArenas[(int)t].light;
         static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
 
         public struct Placed { public string name; public float top, l, k, w, h; public bool small; }

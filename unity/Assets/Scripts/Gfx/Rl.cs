@@ -32,6 +32,8 @@ namespace ClashHorizon.Game
         static Blend blend = Blend.Frame;
         static bool dirty = true;
         static Vector4 tint;  // BeginTint: rgb as raw bytes / 255, a the amount
+        static Vector4 clip;  // BeginClip: frame px x0, y0, x1, y1 (none: x1 <= x0)
+        static Material shader;  // BeginShaderMode: draws with it instead of Rl.shader
         static RenderTexture prevTarget;
         // rlPushMatrix / rlPopMatrix: the model matrix kept here, so nesting never depends on how GL composes
         static Matrix4x4 baseMv, model = Matrix4x4.identity;
@@ -147,10 +149,11 @@ namespace ClashHorizon.Game
         {
             if (t == null) t = Texture2D.whiteTexture;
             if (!dirty && t == bound && font == boundFont) return;
-            var m = Mat;
+            var m = shader != null ? shader : Mat;
             m.mainTexture = t;
             m.SetFloat("_Font", font ? 1.0f : 0.0f);
             m.SetVector("_Tint", tint);  // a vector, not SetColor: no gamma conversion
+            m.SetVector("_Clip", clip);
             SetBlend(m, blend);
             m.SetPass(0);
             bound = t;
@@ -170,6 +173,24 @@ namespace ClashHorizon.Game
             tint = Vector4.zero;
             dirty = true;
         }
+
+        // BeginShaderMode / EndShaderMode: what is drawn in between goes through m (its own blend), as raylib's shader mode.
+        public static void BeginShaderMode(Material m)
+        {
+            shader = m;
+            dirty = true;
+        }
+
+        public static void EndShaderMode() => BeginShaderMode(null);
+
+        // beginClip for any shape (BeginScissorMode clips textured rects only): Rl.shader keeps frame px x0..x1, y0..y1.
+        public static void BeginClip(float x0, float y0, float x1, float y1)
+        {
+            clip = new Vector4(x0, y0, x1, y1);
+            dirty = true;
+        }
+
+        public static void EndClip() => BeginClip(0.0f, 0.0f, 0.0f, 0.0f);
 
         static void V(float x, float y, Color32 c)
         {

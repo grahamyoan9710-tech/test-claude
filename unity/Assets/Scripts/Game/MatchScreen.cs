@@ -303,14 +303,15 @@ namespace ClashHorizon.Game
         }
 
         // match_screen.cpp drawWorld + drawOverlay (the stage foreground and the ultimate's front layer are empty there).
-        // shortcut: no effects' light pools or shadows (they need the effects' lights), until those effects are ported.
         public void Draw()
         {
             ++shown;
             var cam = Camera();
             Render.DrawBackground(m.Stage(), camPos);
             Rl.BeginMode2D(cam);
+            Render.LightBackdrop(m, cam);
             Render.DrawPlatforms(m);
+            Render.LightArena(m, cam);  // the effects' light on the platforms, the shadows
             var back = Render.BeforeFighters(m);
             Render.DrawOrb(m, time);
             Render.DrawItems(m, time);

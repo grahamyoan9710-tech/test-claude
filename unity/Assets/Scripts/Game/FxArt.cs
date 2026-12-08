@@ -8,7 +8,6 @@ using UnityEngine.Rendering;
 namespace ClashHorizon.Game
 {
     // fighter_art.cpp's effects: the sheets listed as "fx" lines in assets/sprites/sheets.txt.
-    // shortcut: no light or beams yet (the fighters' tint and render_light's floor pools), add them with render_light.
     // shortcut: the halo is always on (the old "Haute" quality, its default); the quality choice is not ported.
     public static class FxArt
     {
@@ -20,7 +19,10 @@ namespace ClashHorizon.Game
             public float Duration() => frames / fps;
         }
 
-        sealed class Fx { public Info info; public Texture2D tex, glow; }  // glow: a ParticleFX effect's halo (glowOf)
+        // glow: a ParticleFX effect's halo (glowOf); light: its mean colour, brightened; beams: per frame, that light
+        // from (x, y frame pixels), spreading z, strength w
+        sealed class Fx { public Info info; public Texture2D tex, glow; public Color32 light; public Vector4[] beams; }
+        public struct Light { public Vector2 at; public float r; public Color32 c; public float k; }
         static readonly Dictionary<string, Fx> cache = new Dictionary<string, Fx>();  // misses too (null)
         static readonly bool[] kInt = { true, false, false, false, false, false, true, false, true, true };  // the %d fields
 
@@ -67,7 +69,15 @@ namespace ClashHorizon.Game
                 var I = Parse(line, out string key);
                 if (I == null || key != name) continue;
                 var tex = Resources.Load<Texture2D>("Sprites/fx_" + name);
-                if (tex != null) F = new Fx { info = I, tex = tex, glow = name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && !I.own ? GlowOf(tex, I) : null };
+                if (tex == null) break;
+                F = new Fx { info = I, tex = tex };
+                // -nographics (the tests): no pixels, no halo or light
+                if (name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && !I.own && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                {
+                    var src = PixelsOf(tex);
+                    F.glow = GlowOf(src, tex.width, tex.height, I);
+                    if (!I.pixel) LightOf(F, src, tex.width, tex.height);  // pixel art does not light: its yellow turned the dark ones olive
+                }
                 break;
             }
             return cache[name] = F;
@@ -79,11 +89,9 @@ namespace ClashHorizon.Game
 
         // glowOf: the light a ParticleFX effect's site draws live is lost in its GIF export, so each frame is padded by
         // kGlowPad, premultiplied, shrunk kGlowDown times and blurred, its filled core dimmed (it shines already); one row.
-        static Texture2D GlowOf(Texture2D tex, Info I)
+        static Texture2D GlowOf(Color32[] src, int W, int H, Info I)
         {
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;  // -nographics (the tests): no pixels
-            var src = PixelsOf(tex);
-            int W = tex.width, H = tex.height, fw = (int)I.fw, fh = (int)I.fh, pw = fw + 2 * kGlowPad, ph = fh + 2 * kGlowPad;
+            int fw = (int)I.fw, fh = (int)I.fh, pw = fw + 2 * kGlowPad, ph = fh + 2 * kGlowPad;
             int gw = pw / kGlowDown, gh = ph / kGlowDown, cols = Math.Max(1, W / fw);
             var px = new Color32[gw * I.frames * gh];
             var ch = new[] { new float[gw * gh], new float[gw * gh], new float[gw * gh], new float[gw * gh] };  // r g b, cover
@@ -119,6 +127,55 @@ namespace ClashHorizon.Game
             t.Apply(false, true);
             return t;
         }
+
+        // Its light: the mean colour at full brightness, saturated (a white effect still lights in its tint); each frame
+        // lights from the centre of its bright pixels, as wide as they spread, as strongly as they are many.
+        static void LightOf(Fx F, Color32[] px, int W, int H)
+        {
+            var I = F.info;
+            double r = 0, g = 0, b = 0, n = 0;
+            foreach (var c in px)
+                if (c.a > 0) { r += c.r; g += c.g; b += c.b; ++n; }
+            if (n == 0) return;
+            double m = 255.0 / (Math.Max(Math.Max(r, g), Math.Max(b, 1.0)) / n);
+            Color.RGBToHSV(new Color32((byte)Math.Min(255.0, r / n * m), (byte)Math.Min(255.0, g / n * m), (byte)Math.Min(255.0, b / n * m), 255),
+                           out float h, out float s, out _);
+            F.light = Color.HSVToRGB(h, Math.Max(s, 0.55f), 1.0f);
+            int fw = (int)I.fw, fh = (int)I.fh, cols = Math.Max(1, W / fw);
+            F.beams = new Vector4[I.frames];
+            float most = 0.0f;
+            for (int f = 0; f < I.frames; ++f)
+            {
+                int cx = f % cols * fw, cy = f / cols * fh;
+                double w = 0, x = 0, y = 0, x2 = 0;
+                for (int v = 0; v < fh && cy + v < H; ++v)
+                    for (int u = 0; u < fw && cx + u < W; ++u)
+                    {
+                        var c = px[(H - 1 - cy - v) * W + cx + u];  // rows bottom-up
+                        if (c.a == 0) continue;
+                        double e = (c.r + c.g + c.b) / 765.0;
+                        w += e; x += e * u; y += e * v; x2 += e * ((double)u * u + (double)v * v);
+                    }
+                var B = new Vector4(0.5f * fw, 0.5f * fh, 0.0f, (float)w);
+                if (w > 0)
+                {
+                    B.x = (float)(x / w); B.y = (float)(y / w);
+                    B.z = 1.4f * MathF.Sqrt((float)Math.Max(0.0, x2 / w - (double)B.x * B.x - (double)B.y * B.y));
+                }
+                most = Math.Max(most, B.w);
+                F.beams[f] = B;
+            }
+            for (int f = 0; f < I.frames; ++f) F.beams[f].w = most > 0.0f ? MathF.Sqrt(F.beams[f].w / most) : 0.0f;
+        }
+
+        // The light of the ParticleFX effects drawn this frame and the one before (the fighters may be drawn first).
+        static readonly List<Light>[] lights = { new List<Light>(), new List<Light>() };
+        public static void NewFrame()
+        {
+            (lights[0], lights[1]) = (lights[1], lights[0]);
+            lights[1].Clear();
+        }
+        public static List<Light> LastLights() => lights[0];
 
         // A sheet's pixels, bottom-up: read back from the GPU once, as the sheets import unreadable (a CPU copy of all the
         // pfx sheets would hold 400 MB).
@@ -177,8 +234,9 @@ namespace ClashHorizon.Game
         static readonly Vector2[] q = new Vector2[4], uv = new Vector2[4];
 
         // Frame `frame` with its anchor at `at`, size world units per pixel, turned by rot and mirrored by flip.
+        // castLight false: a decoration (the shield, the stars, the KO burst) that lights nothing.
         public static bool DrawFrame(string name, int frame, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f,
-                                     Color32? tint = null)
+                                     Color32? tint = null, bool castLight = true)
         {
             var F = Of(name);
             if (F == null || alpha <= 0.0f) return F != null;
@@ -210,19 +268,24 @@ namespace ClashHorizon.Game
                 Rl.TexQuad(F.glow, q, uv, col);
                 Rl.TexQuad(F.glow, q, uv, col);
                 Rl.BeginBlendMode(was);
+                if (castLight && F.beams != null && i < F.beams.Length)
+                {
+                    var B = F.beams[i];
+                    lights[1].Add(new Light { at = P(B.x, B.y), r = B.z * size, c = F.light, k = B.w * col.a / 255.0f });
+                }
             }
             return true;
         }
 
         // The effect t seconds in: looped, or held on its last frame.
         public static bool Draw(string name, float t, Vector2 at, float size, float rot = 0.0f, bool flip = false, float alpha = 1.0f,
-                                Color32? tint = null)
+                                Color32? tint = null, bool castLight = true)
         {
             var F = Of(name);
             if (F == null) return false;
             int frame = (int)MathF.Floor(MathF.Max(0.0f, t) * F.info.fps);
             frame = F.info.loop ? frame % F.info.frames : Math.Min(frame, F.info.frames - 1);
-            return DrawFrame(name, frame, at, size, rot, flip, alpha, tint);
+            return DrawFrame(name, frame, at, size, rot, flip, alpha, tint, castLight);
         }
 
         static readonly (string name, float grow)[] kGrow = { ("pfx_jump", 1.05f), ("pfx_airjump", 1.05f), ("pfx_land", 1.05f),

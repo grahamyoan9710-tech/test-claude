@@ -142,13 +142,13 @@ namespace ClashHorizon.Game
             if (f.state == FState.Shield || f.state == FState.ShieldStun)  // the bubble, smaller as it wears out (its rim 100 px out)
             {
                 float r = (float)((float)(H * 0.62f) * (float)(0.35f + (float)(0.65f * f.shield / Fighter.kMaxShield)));
-                FxArt.Draw("pfx_shield", FxArt.LoopTime("pfx_shield", at), cv, r / 100.0f, 0.0f, false, 0.9f);
+                FxArt.Draw("pfx_shield", FxArt.LoopTime("pfx_shield", at), cv, r / 100.0f, 0.0f, false, 0.9f, null, false);
             }
             // sparkles all around during the ultimate, stars turning over the head of a dazed fighter
             if (usingFs && FxArt.InfoOf("pfx_sparkle") is FxArt.Info I)
-                FxArt.Draw("pfx_sparkle", at, cv, (float)(1.5f * H) / I.fh, 0.0f, f.facing < 0, alpha);
+                FxArt.Draw("pfx_sparkle", at, cv, (float)(1.5f * H) / I.fh, 0.0f, f.facing < 0, alpha, null, false);
             if (f.state == FState.ShieldBreak && f.grounded && FxArt.InfoOf("pfx_stun_stars") is FxArt.Info J)
-                FxArt.Draw("pfx_stun_stars", at, new Vector2(c.x, (float)(c.y - (float)(H * 0.55f))), (float)(0.62f * H) / J.fw, 0.0f, false, alpha);
+                FxArt.Draw("pfx_stun_stars", at, new Vector2(c.x, (float)(c.y - (float)(H * 0.55f))), (float)(0.62f * H) / J.fw, 0.0f, false, alpha, null, false);
             if (!debugBoxes) return;
             var hr = f.Hurtbox();  // F1: the hurtbox and the move's live hitboxes
             Rl.DrawRectangleLinesEx(hr.x, hr.y, hr.w, hr.h, 2, f.IsIntangible() ? Rl.BLUE : Rl.YELLOW);

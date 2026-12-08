@@ -22,9 +22,130 @@ namespace ClashHorizon.Game
             foreach (var p in m.platforms) StageArt.DrawPlatform(p, m.Stage().theme);
         }
 
+        // render_light.cpp without RTX ("Haute" quality, its default): the effects drawn the frame before light the backdrop and
+        // the platforms (their pools spread on the floors in depth), the fighters cast a shadow away from them.
+        const int kMaxLights = 16;
+        const float kReach = 200.0f, kDepth = 4.0f;  // how far a light falls past its bright pixels; a floor's depth per px
+        static readonly Vector4 kNoFloor = new Vector4(-2.0f, -1.0f, -1.0f, 0.0f);
+        static Material lit;
+        static readonly Vector4[] lightA = new Vector4[kMaxLights], lightB = new Vector4[kMaxLights];
+        static readonly System.Collections.Generic.List<FxArt.Light> sorted = new System.Collections.Generic.List<FxArt.Light>();
+
+        // The strongest lights that can reach the frame, in frame px, into lit; how many.
+        static int Pick(Rl.Camera2D cam, float reach, float gainFloor, float gainElse)
+        {
+            sorted.Clear();
+            sorted.AddRange(FxArt.LastLights());
+            sorted.Sort((p, q) => q.k.CompareTo(p.k));
+            float W = RenderTexture.active.width, H = RenderTexture.active.height;
+            int n = 0;
+            foreach (var L in sorted)
+            {
+                if (n == kMaxLights || L.k < 0.02f) break;
+                var c = Rl.GetWorldToScreen2D(L.at, cam);
+                float r = L.r * cam.zoom, R = reach * cam.zoom;
+                if (c.x < -r - R || c.x > W + r + R || c.y < -r - R || c.y > H + r + R) continue;
+                lightA[n] = new Vector4(c.x, c.y, r, R);
+                lightB[n] = new Vector4(L.c.r / 255.0f, L.c.g / 255.0f, L.c.b / 255.0f, L.k);
+                ++n;
+            }
+            if (n == 0) return 0;
+            if (lit == null) lit = new Material(Resources.Load<Shader>("Lit"));
+            lit.SetVectorArray("_LightA", lightA);  // always 16 long: the first set fixes the array's size
+            lit.SetVectorArray("_LightB", lightB);
+            lit.SetFloat("_Count", n);
+            lit.SetVector("_Gain", new Vector4(gainFloor, gainElse, 0.0f, 0.0f));
+            lit.SetVector("_FloorY", kNoFloor);
+            lit.SetVector("_Ends", Vector4.zero);
+            return n;
+        }
+
+        // light::backdrop: the effects light the sky a little, everywhere in view.
+        public static void LightBackdrop(Match m, Rl.Camera2D cam)
+        {
+            if (Pick(cam, 2.0f * kReach, 0.0f, 0.2f * StageArt.LightGain(m.Stage().theme)) == 0) return;
+            float z = cam.zoom;
+            Rl.BeginShaderMode(lit);
+            Rl.DrawRectangleRec(cam.target.x - cam.offset.x / z - 20.0f, cam.target.y - cam.offset.y / z - 20.0f,
+                                RenderTexture.active.width / z + 40.0f, RenderTexture.active.height / z + 40.0f, Rl.WHITE);
+            Rl.EndShaderMode();
+        }
+
+        // light::arena steps 1 and 2: each platform drawn again through the light, its picture masking it; then the shadows.
+        public static void LightArena(Match m, Rl.Camera2D cam)
+        {
+            var theme = m.Stage().theme;
+            float g = StageArt.LightGain(theme);
+            if (Pick(cam, kReach, 1.4f * g, 0.45f * g) > 0)
+            {
+                foreach (var p in m.platforms)
+                {
+                    var y = kNoFloor;
+                    var x = Vector4.zero;
+                    if (StageArt.FloorOf(p, theme, out var fl))
+                    {
+                        float Y(float w) => Rl.GetWorldToScreen2D(new Vector2(0.0f, w), cam).y;
+                        float X(float w) => Rl.GetWorldToScreen2D(new Vector2(w, 0.0f), cam).x;
+                        y = new Vector4(Y(fl.back), Y(fl.walk), Y(fl.front), kDepth);
+                        x = new Vector4(X(fl.leftBack), X(fl.rightBack), X(fl.leftFront), X(fl.rightFront));
+                    }
+                    lit.SetVector("_FloorY", y);
+                    lit.SetVector("_Ends", x);
+                    Rl.BeginShaderMode(lit);  // again: its next draw sets the pass with this floor
+                    StageArt.DrawPlatform(p, theme);
+                }
+                Rl.EndShaderMode();
+            }
+            Shadows(m, cam, g);
+        }
+
+        // The fighter's shadow on its floor, away from each effect that lights it: short under a light above it, long when
+        // the light is low beside it.
+        static void Shadows(Match m, Rl.Camera2D cam, float gain)
+        {
+            var lights = FxArt.LastLights();
+            if (lights.Count == 0) return;
+            var theme = m.Stage().theme;
+            foreach (var f in m.fighters)
+            {
+                if (!f.Active() || f.state == FState.LedgeHang || f.state == FState.Respawn) continue;
+                int on = -1;
+                for (int i = 0; i < m.platforms.Count; ++i)
+                {
+                    var r = m.platforms[i].rect;
+                    if (f.pos.x >= r.Left() - 4.0f && f.pos.x <= r.Right() + 4.0f && r.Top() >= f.pos.y - 4.0f &&
+                        (on < 0 || r.Top() < m.platforms[on].rect.Top()))
+                        on = i;
+                }
+                if (on < 0 || !StageArt.FloorOf(m.platforms[on], theme, out var fl)) continue;
+                var rect = m.platforms[on].rect;
+                float H = f.Height(), near = 1.0f - Clampf((fl.walk - f.pos.y) / 300.0f, 0.0f, 1.0f);
+                if (near <= 0.0f) continue;
+                // Only on this floor: clipped to its band, between its ends where the shadow lies (not on its rails, ridges...).
+                float kk = (fl.walk - fl.back) / MathF.Max(fl.front - fl.back, 1.0f);
+                var a = Rl.GetWorldToScreen2D(new Vector2(MathF.Max(rect.Left(), Lerpf(fl.leftBack, fl.leftFront, kk)), fl.back), cam);
+                var b = Rl.GetWorldToScreen2D(new Vector2(MathF.Min(rect.Right(), Lerpf(fl.rightBack, fl.rightFront, kk)), fl.front), cam);
+                Rl.BeginClip(a.x, a.y, b.x, b.y);
+                foreach (var L in lights)
+                {
+                    var mid = f.Center();
+                    float dx = mid.x - L.at.x, dy = mid.y - L.at.y;
+                    float k = gain * L.k * near * Clampf(1.0f - (MathF.Sqrt(dx * dx + dy * dy) - L.r) / H, 0.0f, 1.0f);
+                    if (k < 0.05f) continue;
+                    float above = MathF.Max(fl.walk - L.at.y, 0.3f * H), len = H * Clampf(MathF.Abs(dx) / above, 0.25f, 1.8f);
+                    float dir = dx >= 0.0f ? 1.0f : -1.0f, rx = 0.5f * len + 0.3f * f.Width(), ry = 0.45f * (fl.front - fl.walk);
+                    var c = new Color32(16, 10, 24, (byte)(255.0f * MathF.Min(0.6f, 0.55f * k)));
+                    Rl.PushMatrix(Matrix4x4.Translate(new Vector3(f.pos.x + dir * 0.5f * len, fl.walk + 0.15f * (fl.front - fl.walk), 0.0f)) *
+                                  Matrix4x4.Scale(new Vector3(1.0f, ry / rx, 1.0f)));
+                    Vfx.Ring(Vector2.zero, 0.0f, rx, c, Rl.WithAlpha(c, 0.0f));
+                    Rl.PopMatrix();
+                }
+                Rl.EndClip();
+            }
+        }
+
         // render_light.cpp arena (its last step) and reflections, without RTX: each glossy floor mirrors the sky behind it
         // (`back`: the frame before the fighters) and, by its walk line, what stands on it (the frame now), screen-blended.
-        // shortcut: no effects' light on the platforms, shadows or backdrop light (they need the effects' lights), until those come.
         public static RenderTexture BeforeFighters(Match m)
         {
             foreach (var p in m.platforms)
