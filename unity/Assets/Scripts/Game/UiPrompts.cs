@@ -115,15 +115,12 @@ namespace ClashHorizon.Game
             {
                 if (!ringOn[i]) continue;
                 Vector2 c = ring[i];
-                Color32 p = Common.PortColor(i), fill = p;
-                fill.a = 71;
-                Rl.DrawRing(c, 9.0f, 19.0f, 0.0f, 360.0f, 36, kNight);
-                Rl.DrawCircleV(c, 9.0f, fill);
-                Rl.DrawRing(c, 11.5f, 16.5f, 0.0f, 360.0f, 36, p);
-                Rl.DrawRing(c, 10.25f, 11.75f, 0.0f, 360.0f, 36, new Color32(238, 242, 250, 230));
-                Rl.DrawCircleV(c, 4.5f, kNight);
-                Rl.DrawCircleV(c, 2.5f, kSilver);
-                Common.DrawTextOutlined($"J{i + 1}", c.x + 10.0f, c.y + 10.0f, 16, p, kNight);
+                // Ring A2 (Prestige): the white O of the logo, its star in the player's colour, one turn per 15.7 s.
+                EllipseBand(c, 25.5f, 19.5f, 10.2f, kNight);
+                EllipseBand(c, 25.5f, 19.5f, 4.8f, kSilver);
+                float spin = Time.unscaledTime * (MathF.PI * 2.0f / 15.7f);
+                Star(c, 11.6f, spin, kNight);
+                Star(c, 9.75f, spin, Common.PortColor(i));
             }
             if (!arrowOn) return;
             Color32 a = Common.PortColor(0), facet = a;
@@ -134,6 +131,24 @@ namespace ClashHorizon.Game
             Rl.DrawTriangle(P(0), P(2), P(3), kSilver);
             Rl.DrawTriangle(P(0), P(2), P(3), facet);
             for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 3.0f, a); Rl.DrawCircleV(P(k), 1.5f, a); }
+        }
+
+        // An ellipse outline w thick, as 36 quads.
+        static void EllipseBand(Vector2 c, float rx, float ry, float w, Color32 col)
+        {
+            Vector2 P(int k, float d) { float a = k * MathF.PI / 18.0f; return new Vector2(c.x + MathF.Cos(a) * (rx + d), c.y + MathF.Sin(a) * (ry + d)); }
+            for (int k = 0; k < 36; ++k) Rl.Quad(P(k, w * 0.5f), P(k, -w * 0.5f), P(k + 1, -w * 0.5f), P(k + 1, w * 0.5f), col);
+        }
+
+        // The logo's 4-point star (tips r, waist r * 0.325), turned by rot radians.
+        static void Star(Vector2 c, float r, float rot, Color32 col)
+        {
+            Vector2 At(float a, float d) => new Vector2(c.x + MathF.Cos(a + rot) * d, c.y + MathF.Sin(a + rot) * d);
+            for (int k = 0; k < 4; ++k)
+            {
+                float a = k * MathF.PI * 0.5f;
+                Rl.Quad(c, At(a - MathF.PI * 0.25f, r * 0.325f), At(a, r), At(a + MathF.PI * 0.25f, r * 0.325f), col);
+            }
         }
 
         // A rounded rectangle shaded from top to bottom: a fan around its centre.
