@@ -102,7 +102,21 @@ namespace ClashHorizon.Game
                 results = new ResultsScreen(match);
                 match = null;
             }
-            rt = new RenderTexture(Rl.kScreenW, Rl.kScreenH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            FitFrame();
+        }
+
+        // The frame at the window's size (or more, supersampled), drawn as 1280 × 720: stretching a 720p frame blurred it.
+        // shortcut: supersampling stops at 3840 px wide, raise it for 8K screens.
+        void FitFrame()
+        {
+            int q = recTo >= 0 ? 0 : Settings.Current.renderQuality;  // recordings stay 1280 × 720; a --shot is the window's
+            float k = Math.Max(1.0f, Math.Min(q == 2 ? 1.5f : q == 3 ? 2.0f : 1.0f, 3840.0f / Math.Max(1, Screen.width)));
+            int w = q == 0 ? Rl.kScreenW : Math.Max(64, (int)(Screen.width * k)), h = q == 0 ? Rl.kScreenH : Math.Max(36, (int)(Screen.height * k));
+            if (rt != null && rt.width == w && rt.height == h) return;
+            if (rt != null) Destroy(rt);
+            if (snap != null) Destroy(snap);
+            snap = null;
+            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
         }
 
         void Update()
@@ -197,6 +211,7 @@ namespace ClashHorizon.Game
             string to = Now();
             if (to != from && from != "loading") { leaving = drawFrom; StartWipe(from, to, left); }
             FxArt.NewFrame();
+            FitFrame();
             Rl.BeginTextureMode(rt);
             Rl.ClearBackground(Rl.BLACK);
             Rl.BeginBlendMode(Rl.Blend.Frame);

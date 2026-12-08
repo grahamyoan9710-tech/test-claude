@@ -21,6 +21,8 @@ namespace ClashHorizon.Game
         public int stocks = 3, cpuLevel = 5;
         public bool items = true, weapons = true, tapJump = true;
         public int menuBg;    // the featured arena behind the quiet screens, the next one at each main menu
+        public int renderQuality = 1;  // the frame's pixels: 0 1280 × 720, 1 the window's, 2 × 1.5, 3 × 2 (supersampled: smooth edges)
+        public bool reflections = true;  // the glossy floors' mirror: two frame copies a frame
         public int padStyle;  // the pad buttons shown: 0 the pad's own, 1 Xbox, 2 PS4, 3 PS5 (Steam Input may hide a pad's kind)
 
         // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon (above Current: it uses them)
@@ -65,6 +67,8 @@ namespace ClashHorizon.Game
             ("cpu_level", 1, Fighter.kMaxCpuLevel, s => s.cpuLevel, (s, v) => s.cpuLevel = v),
             ("menu_bg", 0, 2, s => s.menuBg, (s, v) => s.menuBg = v),
             ("pad_style", 0, 3, s => s.padStyle, (s, v) => s.padStyle = v),
+            ("render_quality", 0, 3, s => s.renderQuality, (s, v) => s.renderQuality = v),
+            ("reflections", 0, 1, s => B(s.reflections), (s, v) => s.reflections = v != 0),
         }.Concat(Bindings()).ToArray();
 
         // kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ...; a key Unity does not know is skipped

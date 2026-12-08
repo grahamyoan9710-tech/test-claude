@@ -56,7 +56,7 @@ namespace ClashHorizon.Game
             prevTarget = RenderTexture.active;
             RenderTexture.active = rt;
             GL.PushMatrix();
-            GL.LoadPixelMatrix(0, rt.width, rt.height, 0);  // raylib's origin: top left, y down
+            GL.LoadPixelMatrix(0, kScreenW, kScreenH, 0);  // raylib's origin: top left, y down; 1280 × 720 at any render size
             baseMv = GL.modelview;
             model = Matrix4x4.identity;
             stack.Clear();
@@ -90,7 +90,7 @@ namespace ClashHorizon.Game
             scissor = false;  // the glyphs were clipped on their way in
             BeginBlendMode(Blend.Premul);  // the layer's colours are premultiplied by the Frame blend
             byte a = (byte)Math.Clamp((float)(alpha * 255.0f), 0.0f, 255.0f);
-            DrawTexturePro(layer, new Rect(0, 0, layer.width, layer.height), new Rect(0, 0, layer.width, layer.height), new Color32(a, a, a, a));
+            DrawTexturePro(layer, new Rect(0, 0, layer.width, layer.height), new Rect(0, 0, kScreenW, kScreenH), new Color32(a, a, a, a));
             BeginBlendMode(was);
             scissor = clip;
             GL.modelview = baseMv * model;
@@ -220,7 +220,7 @@ namespace ClashHorizon.Game
         {
             var keep = blend;
             BeginBlendMode(Blend.Copy);
-            DrawRectangle(0, 0, RenderTexture.active.width, RenderTexture.active.height, c);
+            DrawRectangle(0, 0, kScreenW, kScreenH, c);
             BeginBlendMode(keep);
         }
 

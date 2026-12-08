@@ -37,7 +37,7 @@ namespace ClashHorizon.Game
             sorted.Clear();
             sorted.AddRange(FxArt.LastLights());
             sorted.Sort((p, q) => q.k.CompareTo(p.k));
-            float W = RenderTexture.active.width, H = RenderTexture.active.height;
+            float W = Rl.kScreenW, H = Rl.kScreenH;
             int n = 0;
             foreach (var L in sorted)
             {
@@ -67,7 +67,7 @@ namespace ClashHorizon.Game
             float z = cam.zoom;
             Rl.BeginShaderMode(lit);
             Rl.DrawRectangleRec(cam.target.x - cam.offset.x / z - 20.0f, cam.target.y - cam.offset.y / z - 20.0f,
-                                RenderTexture.active.width / z + 40.0f, RenderTexture.active.height / z + 40.0f, Rl.WHITE);
+                                Rl.kScreenW / z + 40.0f, Rl.kScreenH / z + 40.0f, Rl.WHITE);
             Rl.EndShaderMode();
         }
 
@@ -148,6 +148,7 @@ namespace ClashHorizon.Game
         // (`back`: the frame before the fighters) and, by its walk line, what stands on it (the frame now), screen-blended.
         public static RenderTexture BeforeFighters(Match m)
         {
+            if (!Settings.Current.reflections) return null;
             foreach (var p in m.platforms)
                 if (StageArt.FloorOf(p, m.Stage().theme, out var fl) && fl.gloss > 0.0f) return Rl.CopyFrame();
             return null;
@@ -162,7 +163,7 @@ namespace ClashHorizon.Game
             mirror.SetTexture("_Now", now);
             mirror.SetTexture("_Back", back);
             mirror.SetVector("_Cam", new Vector4(cam.zoom, cam.target.x, cam.target.y, 0.0f));
-            mirror.SetVector("_Size", new Vector4(cam.offset.x, cam.offset.y, now.width, now.height));
+            mirror.SetVector("_Size", new Vector4(cam.offset.x, cam.offset.y, Rl.kScreenW, Rl.kScreenH));
             foreach (var p in m.platforms)
             {
                 if (!StageArt.FloorOf(p, m.Stage().theme, out var fl) || fl.gloss <= 0.0f) continue;

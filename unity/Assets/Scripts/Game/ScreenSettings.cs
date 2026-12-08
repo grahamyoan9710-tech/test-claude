@@ -16,7 +16,7 @@ namespace ClashHorizon.Game
     {
         enum Kind { Slider, Toggle, Select, Number, Button }
         static readonly Color32 kRim = new Color32(214, 226, 255, 255), kWhite = new Color32(255, 255, 255, 255);
-        const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 53;  // the drawer's column; a row is 52 and its hairline
+        const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 48;  // the drawer's column; a row is 47 and its hairline (9 fit above the help)
         const FontKind B = FontKind.Body;
 
         static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "JEU", "COMMANDES" };
@@ -44,8 +44,7 @@ namespace ClashHorizon.Game
                  "Plein écran : le jeu couvre tout l'écran, sans changer la résolution de l'écran (aucune bande noire). Fenêtré : " +
                  "une fenêtre de la taille choisie.", new[] { "PLEIN ÉCRAN", "FENÊTRÉ" }),
                 ("Résolution", "Celles de ton écran", Kind.Select,
-                 "La taille de l'image envoyée à l'écran, ou de la fenêtre. Le combat est toujours calculé en 1280 × 720 puis " +
-                 "agrandi.", null),
+                 "La taille de l'image envoyée à l'écran, ou de la fenêtre. La netteté se règle dans Qualité d'image.", null),
                 ("Synchronisation verticale", "V-Sync", Kind.Toggle,
                  "Les images sont calées sur l'écran, sans déchirure. Sans, la latence baisse un peu mais l'image peut se déchirer.",
                  kYesNo),
@@ -55,6 +54,13 @@ namespace ClashHorizon.Game
                  kYesNo),
                 ("Compteur d'images", "FPS, en haut à gauche", Kind.Toggle, "Affiche le nombre d'images par seconde en haut à gauche.", kYesNo),
                 ("Zones de coup", "Hitboxes · touche F1", Kind.Toggle, "Montre les zones d'attaque pendant les combats.", kYesNo),
+                ("Qualité d'image", "Netteté et bords lisses", Kind.Toggle,
+                 "720P : le plus léger, mais flou sur un grand écran. NATIVE : l'image à la taille de l'écran, nette. ×1,5 et ×2 : " +
+                 "calculée plus grande puis réduite, les bords sont lisses ; demande plus à la carte graphique.",
+                 new[] { "720P", "NATIVE", "×1,5", "×2" }),
+                ("Reflets du sol", "Arènes au sol brillant", Kind.Toggle,
+                 "Les sols brillants reflètent le ciel et les combattants. Sans, la carte graphique copie deux images de moins à chaque image.",
+                 kYesNo),
             },
             new[]
             {
@@ -94,6 +100,8 @@ namespace ClashHorizon.Game
                 14 => s.playerTags ? 0 : 1,
                 15 => s.showFps ? 0 : 1,
                 16 => s.showHitboxes ? 0 : 1,
+                17 => s.renderQuality,
+                18 => s.reflections ? 0 : 1,
                 21 => s.items ? 0 : 1,
                 22 => s.weapons ? 0 : 1,
                 24 => s.tapJump ? 0 : 1,
@@ -111,6 +119,8 @@ namespace ClashHorizon.Game
                 case 14: s.playerTags = k == 0; break;
                 case 15: s.showFps = k == 0; break;
                 case 16: s.showHitboxes = k == 0; break;
+                case 17: s.renderQuality = k; break;
+                case 18: s.reflections = k == 0; break;
                 case 21: s.items = k == 0; break;
                 case 22: s.weapons = k == 0; break;
                 case 24: s.tapJump = k == 0; break;
@@ -186,7 +196,7 @@ namespace ClashHorizon.Game
         }
         static readonly Rect kClose = new Rect(1200, 40, 40, 40);
         static Rect RowRect(int r) => new Rect(kX, kRowsY + r * kRowH, kR - kX, kRowH);
-        static float RowCy(int r) => kRowsY + r * kRowH + 26.0f;
+        static float RowCy(int r) => kRowsY + r * kRowH + 24.0f;
 
         static float SegWidth(string s) => MathF.Max(64.0f, Ui.CapsWidth(s, 10, 0.1f) + 1.0f + 24.0f);
         static float TogWidth(string[] opts)
@@ -622,7 +632,7 @@ namespace ClashHorizon.Game
             if (tab == 1)  // RENDU 1280 × 720 → ÉCRAN 1920 × 1080, right-aligned on the title's baseline
             {
                 float bs = 577 + 0.754f * 22;
-                string render = $"{Rl.kScreenW} × {Rl.kScreenH}", screen = ResolutionText, to = Screen.fullScreen ? "→ ÉCRAN" : "→ FENÊTRE";
+                string render = $"{RenderTexture.active?.width ?? Rl.kScreenW} × {RenderTexture.active?.height ?? Rl.kScreenH}", screen = ResolutionText, to = Screen.fullScreen ? "→ ÉCRAN" : "→ FENÊTRE";
                 float x = kR + 40.0f * (1.0f - a) - Ui.ExoWidth(screen, 17);
                 Ui.Exo(screen, x, bs, 17, Rl.WithAlpha(Ui.kSilver, a));
                 x -= 8 + Ui.CapsWidth(to, 10, 0.24f) + 2.4f;
