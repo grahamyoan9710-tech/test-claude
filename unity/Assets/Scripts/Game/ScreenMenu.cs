@@ -77,9 +77,9 @@ namespace ClashHorizon.Game
                 CharacterDef d = Roster.All()[fighters[p]];
                 float x = p == 0 ? 230 : 1050;
                 Ui.DrawArtDisc(d, new Vector2(x, 380), 130);
-                Ui.Caps(d.name.ToUpperInvariant(), x - Ui.TrackedWidth(d.name.ToUpperInvariant(), 20, 0.12f) / 2, 545, 20, 0.12f, Ui.kSilver);
+                Ui.Caps(d.name.ToUpperInvariant(), x - Ui.CapsWidth(d.name.ToUpperInvariant(), 20, 0.12f) / 2, 545, 20, 0.12f, Ui.kSilver);
                 string who = p == 1 && humans == 1 ? "CPU" : $"J{p + 1}";
-                Ui.Caps(who, x - Ui.TrackedWidth(who, 14, 0.12f) / 2, 575, 14, 0.12f, Ui.kMist);
+                Ui.Caps(who, x - Ui.CapsWidth(who, 14, 0.12f) / 2, 575, 14, 0.12f, Ui.kMist);
             }
             for (int i = 0; i < kRows.Length; ++i)
             {
@@ -100,7 +100,7 @@ namespace ClashHorizon.Game
                 Ui.Caps(kRows[i], r.x + 20, r.center.y, 12, 0.12f, i == 4 ? tc : Ui.kMist);
                 string v = Value(i);
                 if (v == "") continue;
-                float w = Ui.TrackedWidth(v, 14, 0.08f);
+                float w = Ui.CapsWidth(v, 14, 0.08f);
                 Ui.Caps(v, r.xMax - 40 - w, r.center.y, 14, 0.08f, tc);
                 if (hot && i < 4)
                 {
