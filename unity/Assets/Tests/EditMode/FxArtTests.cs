@@ -32,5 +32,22 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(50.0f, C.hit);
             Assert.IsTrue(C.own);
         }
+
+        // The halo's blur: a flat picture stays flat (the window shrinks at the edges), a dot spreads evenly both ways.
+        [Test]
+        public void BlurKeepsFlatAndSpreadsEvenly()
+        {
+            var flat = new float[16 * 12];
+            for (int i = 0; i < flat.Length; ++i) flat[i] = 100.0f;
+            FxArt.Blur(flat, 16, 12);
+            foreach (float v in flat) Assert.AreEqual(100.0f, v);
+
+            var dot = new float[21 * 21];
+            dot[10 * 21 + 10] = 255.0f * 81.0f;
+            FxArt.Blur(dot, 21, 21);
+            Assert.Greater(dot[10 * 21 + 10], dot[10 * 21 + 14]);
+            Assert.AreEqual(dot[10 * 21 + 6], dot[10 * 21 + 14], 1.0f);  // (running float sums: a unit either way)
+            Assert.AreEqual(dot[6 * 21 + 10], dot[14 * 21 + 10], 1.0f);
+        }
     }
 }
