@@ -5,8 +5,8 @@ using UnityEngine;
 namespace ClashHorizon.Game
 {
     // render_fighter.cpp drawFighter and its animation clock.
-    // shortcut: generated clips only (their pose needs no springs, jelly or cloth); the effects' light on the fighter
-    // comes with the stage lights (P3 step G3). Afterimages and smears stay off, as in the old game.
+    // shortcut: generated clips only (their pose needs no springs, jelly or cloth); no effects' light tint (litBy): the
+    // two shipped fighters' effects cast none, port it with a fighter whose effects do. Afterimages and smears stay off.
     public static partial class Render
     {
         // render_fighter.cpp Anim, the fields a clip uses. The clock stops in hit-stop and in another's final smash freeze.
