@@ -96,6 +96,29 @@ namespace ClashHorizon.Game
             RenderTexture.ReleaseTemporary(layer);
         }
 
+        // copyFrame: the frame so far, point-sampled as raylib's, for a shader that reads what is drawn; ReleaseTemporary it.
+        public static RenderTexture CopyFrame()
+        {
+            var t = RenderTexture.GetTemporary(RenderTexture.active.descriptor);
+            t.filterMode = FilterMode.Point;
+            Graphics.CopyTexture(RenderTexture.active, t);
+            return t;
+        }
+
+        // A rectangle drawn with another material's first pass, under the current matrix; its corners' positions go in TEXCOORD0.
+        public static void DrawRectWith(Material m, float x0, float y0, float x1, float y1)
+        {
+            m.SetPass(0);
+            GL.Begin(GL.QUADS);
+            foreach (var (x, y) in new[] { (x0, y0), (x0, y1), (x1, y1), (x1, y0) })
+            {
+                GL.TexCoord2(x, y);
+                GL.Vertex3(x, y, 0.0f);
+            }
+            GL.End();
+            dirty = true;
+        }
+
         public static void BeginBlendMode(Blend b)
         {
             if (b != blend) dirty = true;

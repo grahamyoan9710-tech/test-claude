@@ -303,7 +303,7 @@ namespace ClashHorizon.Game
         }
 
         // match_screen.cpp drawWorld + drawOverlay (the stage foreground and the ultimate's front layer are empty there).
-        // shortcut: no stage lights or reflections yet, until P7.
+        // shortcut: no effects' light pools or shadows (they need the effects' lights), until those effects are ported.
         public void Draw()
         {
             ++shown;
@@ -311,6 +311,7 @@ namespace ClashHorizon.Game
             Render.DrawBackground(m.Stage(), camPos);
             Rl.BeginMode2D(cam);
             Render.DrawPlatforms(m);
+            var back = Render.BeforeFighters(m);
             Render.DrawOrb(m, time);
             Render.DrawItems(m, time);
             fx.DrawBack();
@@ -331,6 +332,7 @@ namespace ClashHorizon.Game
             Render.DrawBeams(m);
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
+            Render.DrawReflections(m, cam, back, time);
             if (debug)  // F1: the blast zone, the platforms and the ledges
             {
                 var b = m.Stage().blast;
