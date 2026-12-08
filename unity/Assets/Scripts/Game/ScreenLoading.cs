@@ -60,14 +60,6 @@ namespace ClashHorizon.Game
             return false;
         }
 
-        // The outline of display type: its copies in the line colour, then the type filled with what is under it.
-        // shortcut: the copies stack their alpha, so each is thinned to a fourth of the look; an SDF font material would be exact.
-        static void Hollow(string s, float x, float top, float em, Color32 under, Color32 line)
-        {
-            var thin = Rl.WithAlpha(line, 1.0f - MathF.Pow(1.0f - line.a / 255.0f, 0.25f));
-            Ui.Big(s, x, top, em, Ui.Face.Cond, under, 0.84f, 0.0f, 3.0f, thin);
-        }
-
         public void Draw(float t)
         {
             const FontKind B = FontKind.Body;
@@ -89,7 +81,7 @@ namespace ClashHorizon.Game
             {
                 int cx = (int)(930 + dx - Ui.kLean * ey);
                 Rl.BeginScissorMode(cx, 0, Math.Max(0, Rl.kScreenW - cx), Rl.kScreenH);
-                Hollow(echo, ex + dx, ey, 220, Ui.kNightUp, Rl.WithAlpha(kRim, 0.07f));
+                Ui.BigHollow(echo, ex + dx, ey, 220, Ui.Face.Cond, 1.5f, Rl.WithAlpha(kRim, 0.07f));
                 Rl.EndScissorMode();
             }
             Ui.Lean(926 + dx, 930 + dx, Ui.kSilver);
@@ -119,7 +111,7 @@ namespace ClashHorizon.Game
             a = Up(0.15f);
             y = 438 + 14.0f * (1.0f - a);
             float w = Ui.BigWidth("CHARGEMENT", 120, Ui.Face.Cond) * p;
-            Hollow("CHARGEMENT", 52, y, 120, Ui.kNight, Rl.WithAlpha(Ui.kMist, 0.55f * a));
+            Ui.BigHollow("CHARGEMENT", 52, y, 120, Ui.Face.Cond, 1.5f, Rl.WithAlpha(Ui.kMist, 0.55f * a));
             if (w > 0.5f)
             {
                 Rl.BeginScissorMode(52, (int)(y - 20), (int)MathF.Ceiling(w), 140);

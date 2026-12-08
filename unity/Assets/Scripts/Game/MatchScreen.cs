@@ -381,15 +381,13 @@ namespace ClashHorizon.Game
             }
             float by = (float)(120.0f * (1.0f - Ui.Seg(s, 0.0f, 0.28f, 0.7f, 0.0f, 0.2f, 1.0f) * keep));
             float ww = Ui.BigWidth("ULTIME ", 92, Ui.Face.Wide), run = (float)((time / 9.0f) % 1.0f) * 3.0f * ww;
-            // shortcut: hollow letters drawn as night letters with a coloured outline (they lie on the night bar), until the menus need a real hollow (P4)
-            Color32 ring = Color32.Lerp(Ui.kNight, fill, 0.6f);
             for (int k = 0; k < 2; ++k)  // « ULTIME » running along two night bars
             {
                 float y0 = k == 0 ? -by : 600.0f + by;
                 Rl.DrawRectangleRec(0, y0, Rl.kScreenW, 120, Ui.kNight);
                 Rl.BeginScissorMode(0, (int)MathF.Max(0.0f, y0), Rl.kScreenW, 120);
                 for (int r = 0; r < 6; ++r)
-                    Ui.Big("ULTIME ", (k == 0 ? -run : run - 3.0f * ww) + r * ww, y0 + 14, 92, Ui.Face.Wide, Ui.kNight, 1.0f, 0.0f, 1.5f, ring);
+                    Ui.BigHollow("ULTIME ", (k == 0 ? -run : run - 3.0f * ww) + r * ww, y0 + 14, 92, Ui.Face.Wide, 1.5f, Rl.WithAlpha(fill, 0.6f), 1.0f);
                 Rl.EndScissorMode();
             }
             float up = (float)((s - 0.32f) / 0.5f);

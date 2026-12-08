@@ -261,7 +261,7 @@ namespace ClashHorizon.Game
             {
                 float off = t * 3.0f * ww / (row == 0 ? 34.0f : 46.0f) % (3.0f * ww), x0 = row == 0 ? -off : -3.0f * ww + off;
                 for (int k = 0; k < 6; ++k)
-                    Ui.Big(word, x0 + k * ww + ox, row == 0 ? 28.0f : 300.0f, 300, Ui.Face.Cond, fill, 0.84f, 0, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
+                    Ui.BigHollow(word, x0 + k * ww + ox, row == 0 ? 28.0f : 300.0f, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
             }
             Rl.EndScissorMode();
             Ui.Lean(820 + ox, 960 + ox, deep);
@@ -318,8 +318,8 @@ namespace ClashHorizon.Game
                     Rl.Quad(V(22 + Ui.kLean * mh, my - mh), V(32 + Ui.kLean * mh, my - mh), V(32, my), V(22, my), Ui.kBlue);
                     DrawText(it.desc, 104 + ox2, r.y + 160, 16, Rl.WithAlpha(Ui.kSilver, a), B);
                 }
-                else  // shortcut: hollow = night letters ringed in the colour (they lie on the night), not a true outline (P7)
-                    Ui.Big(it.label, lx, r.y, size, Ui.Face.Cond, Rl.WithAlpha(Ui.kNight, a), 0.84f, 0, 2.0f, Rl.WithAlpha(hover ? Ui.kSilver : dim, a));
+                else
+                    Ui.BigHollow(it.label, lx, r.y, size, Ui.Face.Cond, 1.5f, Rl.WithAlpha(hover ? Ui.kSilver : dim, a));
                 x += Ui.BigWidth(it.label, size, Ui.Face.Cond) + 16.0f + (chosen ? 6.0f : 0.0f);
                 if (it.tag != "")
                     Ui.Caps(it.tag, x, bottom - (chosen ? 24 : 12) - 11.97f + 0.534f * 11, 11, 0.18f,

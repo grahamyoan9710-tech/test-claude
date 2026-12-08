@@ -127,7 +127,7 @@ namespace ClashHorizon.Game
             Ui.Lean(-400 + ox, 500 + ox, fl.fill);
             if (hasWinner)
             {
-                // shortcut: hollow = night outline knocked out in the flood colour, clipped square (Rl has no lean clip); the real hollow comes with parity (P7)
+                // shortcut: clipped square (Rl has no lean clip), under the deep band instead of over it; a slanted clip would match
                 string word = winnerTeam >= 0 ? (winnerTeam == 1 ? "ROUGE" : "BLEUE") : Nick(winner.def);
                 float ww = Ui.BigWidth(word, 300, Ui.Face.Cond) + 60;
                 Rl.BeginScissorMode(-2000, -100, (int)(2000 + 620 - 720 * Ui.kLean + ox), 1000);
@@ -135,7 +135,7 @@ namespace ClashHorizon.Game
                 {
                     float off = (t / (row == 0 ? 34.0f : 44.0f) * ww) % ww;
                     for (int k = 0; k < 6; ++k)
-                        Ui.Big(word, -ww + k * ww - (row == 0 ? off : -off) + ox, row == 0 ? 36 : 300, 300, Ui.Face.Cond, fl.fill, 0.84f, 0, 2.0f, Rl.WithAlpha(Ui.kNight, 0.05f));
+                        Ui.BigHollow(word, -ww + k * ww - (row == 0 ? off : -off) + ox, row == 0 ? 36 : 300, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
                 }
                 Rl.EndScissorMode();
             }

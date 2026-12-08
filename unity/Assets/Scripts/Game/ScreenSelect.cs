@@ -113,8 +113,8 @@ namespace ClashHorizon.Game
                 if (L) Rl.BeginScissorMode(0, 0, (int)(400 + ox), Rl.kScreenH);
                 else Rl.BeginScissorMode((int)(1032 + ox), 0, Rl.kScreenW, Rl.kScreenH);
                 for (int k = 0, copies = (int)(Rl.kScreenW / ww) + 5; k < copies; ++k)
-                    Ui.Big(word, (L ? -off : -3.0f * ww + off) + k * ww + ox, 70, 300, Ui.Face.Cond, fill, 0.84f, 0.0f, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
-                Rl.EndScissorMode();  // shortcut: a square clip, the deep band covers its slant; hollow letters faked with a stroke
+                    Ui.BigHollow(word, (L ? -off : -3.0f * ww + off) + k * ww + ox, 70, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
+                Rl.EndScissorMode();  // shortcut: a square clip, the deep band covers its slant
                 Ui.Lean(L ? 400 + ox : 912 + ox, L ? 520 + ox : 1032 + ox, deep);
                 Ui.Lean(L ? 518 + ox : 910 + ox, L ? 522 + ox : 914 + ox, Ui.kSilver);
 

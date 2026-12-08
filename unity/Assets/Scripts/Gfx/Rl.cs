@@ -19,7 +19,7 @@ namespace ClashHorizon.Game
         public static readonly Color32 ORANGE = new Color32(255, 161, 0, 255);
         public static readonly Color32 SKYBLUE = new Color32(102, 191, 255, 255);
 
-        public enum Blend { Frame, Additive, Copy, Premul }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite, a premultiplied layer
+        public enum Blend { Frame, Additive, Copy, Premul, Erase }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite, a premultiplied layer, a hole by the source's alpha
 
         // Camera2D without rotation (the game never turns it): screen = (world - target) * zoom + offset
         public struct Camera2D { public Vector2 offset, target; public float zoom; }
@@ -119,6 +119,7 @@ namespace ClashHorizon.Game
             dirty = true;
         }
 
+        public static Blend CurrentBlend => blend;
         public static void BeginBlendMode(Blend b)
         {
             if (b != blend) dirty = true;
@@ -132,6 +133,7 @@ namespace ClashHorizon.Game
                 Blend.Additive => (BlendMode.SrcAlpha, BlendMode.One, BlendMode.SrcAlpha, BlendMode.One),
                 Blend.Copy => (BlendMode.One, BlendMode.Zero, BlendMode.One, BlendMode.Zero),
                 Blend.Premul => (BlendMode.One, BlendMode.OneMinusSrcAlpha, BlendMode.One, BlendMode.OneMinusSrcAlpha),
+                Blend.Erase => (BlendMode.Zero, BlendMode.OneMinusSrcAlpha, BlendMode.Zero, BlendMode.OneMinusSrcAlpha),
                 _ => (BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, BlendMode.One, BlendMode.OneMinusSrcAlpha),
             };
             m.SetFloat("_Src", (float)src);

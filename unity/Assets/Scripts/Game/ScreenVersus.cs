@@ -65,7 +65,7 @@ namespace ClashHorizon.Game
                         bool back = (row == 0) != L;  // left: the top row runs left, the bottom one right; mirrored on the right
                         float off = (t / (row == 0 ? 30.0f : 40.0f) % 1.0f) * 3.0f * ww, x0 = back ? -3.0f * ww + off : -off;
                         for (int r = 0; r < 6; ++r)
-                            Ui.Big(word, x0 + r * ww + ox, row == 0 ? 40.0f : 330.0f, 300, Ui.Face.Cond, fill, 0.84f, 0.0f, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
+                            Ui.BigHollow(word, x0 + r * ww + ox, row == 0 ? 40.0f : 330.0f, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
                     }
                     Rl.EndScissorMode();
                 }

@@ -236,6 +236,27 @@ namespace ClashHorizon.Game
             if (fade) Rl.EndLayer(fill.a / 255.0f);
         }
 
+        // Display type hollow: a ring of stroke px round its letters, empty inside, the whole at col's alpha (ui::bigHollow).
+        // shortcut: the ring is the glyphs' copies round a circle of the stroke less the glyphs, so it lies just outside the letters
+        // instead of across their edge (half a stroke out); move to an SDF font material if the edges look off.
+        public static void BigHollow(string s, float x, float top, float em, Face f, float stroke, Color32 col, float lh = 0.84f, float ls = 0.0f)
+        {
+            if (col.a == 0) return;
+            float size = em * BoxOf(f), y = top + (lh - BoxOf(f)) * 0.5f * em;
+            var font = Common.GameFont(KindOf(f));
+            Rl.BeginLayer();
+            for (int i = 0, dirs = stroke > 3.0f ? 16 : 8; i < dirs; ++i)
+            {
+                float a = i * 2.0f * MathF.PI / dirs;
+                Rl.DrawTextEx(font, s, new Vector2(x + MathF.Cos(a) * stroke, y + MathF.Sin(a) * stroke), size, ls * em, Rl.WithAlpha(col, 1.0f));
+            }
+            var was = Rl.CurrentBlend;
+            Rl.BeginBlendMode(Rl.Blend.Erase);
+            Rl.DrawTextEx(font, s, new Vector2(x, y), size, ls * em, Rl.WHITE);
+            Rl.BeginBlendMode(was);
+            Rl.EndLayer(col.a / 255.0f);
+        }
+
         // The word torn in red and blue around its white self, centred on cx.
         public static void Choc(string s, float cx, float top, float em, float split, float alpha = 1.0f, float stroke = 5.0f, Face f = Face.Wide,
                                 float lh = 1.0f, float ls = 0.0f)

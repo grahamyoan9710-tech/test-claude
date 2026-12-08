@@ -505,9 +505,8 @@ namespace ClashHorizon.Game
                     Ui.Scaled(1.1f - 0.1f * k, b.nameX + dx, b.top + 0.8f * b.h,
                               () => Ui.Big(name, b.nameX + dx, b.top, 76, Ui.Face.Cond, Rl.WithAlpha(kWhite, k * a), 0.84f, 0, 0, default));
                 }
-                else  // shortcut: hollow = night letters ringed in the colour (they lie on the night), as on the main menu (P7)
-                    Ui.Big(kTabs[i], b.nameX + dx, b.top, 46, Ui.Face.Cond, Rl.WithAlpha(Ui.kNight, a), 0.84f, 0, 1.3f,
-                           Rl.WithAlpha(Ui.Hovered(TabRect(i)) ? Ui.kSilver : Ui.kMist, a));
+                else
+                    Ui.BigHollow(kTabs[i], b.nameX + dx, b.top, 46, Ui.Face.Cond, 1.3f, Rl.WithAlpha(Ui.Hovered(TabRect(i)) ? Ui.kSilver : Ui.kMist, a));
             }
             {  // the keys of this screen, two by two: Onglet | Choisir, Changer | Retour
                 a = InL(0.3f);
