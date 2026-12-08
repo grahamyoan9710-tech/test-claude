@@ -6,7 +6,6 @@ using static ClashHorizon.Game.Ui;
 namespace ClashHorizon.Game
 {
     // render_hud.cpp: the fighters' cards, the off-screen bubbles and the countdown.
-    // shortcut: no action prompts yet; they come with the menus (P4).
     public static partial class Render
     {
         // "GO!" slams the camera as the fight starts.
@@ -196,8 +195,16 @@ namespace ClashHorizon.Game
                     wx -= 30;
                 }
 
-            // The Clash Orb's prize, over the card. shortcut: no button prompt beside the badge until the devices (P4).
-            if (f.finalSmash && !dead) UltBadge(L + 248, T - 4, time);
+            // The Clash Orb's prize, over the card: the badge, and the button that unleashes it
+            if (f.finalSmash && !dead)
+            {
+                float bl = UltBadge(L + 248, T - 4, time) - 6;
+                if (!f.cpu)
+                {
+                    int dev = Controls.PortDevice(f.port);
+                    Ui.ActionPrompt(dev, Controls.Action.Ultimate, bl - Ui.ActionPromptWidth(dev, Controls.Action.Ultimate, 20), T - 25, 20, true);
+                }
+            }
         }
 
         // The cards along the bottom; hitAge is the frames since each port's card took a hit.

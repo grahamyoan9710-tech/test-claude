@@ -8,7 +8,7 @@ namespace ClashHorizon.Game
 {
     // fx.cpp with the effects off (kVfx false): the ParticleFX marks, smoke and technique effects, the pixel chips, the KO
     // tear, the combo counter, the weapon names, the screen shake and the zoom punch.
-    // shortcut: no flash or impact picture yet; the parity step (P7) adds them.
+    // No screen flash nor impact picture: the old game draws them only with kVfx on.
     public sealed class Fx
     {
         sealed class SpriteFx
