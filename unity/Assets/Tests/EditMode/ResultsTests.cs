@@ -60,6 +60,17 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Gallery_WrapsBothWaysAndGoesBack()
+        {
+            var g = new GalleryScreen(2);
+            Assert.IsFalse(g.Update(new Controls.MenuNav { up = true }));
+            Assert.AreEqual(1, g.sel);
+            g.Update(new Controls.MenuNav { down = true });
+            Assert.AreEqual(0, g.sel);
+            Assert.IsTrue(g.Update(new Controls.MenuNav { back = true }));
+        }
+
+        [Test]
         public void MainMenu_WalksToTrainingAndSkipsWhatIsNotReady()
         {
             Assert.AreEqual(TitleScreen.Result.Menu, new TitleScreen().Update(new Controls.MenuNav { confirm = true }));

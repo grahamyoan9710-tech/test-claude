@@ -24,6 +24,7 @@ namespace ClashHorizon.Game
         MatchScreen match;
         ResultsScreen results;
         VersusScreen vs;
+        GalleryScreen gallery;
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
 
@@ -54,6 +55,7 @@ namespace ClashHorizon.Game
             if (screen == "menu") main = new MainMenuScreen();
             if (screen == "css") OpenCss();
             if (screen == "versus") StartFight();
+            if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
             if (screen == "stage") pick = new StageSelectScreen(stage < 0 ? 1 : stage, false);
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
@@ -84,6 +86,7 @@ namespace ClashHorizon.Game
             {
                 int item = main.Update(Controls.ReadMenuNav());
                 if (item == MainMenuScreen.kQuit) Application.Quit();
+                else if (item == MainMenuScreen.kFighters) (main, gallery) = (null, new GalleryScreen(kShipped));
                 else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
                 {
                     humans = item == MainMenuScreen.kVersus ? 2 : 1;
@@ -92,6 +95,10 @@ namespace ClashHorizon.Game
                     if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(stage < 0 ? 1 : stage, true);
                     else OpenCss();
                 }
+            }
+            else if (gallery != null)
+            {
+                if (gallery.Update(Controls.ReadMenuNav())) (gallery, main) = (null, new MainMenuScreen(MainMenuScreen.kFighters));
             }
             else if (css != null)
             {
@@ -134,6 +141,7 @@ namespace ClashHorizon.Game
             Rl.BeginBlendMode(Rl.Blend.Frame);
             title?.Draw();
             main?.Draw(time);
+            gallery?.Draw(time);
             css?.Draw(time);
             pick?.Draw(time);
             if (vs != null) vs.Draw(time);
