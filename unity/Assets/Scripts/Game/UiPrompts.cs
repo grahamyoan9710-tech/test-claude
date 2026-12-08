@@ -106,7 +106,9 @@ namespace ClashHorizon.Game
         public static bool Clicked(Rect r) => Hovered(r) && MousePressed;
 
         // The cursors of the approved design: a silver arrow for the mouse, a ring in the player's colour with its J tag for each pad.
-        static readonly Vector2[] arrowPts = { new Vector2(0, 0), new Vector2(34, 24), new Vector2(19, 26.5f), new Vector2(11, 41) };
+        // Arrow 2 (Prestige): silver dart, Éclat band on its leading edge (the band is the dart clipped 4.5 px from that edge, x1.5).
+        static readonly Vector2[] arrowPts = { new Vector2(0, 0), new Vector2(45, 33), new Vector2(24, 37.5f), new Vector2(9, 57) };
+        static readonly Vector2[] bandPts = { new Vector2(0, 0), new Vector2(7.73f, 5.67f), new Vector2(14.67f, 49.63f), new Vector2(9, 57) };
 
         public static void DrawCursors()
         {
@@ -123,14 +125,14 @@ namespace ClashHorizon.Game
                 Star(c, 9.75f, spin, Common.PortColor(i));
             }
             if (!arrowOn) return;
-            Color32 a = Common.PortColor(0), facet = a;
-            facet.a = 115;
             Vector2 P(int k) => phys + arrowPts[k];
-            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 8.0f, kNight); Rl.DrawCircleV(P(k), 4.0f, kNight); }
+            Vector2 B(int k) => phys + bandPts[k];
+            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 6.0f, kNight); Rl.DrawCircleV(P(k), 3.0f, kNight); }
             Rl.DrawTriangle(P(0), P(1), P(2), kSilver);
             Rl.DrawTriangle(P(0), P(2), P(3), kSilver);
-            Rl.DrawTriangle(P(0), P(2), P(3), facet);
-            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 3.0f, a); Rl.DrawCircleV(P(k), 1.5f, a); }
+            Rl.Quad(B(0), B(1), B(2), B(3), kBlue);
+            Rl.DrawLineEx(phys + new Vector2(3, 9), phys + new Vector2(11.4f, 48), 1.35f, Rl.WithAlpha(kNight, 0.55f));
+            for (int k = 0; k < 4; ++k) Rl.DrawLineEx(P(k), P((k + 1) % 4), 1.5f, kNight);
         }
 
         // An ellipse outline w thick, as 36 quads.
