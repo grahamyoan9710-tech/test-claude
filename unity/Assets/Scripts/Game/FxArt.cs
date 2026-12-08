@@ -288,6 +288,19 @@ namespace ClashHorizon.Game
             return DrawFrame(name, frame, at, size, rot, flip, alpha, tint, castLight);
         }
 
+        // A slice [s0, s1] of a frame's width laid on a quad (TL, TR, BR, BL): the launch trail bends its ribbon along a path.
+        public static void DrawSlice(string name, int frame, Vector2[] quad, float s0, float s1, Color32 c)
+        {
+            var F = Of(name);
+            if (F == null) return;
+            var I = F.info;
+            int i = Math.Clamp(frame, 0, I.frames - 1), cols = Math.Max(1, F.tex.width / (int)I.fw);
+            float tw = F.tex.width, th = F.tex.height, cx = i % cols * I.fw, cy = i / cols * I.fh;
+            float u0 = (cx + s0 * I.fw) / tw, u1 = (cx + s1 * I.fw) / tw, v0 = cy / th, v1 = (cy + I.fh) / th;
+            uv[0] = new Vector2(u0, v0); uv[1] = new Vector2(u1, v0); uv[2] = new Vector2(u1, v1); uv[3] = new Vector2(u0, v1);
+            Rl.TexQuad(F.tex, quad, uv, c);
+        }
+
         static readonly (string name, float grow)[] kGrow = { ("pfx_jump", 1.05f), ("pfx_airjump", 1.05f), ("pfx_land", 1.05f),
             ("pfx_dash", 1.05f), ("pfx_trail", 1.6f), ("pfx_h01_ult", 1.05f / 0.8f) };
 

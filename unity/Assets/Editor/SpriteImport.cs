@@ -10,7 +10,7 @@ namespace ClashHorizon.Editor
     // import breaks DrawTexturePro's pixel rects (the brush wipe and the VICTOIRE swoosh showed the wrong frames).
     public class SpriteImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;  // 3: every sprite (menus, ui, all effects)
+        public override uint GetVersion() => 4;  // 3: every sprite (menus, ui, all effects); 4: no mips on stretched ribbons
 
         void OnPreprocessTexture()
         {
@@ -28,7 +28,7 @@ namespace ClashHorizon.Editor
             ti.textureCompression = TextureImporterCompression.Uncompressed;
             ti.maxTextureSize = 16384;
             ti.wrapMode = picture ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-            ti.mipmapEnabled = !glow;
+            ti.mipmapEnabled = !glow && !name.Contains("_ribbon");  // the trail squeezes its ribbon along u: mips would blur the streaks
             ti.mipmapFilter = TextureImporterMipFilter.BoxFilter;
             ti.filterMode = glow ? FilterMode.Bilinear : FilterMode.Trilinear;
             ti.mipMapBias = glow || picture || fx ? 0.0f : -0.6f;
