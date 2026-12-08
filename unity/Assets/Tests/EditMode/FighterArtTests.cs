@@ -44,5 +44,15 @@ namespace ClashHorizon.Tests
             p.form = Form.None;
             Assert.IsFalse(FighterArt.TintOf(p, white, 0.0f, out _, out _));
         }
+
+        [Test]
+        public void Sheathe_TheDrawnFrameFadesOut()
+        {
+            Match m = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1)).Match;
+            Fighter f = m.fighters[0];
+            f.state = FState.Attack; f.move = MoveId.Extra1;
+            float At(int frame) { f.moveFrame = frame; return Pose.ComputePose(f, m, 0.0f).sheetFade; }
+            Assert.AreEqual(new[] { 1.0f, 0.5f, 0.0f }, new[] { At(0), At(4), At(8) });
+        }
     }
 }

@@ -292,7 +292,7 @@ namespace ClashHorizon.Game
             var A = ClipsOf(d.hero);
             if (A == null || !A.sheets[pose.sheet].ok) return false;
             var S = A.sheets[pose.sheet];
-            int i = SheetFrame(S, pose);
+            int i = pose.sheetFade > 0.0f ? Math.Max(1, SheetFrame(S, pose)) : SheetFrame(S, pose);
             // Frame pixels to the fighter's frame: the anchor on the feet (y = +H/2), S.pxPerH pixels per fighter height.
             float H = d.height, k = H / S.pxPerH, flip = pose.sheetFlip ? -1.0f : 1.0f;
             Vector2 P(float x, float y) => X.Apply(new Vec2((float)((float)((float)(x - S.ax) * k) * flip),
@@ -311,6 +311,14 @@ namespace ClashHorizon.Game
                 Rl.BeginBlendMode(Rl.Blend.Additive);
                 Rl.TexQuad(S.glow, q, uv, c);
                 Rl.BeginBlendMode(Rl.Blend.Frame);
+            }
+            if (pose.sheetFade > 0.0f)  // the drawn blade: a white glint over the sheathed pose, then gone
+            {
+                float f0 = S.fw / tw;
+                Rl.BeginTint(Rl.WHITE, 0.6f * pose.sheetFade);
+                Rl.TexQuad(S.tex, q, new[] { new Vector2(0.0f, 0.0f), new Vector2(f0, 0.0f), new Vector2(f0, v1), new Vector2(0.0f, v1) },
+                           new Color32(255, 255, 255, (byte)(float)(255.0f * Clampf(alpha * pose.sheetFade, 0.0f, 1.0f))));
+                Rl.EndTint();
             }
             return true;
         }

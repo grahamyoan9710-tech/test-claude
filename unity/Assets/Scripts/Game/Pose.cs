@@ -18,6 +18,7 @@ namespace ClashHorizon.Game
         public Vec2 sheetOffset;        // the clip is drawn from here instead of the feet (climbing a ledge: from the top)
         public float[] sheetHitA = { -1, -1, -1, -1 }, sheetHitB = { -1, -1, -1, -1 };  // the blows' windows, 0..1
         public int sheetHits;
+        public float sheetFade;         // the sheathe: its first frame (blade drawn) glints and fades over the crouch
         public Form form;                          // the fighter's transformation, and its colour (palette 0's accent)
         public UnityEngine.Color32 formColor;
 
@@ -180,6 +181,7 @@ namespace ClashHorizon.Game
                     p.sheetAir = md.helplessAfter && !f.grounded;
                     p.sheetT = Clampf(f.moveFrame / dur, 0.0f, 1.0f);
                     ClipImpact(md, dur, p);
+                    if (md.perfectMove >= 0) p.sheetFade = Clampf(1.0f - f.moveFrame / 8.0f, 0.0f, 1.0f);  // the clip cuts from drawn to sheathed
                     break;
                 }
             }
