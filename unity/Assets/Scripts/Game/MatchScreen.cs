@@ -96,10 +96,58 @@ namespace ClashHorizon.Game
                 inputs[f.port] = Controls.Read(f.port);
                 MaskHeld(ref inputs[f.port], ref heldIn[f.port & 3]);
             }
+            DemoShows();
             m.Step(inputs);
             fx.OnEvents(m);
             fx.Update(m);
             TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
+        }
+
+        // main.cpp --ult, --weapon, --skill (with --demo): the first fighter shows off, the second stands still.
+        int ultShow = -2, weaponShow = -1;
+        char skillShow;
+        bool ultFired;
+        public void ShowUltimate(int slot) { ultShow = Math.Clamp(slot, -1, 1); if (brains.Count > 1) brains[1].SetDummy(CpuBrain.kDummyStand); }
+        public void ShowWeapon(int slot) => weaponShow = slot;
+        public void ShowSkill(char dir) { skillShow = dir; if (brains.Count > 1) brains[1].SetDummy(CpuBrain.kDummyStand); }
+
+        void DemoShows()
+        {
+            if (weaponShow >= 0 && m.Started() && m.fighters.Count > 0)  // the demo's weapon kit: never lost
+            {
+                var f = m.fighters[0];
+                if (f.weapon != weaponShow && f.Active() && f.state != FState.Attack) m.EquipWeapon(f, weaponShow);
+            }
+            if (ultShow >= -1 && !ultFired && m.Started() && m.fighters.Count >= 2)
+            {
+                Fighter f = m.fighters[0], v = m.fighters[1];
+                if (m.frame > 260 && m.frame % 30 == 0 && f.grounded && v.grounded)  // after « GO ! », both standing
+                {
+                    if (ultShow >= 0 && f.weapon != ultShow) m.EquipWeapon(f, ultShow);
+                    (f.pos, f.facing, v.pos, v.percent) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(30.0f, 0.0f), 60.0f);
+                    f.ult = Fighter.kUltMax;
+                    f.finalSmash = true;
+                    inputs[f.port] = new InputState { ultimate = true };
+                    ultFired = true;
+                }
+                else if (f.cpu) inputs[f.port] = new InputState();
+            }
+            if (skillShow != 0 && m.Started() && m.fighters.Count >= 2)  // the demo's special, once its cooldown is over
+            {
+                var f = m.fighters[0];
+                inputs[f.port] = new InputState();
+                if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, from its place
+                {
+                    if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(130.0f, 0.0f));
+                    inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
+                }
+                else if (m.frame > 260 && m.frame % 150 == 0 && f.grounded && f.state != FState.Attack)
+                {
+                    (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(130.0f, 0.0f));
+                    inputs[f.port].special = true;
+                    inputs[f.port].stick = skillShow == 's' ? new Vec2(1, 0) : skillShow == 'u' ? new Vec2(0, -1) : skillShow == 'd' ? new Vec2(0, 1) : new Vec2(0, 0);
+                }
+            }
         }
 
         // The results screen's stats (app.hpp): orbs each fighter broke, its biggest blow in %, the fight's length from « GO ».

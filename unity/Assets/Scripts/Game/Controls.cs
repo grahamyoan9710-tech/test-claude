@@ -197,6 +197,7 @@ namespace ClashHorizon.Game
         // Call it once a frame.
         public static void UpdatePads()
         {
+            if (forced) return;
             var kb = Keyboard.current;
             if (kb != null && kb.anyKey.wasPressedThisFrame) padMode = false;
             var pads = Gamepad.all;
@@ -235,8 +236,10 @@ namespace ClashHorizon.Game
         }
 
         public static bool PadPrompts() => padMode;
+        static bool forced;
+        public static void ForcePrompts(PadFamily f) => (forced, padMode, promptFamily) = (true, true, f);  // --pad-glyphs (no gamepad needed)
         // Paramètres > Commandes can force the buttons shown (a pad seen through Steam Input looks like an Xbox one).
-        static PadFamily Forced(PadFamily f) => Settings.Current.padStyle == 0 ? f : Settings.Current.padStyle == 1 ? PadFamily.Xbox : PadFamily.PlayStation;
+        static PadFamily Forced(PadFamily f) => forced ? promptFamily : Settings.Current.padStyle == 0 ? f : Settings.Current.padStyle == 1 ? PadFamily.Xbox : PadFamily.PlayStation;
         public static PadFamily PromptFamily() => Forced(promptFamily);
         public static PadFamily DeviceFamily(int dev) => Forced(dev >= kPad1 && dev - kPad1 < Gamepad.all.Count ? FamilyOf(Gamepad.all[dev - kPad1]) : promptFamily);
 

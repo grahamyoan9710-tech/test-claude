@@ -13,6 +13,12 @@ namespace ClashHorizon.Game
     {
         const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
         int quitAfter = -1, frames, tab, stage = -1, humans, pauseAt = -1;
+        int recFrom, recTo = -1, recEvery = 1, ultShow = -2, weaponShow = -1;  // --record, --ult, --weapon
+        string recDir;
+        char skillShow;
+        bool uncapped, teams;  // --uncapped, --teams (this run only, never saved)
+        double benchTime;  // --uncapped: the fight's real frame rate and game speed, printed at the end
+        int benchFrames, benchSteps;
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
@@ -51,12 +57,32 @@ namespace ClashHorizon.Game
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
+                else if (a == "--record" && i + 4 < args.Length)
+                {
+                    (recFrom, recTo, recEvery, recDir) = (Int(args[i + 1]), Int(args[i + 2]), Math.Max(1, Int(args[i + 3])), args[i + 4]);
+                    i += 4;
+                }
+                else if (a == "--uncapped") uncapped = true;
+                else if (a == "--teams") teams = true;
+                else if (a == "--pad-glyphs" && i + 1 < args.Length)
+                    Controls.ForcePrompts(args[++i] == "ps" ? Controls.PadFamily.PlayStation : args[i] == "switch" ? Controls.PadFamily.Nintendo : Controls.PadFamily.Xbox);
+                else if (a == "--ult" && i + 1 < args.Length) ultShow = Int(args[++i]);
+                else if (a == "--weapon" && i + 1 < args.Length) weaponShow = Int(args[++i]);
+                else if (a == "--skill" && i + 1 < args.Length) skillShow = args[++i][0];
             }
+            if (recDir != null) Directory.CreateDirectory(recDir);
             if (screen == "") screen = "loading";
             Audio.Init(gameObject);
             Settings.Load();
             Settings.Current.Apply();
-            if (screen == "match") NewMatch();
+            if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
+            if (screen == "match")  // --demo: the shows are the first fight's only
+            {
+                NewMatch();
+                if (ultShow >= -1) match.ShowUltimate(ultShow);
+                if (weaponShow >= 0) match.ShowWeapon(weaponShow);
+                if (skillShow != 0) match.ShowSkill(skillShow);
+            }
             if (screen == "loading") loading = new LoadingScreen(kShipped);
             if (screen == "title") title = new TitleScreen();
             if (screen == "menu") main = Menu();
@@ -192,6 +218,9 @@ namespace ClashHorizon.Game
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
                 if (frame == frames) SaveFrame(path);
+            if (recDir != null && frames >= recFrom && frames <= recTo && (frames - recFrom) % recEvery == 0)
+                SaveFrame(Path.Combine(recDir, $"f_{frames:D5}.png"));
+            if (uncapped && match != null && benchSteps > 0) { benchTime += Time.unscaledDeltaTime; ++benchFrames; }
             if (quitAfter > 0 && frames >= quitAfter) Application.Quit();
         }
 
@@ -225,7 +254,7 @@ namespace ClashHorizon.Game
         void NewMatch()
         {
             var cfg = DemoConfig(fighters, stage, humans);
-            cfg.training = training;
+            (cfg.training, cfg.teams) = (training, teams && !training);
             match = new MatchScreen(cfg);
         }
         void StartFight()  // a fight shows who fights whom first
@@ -246,11 +275,11 @@ namespace ClashHorizon.Game
             return cfg;
         }
 
-        // app.cpp: 60 steps per second of real time whatever the frame rate (up to 8 a frame); a --shot run steps once a frame
+        // app.cpp: 60 steps per second of real time whatever the frame rate (up to 8 a frame); --shot and --record step once a frame
         void StepMatch()
         {
             int steps = 1;
-            if (shots.Count == 0 && !match.Paused)  // the pause runs once a frame, the step clock waits
+            if (shots.Count == 0 && recDir == null && !match.Paused)  // the pause runs once a frame, the step clock waits
             {
                 float dt = Math.Min(Time.unscaledDeltaTime, 0.25f);
                 if (Math.Abs(dt - 1.0f / 60.0f) < 0.002f) dt = 1.0f / 60.0f;  // a 60 Hz frame is exactly one step: no judder
@@ -261,6 +290,7 @@ namespace ClashHorizon.Game
             for (int k = 0; k < steps; ++k)
             {
                 var r = match.Update(k > 0);
+                ++benchSteps;
                 if (r == MatchScreen.Result.Finished)
                 {
                     results = new ResultsScreen(match);
@@ -283,6 +313,13 @@ namespace ClashHorizon.Game
         }
 
         void OnGUI() => Rl.Show(rt);
+
+        void OnApplicationQuit()
+        {
+            if (uncapped && benchTime > 0.0)
+                Debug.Log(string.Format(CultureInfo.InvariantCulture, "bench: {0} frames in {1:F2} s = {2:F1} FPS, {3:F1} game steps/s, render {4}x{5} -> {6}x{7}",
+                                        benchFrames, benchTime, benchFrames / benchTime, benchSteps / benchTime, rt.width, rt.height, Screen.width, Screen.height));
+        }
 
         void SaveFrame(string path)
         {
