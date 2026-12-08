@@ -6,25 +6,19 @@ using UnityEngine.InputSystem.Controls;
 
 namespace ClashHorizon.Game
 {
-    // controls.cpp readDevice with the default bindings (settings.cpp): port 0 plays on keyboard 1 or the first pad,
+    // controls.cpp readDevice with the bindings of Paramètres > Commandes: port 0 plays on keyboard 1 or the first pad,
     // port 1 on keyboard 2 (numpad too) or the second pad. Keys are physical US positions like the old game's, so AZERTY gets ZQSD.
     // Each port remembers the device it played with last (the pause's keys and the move list's prompts show it).
-    // shortcut: no rebinding, no device pick (the keyboard wins when both are used) and no trigger hysteresis; the menus bring them (P4).
+    // shortcut: no device pick (the keyboard wins when both are used), no trigger hysteresis and no L3, R3 or d-pad binding;
+    // add them if players ask.
     public static class Controls
     {
         public const int kKeyboard1 = 0, kKeyboard2 = 1, kPad1 = 2, kDeviceCount = 6;
-        public enum Action { Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon }  // keys[][]'s order
+        public enum Action { Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon }  // Settings.keys' order
         public enum PadButton { None, A, B, X, Y, LB, RB, LT, RT, Back, Start }
         public enum PadFamily { Xbox, PlayStation, Nintendo }
         public struct MenuNav { public bool up, down, left, right, confirm, back, start; }  // shortcut: no prev until the menus (P4)
 
-        // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon
-        static readonly Key[][] keys =
-        {
-            new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.K, Key.L, Key.I, Key.O, Key.U, Key.E },
-            new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.Slash, Key.RightShift,
-                    Key.RightCtrl, Key.Semicolon, Key.Quote, Key.M },
-        };
         // keyboard 2's numpad, for Jump to Weapon
         static readonly Key[] numpad = { Key.Numpad0, Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad5, Key.Numpad4, Key.Numpad6, Key.Numpad7 };
         static readonly int[] lastDevice = { kKeyboard1, kKeyboard2, kPad1 + 2, kPad1 + 3 };  // the device each port played with last
@@ -154,7 +148,7 @@ namespace ClashHorizon.Game
             return nav;
         }
 
-        public static Key KeyFor(int dev, Action a) => keys[dev == kKeyboard2 ? 1 : 0][(int)a];
+        public static Key KeyFor(int dev, Action a) => Settings.Current.keys[dev == kKeyboard2 ? 1 : 0][(int)a];
 
         // controls.cpp keyName: French names for the special keys, the layout's own letter for the others
         public static string KeyName(Key k)
@@ -196,12 +190,8 @@ namespace ClashHorizon.Game
             return (string.IsNullOrEmpty(s) ? k.ToString() : s).ToUpperInvariant();
         }
 
-        // shortcut: the default pad bindings only, until rebinding (P4)
-        public static PadButton PadButtonFor(Action a) => a switch
-        {
-            Action.Jump => PadButton.X, Action.Attack => PadButton.B, Action.Special => PadButton.A, Action.Shield => PadButton.LT,
-            Action.Grab => PadButton.LB, Action.Ultimate => PadButton.Back, Action.Weapon => PadButton.Y, _ => PadButton.None,
-        };
+        // the action's first button (its prompt)
+        public static PadButton PadButtonFor(Action a) => Settings.Current.pad[(int)a, 0];
 
         // controls.cpp pollPads: the prompts follow the last device used, a key back to the keyboard's, a pad's press or new pad to its own.
         // Call it once a frame.
@@ -255,7 +245,7 @@ namespace ClashHorizon.Game
             var s = new InputState { tapJump = Settings.Current.tapJump, digital = true };  // the Up key jumps too (Paramètres > Jeu)
             var kb = Keyboard.current;
             if (kb == null || port > 1) return s;
-            Key[] k = keys[port];
+            Key[] k = Settings.Current.keys[port];
             bool Down(int action) => kb[k[action]].isPressed || (port == 1 && action >= 4 && kb[numpad[action - 4]].isPressed);
             s.stick = new Vec2((Down(1) ? 1.0f : 0.0f) - (Down(0) ? 1.0f : 0.0f), (Down(3) ? 1.0f : 0.0f) - (Down(2) ? 1.0f : 0.0f));
             s.jump = Down(4);
@@ -269,22 +259,25 @@ namespace ClashHorizon.Game
             return s;
         }
 
-        // Xbox names: X jumps, B attacks, A specials, a trigger shields, a bumper grabs, Back fires the ultimate, Y the weapon;
-        // the right stick smashes. Raw stick values: the old deadzone replaces the Input System's.
+        // An action is held when either of its two buttons is (a trigger past 0.35); the right stick smashes too.
+        // Raw stick values: the old deadzone replaces the Input System's.
         static InputState ReadPad(Gamepad g)
         {
             Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
+            var p = Settings.Current.pad;
+            bool Held(Action a) => PadControl(g, p[(int)a, 0])?.ReadValue() > 0.35f || PadControl(g, p[(int)a, 1])?.ReadValue() > 0.35f;
             var s = new InputState
             {
                 stick = Deadzone(l.x, -l.y, 0.22f),  // the game's +y is down
                 cstick = Deadzone(r.x, -r.y, 0.3f),
-                jump = g.buttonWest.isPressed,
-                attack = g.buttonEast.isPressed,
-                special = g.buttonSouth.isPressed,
-                shield = g.leftTrigger.ReadValue() > 0.35f || g.rightTrigger.ReadValue() > 0.35f,
-                grab = g.leftShoulder.isPressed || g.rightShoulder.isPressed,
-                ultimate = g.selectButton.isPressed,
-                weapon = g.buttonNorth.isPressed,
+                jump = Held(Action.Jump),
+                attack = Held(Action.Attack),
+                special = Held(Action.Special),
+                shield = Held(Action.Shield),
+                grab = Held(Action.Grab),
+                smash = Held(Action.Smash),
+                ultimate = Held(Action.Ultimate),
+                weapon = Held(Action.Weapon),
                 tapJump = Settings.Current.tapJump && !g.dpad.up.isPressed,  // the stick jumps, the d-pad does not
             };
             if (g.dpad.left.isPressed) s.stick.x = -1.0f;

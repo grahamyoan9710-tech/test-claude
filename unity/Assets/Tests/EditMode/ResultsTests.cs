@@ -1,6 +1,7 @@
 using ClashHorizon.Core;
 using ClashHorizon.Game;
 using NUnit.Framework;
+using UnityEngine.InputSystem;
 
 namespace ClashHorizon.Tests
 {
@@ -63,8 +64,15 @@ namespace ClashHorizon.Tests
         public void Settings_RoundTripAndClampBadLines()
         {
             var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3 };
-            Assert.AreEqual(s.ToText(), Settings.FromText(s.ToText()).ToText());
-            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb1.left=65\ncpu_level=x\nshow_fps = 1\n");
+            s.keys[1][3] = Key.B;
+            s.pad[4, 1] = Controls.PadButton.Y;
+            var back = Settings.FromText(s.ToText());
+            Assert.AreEqual(s.ToText(), back.ToText());
+            Assert.AreEqual(Key.B, back.keys[1][3]);
+            Assert.AreEqual(Controls.PadButton.Y, back.pad[4, 1]);
+            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb2.jump=99999\ncpu_level=x\nshow_fps = 1\npad.jump=40\n");
+            Assert.AreEqual(Key.Comma, bad.keys[1][4]);  // no such key: the default
+            Assert.AreEqual(Controls.PadButton.Back, bad.pad[4, 0]);  // clamped
             Assert.AreEqual(5, bad.stocks);
             Assert.AreEqual(0, bad.musicVolume);
             Assert.AreEqual(5, bad.cpuLevel);  // unreadable: the default

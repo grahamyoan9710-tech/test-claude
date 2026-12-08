@@ -1,15 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using ClashHorizon.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace ClashHorizon.Game
 {
     // settings.cpp: the player's settings, key=value lines in clash_horizon.cfg as the old game's, in Unity's persistent
     // data folder. Fullscreen and the window's size are Unity's own: it remembers them, F11 included.
-    // shortcut: no key or pad bindings in the file yet; they join it with the Commandes tab.
+    // The key bindings are Unity's Key numbers (physical US positions), the pad's are PadButton numbers.
     public sealed class Settings
     {
         public int masterVolume = 80, musicVolume = 60, sfxVolume = 90;
@@ -20,12 +23,32 @@ namespace ClashHorizon.Game
         public int menuBg;    // the featured arena behind the quiet screens, the next one at each main menu
         public int padStyle;  // the pad buttons shown: 0 the pad's own, 1 Xbox, 2 PS4, 3 PS5 (Steam Input may hide a pad's kind)
 
+        // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon (above Current: it uses them)
+        public static readonly Key[][] kDefaultKeys =
+        {
+            new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.K, Key.L, Key.I, Key.O, Key.U, Key.E },
+            new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.Slash, Key.RightShift,
+                    Key.RightCtrl, Key.Semicolon, Key.Quote, Key.M },
+        };
+        // two buttons an action (Xbox names): X jumps, B attacks, A specials, a trigger shields, a bumper grabs, Back the ultimate, Y the weapon
+        static readonly Controls.PadButton[,] kDefaultPad =
+        {
+            { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { Controls.PadButton.X, 0 }, { Controls.PadButton.B, 0 }, { Controls.PadButton.A, 0 },
+            { Controls.PadButton.LT, Controls.PadButton.RT }, { Controls.PadButton.LB, Controls.PadButton.RB }, { 0, 0 },
+            { Controls.PadButton.Back, 0 }, { Controls.PadButton.Y, 0 },
+        };
+        public Key[][] keys = { (Key[])kDefaultKeys[0].Clone(), (Key[])kDefaultKeys[1].Clone() };
+        public Controls.PadButton[,] pad = (Controls.PadButton[,])kDefaultPad.Clone();
+        public void ResetKeys(int kb) => keys[kb] = (Key[])kDefaultKeys[kb].Clone();
+        public void ResetPad() => pad = (Controls.PadButton[,])kDefaultPad.Clone();
+
         public static Settings Current = new Settings();
         public static string FilePath => Path.Combine(Application.persistentDataPath, "clash_horizon.cfg");
         public float ShakeScale => screenShake * 0.5f;  // 0, 0.5, 1
 
         static int B(bool b) => b ? 1 : 0;
         static readonly (string key, int lo, int hi, Func<Settings, int> get, Action<Settings, int> set)[] kFields =
+        new (string key, int lo, int hi, Func<Settings, int> get, Action<Settings, int> set)[]
         {
             ("master_volume", 0, 100, s => s.masterVolume, (s, v) => s.masterVolume = v),
             ("music_volume", 0, 100, s => s.musicVolume, (s, v) => s.musicVolume = v),
@@ -42,7 +65,27 @@ namespace ClashHorizon.Game
             ("cpu_level", 1, Fighter.kMaxCpuLevel, s => s.cpuLevel, (s, v) => s.cpuLevel = v),
             ("menu_bg", 0, 2, s => s.menuBg, (s, v) => s.menuBg = v),
             ("pad_style", 0, 3, s => s.padStyle, (s, v) => s.padStyle = v),
-        };
+        }.Concat(Bindings()).ToArray();
+
+        // kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ...; a key Unity does not know is skipped
+        static IEnumerable<(string key, int lo, int hi, Func<Settings, int> get, Action<Settings, int> set)> Bindings()
+        {
+            string[] ids = { "left", "right", "up", "down", "jump", "attack", "special", "shield", "grab", "smash", "ultimate", "weapon" };
+            for (int kb = 0; kb < 2; ++kb)
+                for (int a = 0; a < ids.Length; ++a)
+                {
+                    int k = kb, i = a;
+                    yield return ($"kb{kb + 1}.{ids[a]}", 0, int.MaxValue, s => (int)s.keys[k][i],
+                                  (s, v) => { if (v != 0 && Enum.IsDefined(typeof(Key), v)) s.keys[k][i] = (Key)v; });
+                }
+            for (int a = 4; a < ids.Length; ++a)
+                for (int slot = 0; slot < 2; ++slot)
+                {
+                    int i = a, sl = slot;
+                    yield return ($"pad.{ids[a]}" + (slot == 1 ? ".2" : ""), 0, (int)Controls.PadButton.Back, s => (int)s.pad[i, sl],
+                                  (s, v) => s.pad[i, sl] = (Controls.PadButton)v);
+                }
+        }
 
         public string ToText()
         {

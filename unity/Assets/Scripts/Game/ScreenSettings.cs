@@ -10,8 +10,8 @@ namespace ClashHorizon.Game
 {
     // screen_settings.cpp « Prestige »: the settings, from the main menu and from the pause. The tabs on the left as on the main
     // menu, the drawer of rows on the night raised on the right; each change is applied and saved at once.
-    // shortcut: no GRAPHISMES tab (the Unity render has none of the old lighting, FSR or anti-aliasing) and no COMMANDES tab
-    // yet; it comes with the key and pad bindings in the save file.
+    // shortcut: no GRAPHISMES tab (the Unity render has none of the old lighting, FSR or anti-aliasing); COMMANDES shows the pad's
+    // eight buttons on a grid, not wired to a drawing of the pad, and rebinds only an action's first button. Add them if players ask.
     public sealed class SettingsScreen
     {
         enum Kind { Slider, Toggle, Select, Number, Button }
@@ -19,12 +19,13 @@ namespace ClashHorizon.Game
         const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 53;  // the drawer's column; a row is 52 and its hairline
         const FontKind B = FontKind.Body;
 
-        static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "JEU" };
+        static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "JEU", "COMMANDES" };
         static readonly string[] kTabSub =
         {
             "Le volume de tout le jeu, de la musique et des effets.",
             "L'écran, la résolution et ce qui s'affiche pendant les combats.",
             "Les règles par défaut des prochains combats.",
+            "Choisis le périphérique : seules ses touches s'affichent.",
         };
         static readonly string[] kYesNo = { "OUI", "NON" };
         // A row's key is tab * 10 + row.
@@ -69,9 +70,15 @@ namespace ClashHorizon.Game
                  "Haut fait sauter. Haut + attaque ou spéciale ensemble reste un coup vers le haut.", kYesNo),
                 ("Tout réinitialiser", "Paramètres", Kind.Button, "Remet tous les paramètres par défaut.", new[] { "RÉINITIALISER" }),
             },
+            Array.Empty<(string, string, Kind, string, string[])>(),  // COMMANDES has its own rows
         };
+        static readonly string[] kActions = { "Gauche", "Droite", "Haut", "Bas", "Saut", "Attaque", "Spéciale", "Bouclier", "Saisie", "Attaque smash", "Ultime", "Arme" };
+        static readonly string[] kDevices = { "CLAVIER 1", "CLAVIER 2", "MANETTE" }, kStyles = { "AUTO", "XBOX", "PS4", "PS5" },
+            kForced = { "Manette Xbox", "DualShock 4 · PS4", "DualSense · PS5" };
+        const string kReset = "RÉINITIALISER CE PÉRIPHÉRIQUE";
 
-        int tab, tabFrom, tabAt, row, frames, dragSlider = -1, soundTestAt = -1000;
+        int tab, tabFrom, tabAt, row, col, frames, dragSlider = -1, soundTestAt = -1000;
+        int device = -1, listen = -1;  // Commandes: the device shown (-1: the one the prompts follow), the action waiting for its key
 
         public SettingsScreen(int tab = 0) { this.tab = tabFrom = Math.Clamp(tab, 0, kTabs.Length - 1); }
 
@@ -216,7 +223,12 @@ namespace ClashHorizon.Game
         public bool Update(Controls.MenuNav nav)
         {
             ++frames;
-            int before = tab * 100 + row;
+            if (listen >= 0)  // waiting for a key or a button: nothing else moves
+            {
+                Listen();
+                return false;
+            }
+            int before = (((tab * 4 + device + 1) * 10) + row) * 2 + col;
             void Open(int t)
             {
                 if (t == tab) return;
@@ -228,6 +240,21 @@ namespace ClashHorizon.Game
             for (int i = 0; i < kTabs.Length; ++i)
                 if (Ui.Clicked(TabRect(i))) Open(i);
 
+            if (tab == 3) UpdateControls(nav);
+            else UpdateRows(nav);
+            if ((((tab * 4 + device + 1) * 10) + row) * 2 + col != before) Audio.Play(Sfx.MenuMove, 0.6f);
+
+            if (nav.back || Ui.Clicked(kClose))  // shortcut: no « Paramètres enregistrés » toast, there is no toast yet
+            {
+                Settings.Save();
+                Audio.Play(Sfx.MenuBack);
+                return true;
+            }
+            return false;
+        }
+
+        void UpdateRows(Controls.MenuNav nav)
+        {
             var rows = kRows[tab];
             if (nav.up) row = (row + rows.Length - 1) % rows.Length;
             if (nav.down) row = (row + 1) % rows.Length;
@@ -304,15 +331,114 @@ namespace ClashHorizon.Game
                         break;
                 }
             }
-            if (tab * 100 + row != before) Audio.Play(Sfx.MenuMove, 0.6f);
+        }
 
-            if (nav.back || Ui.Clicked(kClose))  // shortcut: no « Paramètres enregistrés » toast, there is no toast yet
+        // ---- Commandes: row 0 the devices; a keyboard's 12 actions on rows 1-6, a pad's 8 (Saut to Arme) on rows 2-5 under its
+        // style; the reset last ----
+        int Dev => device < 0 ? (Controls.PadPrompts() ? 2 : 0) : device;
+        int Rows => Dev < 2 ? 8 : 7;
+        int First => Dev < 2 ? 1 : 2;
+        int ActionAt(int r, int c) => (Dev < 2 ? 0 : 4) + (r - First) * 2 + c;
+        Rect Cell(int r, int c) => new Rect(kX + c * 364, (Dev < 2 ? 196 : 240) + (r - First) * 44, 328, 44);
+        static Rect DevChip(int i) => new Rect(kX + i * (676.0f / 3.0f + 8.0f), 118, 676.0f / 3.0f, 46);
+
+        void UpdateControls(Controls.MenuNav nav)
+        {
+            var s = Settings.Current;
+            int n = Rows;
+            row = Math.Min(row, n - 1);
+            if (nav.up) row = (row + n - 1) % n;
+            if (nav.down) row = (row + 1) % n;
+            bool grid = row >= First && row < n - 1;
+            int step = nav.left ? -1 : nav.right || nav.confirm ? 1 : 0;
+            if (step != 0)
             {
-                Settings.Save();
-                Audio.Play(Sfx.MenuBack);
-                return true;
+                if (row == 0) device = Wrap(Dev + step, 3);
+                else if (row == 1 && Dev == 2) SetStyle(Wrap(s.padStyle + step, kStyles.Length));
+                else if (grid) { if (nav.confirm) listen = ActionAt(row, col); else col ^= 1; }
+                else if (nav.confirm) Reset();
             }
-            return false;
+            for (int i = 0; i < 3; ++i)
+                if (Ui.Clicked(DevChip(i))) (device, row) = (i, 0);
+            n = Rows;
+            for (int r = First; r < n - 1; ++r)
+                for (int c = 0; c < 2; ++c)
+                {
+                    if (Ui.Hovered(Cell(r, c)) && Ui.MouseMoved) (row, col) = (r, c);
+                    if (Ui.Clicked(Cell(r, c))) (row, col, listen) = (r, c, ActionAt(r, c));
+                }
+            if (Dev == 2)
+                for (int k = 0; k < kStyles.Length; ++k)
+                    if (Ui.Clicked(TogSeg(kStyles, 197, k)))
+                    {
+                        row = 1;
+                        SetStyle(k);
+                    }
+            if (Ui.Clicked(BtnRect(kReset, 600)))
+            {
+                row = n - 1;
+                Reset();
+            }
+        }
+        void SetStyle(int k)
+        {
+            Settings.Current.padStyle = k;
+            Settings.Save();
+            Audio.Play(Sfx.MenuMove, 0.8f);
+        }
+        void Reset()
+        {
+            if (Dev < 2) Settings.Current.ResetKeys(Dev);
+            else Settings.Current.ResetPad();
+            Settings.Save();
+            Audio.Play(Sfx.MenuSelect);
+        }
+
+        // The key or button pressed goes to the waiting action; one already taken (on either keyboard, or on the pad) gets the old one.
+        void Listen()
+        {
+            var s = Settings.Current;
+            var kb = Keyboard.current;
+            int dev = Dev;
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (dev == 2 && Controls.PadAnyPressed(Controls.PadButton.Start)))
+            {
+                listen = -1;
+                Audio.Play(Sfx.MenuBack);
+                return;
+            }
+            if (dev < 2)
+            {
+                if (kb == null) return;
+                foreach (var k in kb.allKeys)
+                {
+                    if (!k.wasPressedThisFrame || k.keyCode is Key.F1 or Key.F11 or Key.Enter or Key.NumpadEnter) continue;  // they keep their own use
+                    Key old = s.keys[dev][listen];
+                    for (int d = 0; d < 2; ++d)
+                        for (int a = 0; a < s.keys[d].Length; ++a)
+                            if (s.keys[d][a] == k.keyCode) s.keys[d][a] = old;
+                    s.keys[dev][listen] = k.keyCode;
+                    Bound();
+                    return;
+                }
+            }
+            else
+                for (var b = Controls.PadButton.A; b <= Controls.PadButton.Back; ++b)
+                {
+                    if (!Controls.PadAnyPressed(b)) continue;
+                    var old = s.pad[listen, 0];
+                    for (int a = 0; a < s.pad.GetLength(0); ++a)
+                        for (int sl = 0; sl < 2; ++sl)
+                            if (s.pad[a, sl] == b) s.pad[a, sl] = old;
+                    s.pad[listen, 0] = b;
+                    Bound();
+                    return;
+                }
+        }
+        void Bound()
+        {
+            listen = -1;
+            Settings.Save();
+            Audio.Play(Sfx.MenuSelect);
         }
 
         // ---- Drawing ----
@@ -337,6 +463,7 @@ namespace ClashHorizon.Game
                 Ui.Caps(opts[k], g.x + (g.width - Ui.CapsWidth(opts[k], 10, 0.1f) - 1.0f) * 0.5f, cy, 10, 0.1f, Rl.WithAlpha(ink, a));
             }
         }
+        static void Ring(Rect r) => Rl.DrawRectangleLinesEx(r.x - 3, r.y - 3, r.width + 6, r.height + 6, 2.0f, Ui.kBlue);  // the focus, as on « Règles »
         static void Button(Rect b, string label, float a)
         {
             if (Ui.Hovered(b)) Rl.DrawRectangleRec(b.x, b.y, b.width, b.height, Rl.WithAlpha(Ui.kSilver, 0.08f * a));
@@ -418,8 +545,16 @@ namespace ClashHorizon.Game
             Hair(kClose, 1.0f);
             Ui.DrawIcon(Icon.Close, kClose.center, 18, Ui.kSilver, 1.8f);
 
-            // The rows, as in « Règles & mode »
             float a0 = InR(0.18f);
+            if (tab == 3)
+            {
+                Rl.PushMatrix(Matrix4x4.Translate(new Vector3(40.0f * (1.0f - a0), 0, 0)));
+                DrawControls(a0);
+                Rl.PopMatrix();
+                return;
+            }
+
+            // The rows, as in « Règles & mode »
             var rows = kRows[tab];
             Rl.PushMatrix(Matrix4x4.Translate(new Vector3(40.0f * (1.0f - a0), 0, 0)));
             for (int r = 0; r < rows.Length; ++r)
@@ -504,6 +639,87 @@ namespace ClashHorizon.Game
                 DrawText(line, hx, y + 1.68f, 14, Rl.WithAlpha(Ui.kMist, a), B);
                 y += 20.3f;
             }
+        }
+
+        // Commandes: the device first, then only its keys, then the reset (or the key being waited for)
+        void DrawControls(float a)
+        {
+            var s = Settings.Current;
+            int dev = Dev, n = Rows;
+            for (int i = 0; i < 3; ++i)
+            {
+                var r = DevChip(i);
+                bool on = i == dev;
+                if (on) Rl.DrawRectangleRec(r.x, r.y, r.width, r.height, Rl.WithAlpha(Ui.kSilver, a));
+                else Hair(r, a);
+                Color32 ink = on ? Ui.kNight : Ui.Hovered(r) ? Ui.kSilver : Ui.kMist;
+                Ui.Caps(kDevices[i], r.x + (r.width - Ui.CapsWidth(kDevices[i], 11, 0.12f) - 1.32f) * 0.5f, r.y + 23, 11, 0.12f, Rl.WithAlpha(ink, a));
+                if (on && row == 0 && listen < 0) Ring(r);
+            }
+            var fam = Controls.PromptFamily();
+            if (dev == 2)  // the pad: detected or forced, and the style of its buttons
+            {
+                bool any = Gamepad.all.Count > 0;
+                string tag = s.padStyle > 0 ? "AFFICHAGE FORCÉ" : any ? "DÉTECTÉE" : "AUCUNE MANETTE";
+                string name = s.padStyle > 0 ? kForced[s.padStyle - 1] : any ? Gamepad.all[0].displayName : "Branche-la : le jeu la reconnaît";
+                Ui.Caps(tag, kX, 197, 10, 0.24f, Rl.WithAlpha(any || s.padStyle > 0 ? Ui.kBlue : Ui.kMist, a));
+                DrawText(name, kX + Ui.CapsWidth(tag, 10, 0.24f) + 2.4f + 10, CapsY(197, 14, B), 14, Rl.WithAlpha(Ui.kSilver, a), B);
+                Toggle(kStyles, s.padStyle, 197, a);
+                if (row == 1 && listen < 0) Ring(new Rect(kR - TogWidth(kStyles), 180, TogWidth(kStyles), 34));
+            }
+            for (int r = First; r < n - 1; ++r)  // each action with its key or button, on two columns
+                for (int c = 0; c < 2; ++c)
+                {
+                    int act = ActionAt(r, c);
+                    var k = Cell(r, c);
+                    bool on = (row == r && col == c && listen < 0) || listen == act;
+                    if (on) Rl.DrawRectangleRec(k.x, k.y, k.width, k.height, Rl.WithAlpha(kRim, 0.045f * a));
+                    Rl.DrawRectangleRec(k.x, k.yMax - 1, k.width, 1, on ? Rl.WithAlpha(Ui.kBlue, a) : Rl.WithAlpha(kRim, 0.12f * a));
+                    float cy = k.y + 22;
+                    DrawText(kActions[act], k.x, CapsY(cy, 15, B), 15, Rl.WithAlpha(on ? kWhite : Ui.kMist, a), B);
+                    var b = dev == 2 && listen != act ? s.pad[act, 0] : Controls.PadButton.None;
+                    if (b != Controls.PadButton.None) Ui.PadGlyph(b, k.xMax - Ui.PadGlyphWidth(b, 30, fam), cy - 15, 30, fam);
+                    else
+                    {
+                        string key = listen == act ? "…" : dev < 2 ? Controls.KeyName(s.keys[dev][act]).ToUpperInvariant() : "—";
+                        Ui.PKey(key, Controls.PadButton.None, k.xMax - Ui.PKeyWidth(key, Controls.PadButton.None, 30), cy - 15, 30, false, a);
+                    }
+                }
+            if (dev < 2)
+            {
+                string note = "Attaque + Spéciale = smash · Bas, Bas-avant, Avant + Attaque = smash avant chargé · Bas, Haut + Attaque = smash haut chargé.";
+                if (dev == 1) note += " Le pavé numérique marche aussi (0 à 7).";
+                float y = 476;
+                foreach (string line in MatchScreen.Wrap(note, kR - kX, 13, B))
+                {
+                    DrawText(line, kX, y, 13, Rl.WithAlpha(Ui.kDim, a), B);
+                    y += 19.0f;
+                }
+            }
+
+            if (listen >= 0)  // the silver banner: the action, and what to press
+            {
+                const float x0 = kX, y0 = 596;
+                Rl.Quad(new Vector2(x0 + 10, y0), new Vector2(kR, y0), new Vector2(kR - 10, y0 + 44), new Vector2(x0, y0 + 44), Ui.kSilver);
+                float x = x0 + 22;
+                x += Ui.Caps(kActions[listen].ToUpperInvariant(), x, y0 + 22, 11, 0.2f, Ui.kNight) + 12;
+                string msg = dev == 2 ? "Appuie sur un bouton de la manette · START annule · déjà pris : les deux actions s'échangent"
+                                      : "Appuie sur une touche du clavier · ÉCHAP annule · déjà prise : les deux actions s'échangent";
+                var lines = MatchScreen.Wrap(msg, kR - 22 - x, 13, B);
+                float ty = y0 + 22 - lines.Count * 15.74f * 0.5f;
+                foreach (string line in lines)
+                {
+                    DrawText(line, x, ty, 13, Ui.kNight, B);
+                    ty += 15.74f;
+                }
+                return;
+            }
+            var rb = BtnRect(kReset, 600);
+            Button(rb, kReset, a);
+            if (row == n - 1) Ring(rb);
+            // shortcut: no hints of what a pad button can do, the old game lists them under the chosen one; add them with the pad drawing
+            DrawText(dev == 2 ? "Choisis une action, puis appuie sur son nouveau bouton." : "Choisis une action, puis appuie sur sa nouvelle touche.",
+                     kX, CapsY(617, 13, B), 13, Rl.WithAlpha(Ui.kMist, a), B);
         }
     }
 }
