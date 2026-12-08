@@ -162,8 +162,8 @@ def hit(N=12, S=256):
             p = (f - 1) / 3
             B.put(ring(S, S, c, 26 + 60 * eo(p), 4.5 * (1 - p) + 0.6, sy=0.8), (0.92,) * 3, 1 - 0.4 * p)
         # crescent swoosh across the impact, bulging forward, thick at its head
-        if 1 <= f <= 10:
-            p = max(0, (f - 3) / 7)
+        if 1 <= f <= 8:
+            p = max(0, (f - 2) / 6)
             R, ox = 92, c[0] - 92 + 10 * eo(p)
             th = np.linspace(-1.05, 0.95, 48)
             s = np.linspace(0, 1, 48)
@@ -172,7 +172,7 @@ def hit(N=12, S=256):
             hw = 21 * prof * (1 - 0.45 * p) * (0.85 if f == 1 else 1.0)
             body = stroke(S, S, pts, hw) * erode(arcn, p ** 1.2)
             B.put(body, (1, 1, 1))
-            K.put(stroke(S, S, pts, hw * 0.42) * erode(arcn, min(1, p ** 1.2 + 0.15)), (1, 1, 1))
+            K.put(stroke(S, S, pts, hw * 0.24) * erode(arcn, min(1, p ** 1.2 + 0.25)), (1, 1, 1))
             if 2 <= f <= 7:  # a thin echo arc trailing behind it
                 q = (f - 2) / 5
                 th2 = np.linspace(-0.9, 0.8, 40)
@@ -200,13 +200,13 @@ def hit(N=12, S=256):
             B.put(stroke(S, S, pts, [0, ww, 0.3]), (1, 1, 1))
             K.put(stroke(S, S, pts, [0, ww * 0.45, 0.1]), (1, 1, 1))
         # contact flash + star flare
-        if f <= 3:
-            k = [1.0, 0.78, 0.5, 0.24][f]
-            B.put(star(S, S, c, 126 * k, 76 * k, 16 * k), (1, 1, 1))
-            K.put(star(S, S, c, 108 * k, 60 * k, 7.5 * k), (1, 1, 1))
-            if f <= 1:
-                B.put(disc(S, S, c, 32 - 12 * f), (1, 1, 1))
-                K.put(disc(S, S, c, 22 - 10 * f), (1, 1, 1))
+        if f <= 1:  # 2 sheet frames: the white-out must not hide the fighters
+            k = [1.0, 0.55][f]
+            B.put(star(S, S, c, 84 * k, 50 * k, 11 * k), (1, 1, 1))
+            K.put(star(S, S, c, 72 * k, 40 * k, 5 * k), (1, 1, 1))
+            if f == 0:
+                B.put(disc(S, S, c, 16), (1, 1, 1))
+                K.put(disc(S, S, c, 11), (1, 1, 1))
         yield B.rgba(), K.rgba()
 
 
@@ -269,8 +269,8 @@ def tbolt(N=8, S=128):
                 a = gb.uniform(-math.pi, math.pi)
                 L = gb.uniform(34, 56)
                 pts = bolt((S / 2 - L * math.cos(a), S / 2 - L * math.sin(a)), (S / 2 + L * math.cos(a), S / 2 + L * math.sin(a)), gb, jag=0.3)
-                B.put(stroke(S, S, pts, [2.6 * k + 0.4] * len(pts)), (1, 1, 1))
-                K.put(stroke(S, S, pts, [1.0 * k + 0.2] * len(pts)), (1, 1, 1))
+                B.put(stroke(S, S, pts, [4.0 * k + 0.6] * len(pts)), (1, 1, 1))
+                K.put(stroke(S, S, pts, [1.6 * k + 0.3] * len(pts)), (1, 1, 1))
         yield B.rgba(), K.rgba()
 
 
@@ -292,10 +292,11 @@ def ko(N=24, W=512, H=720):
         live = (s >= 0) & (hw > 0.5)
         ero = erode(vnoise(H, W, 18, 40, 77), fade * 1.1) if fade > 0 else 1.0
         base_cut = np.clip((s - fade * 0.9) * 60 + 0.5, 0, 1) if fade > 0 else 1.0  # it leaves the blast line first
-        body = np.where(live, np.clip(v * hw * 0.9 + 0.5, 0, 1), 0) * ero * base_cut
+        q = min(1.0, max(0.0, (f - 2) / 10))  # core thinning: full at f2, a line by f12
+        body = np.where(live, np.clip(v * hw * 0.9 + 0.5, 0, 1), 0) * ero * base_cut * erode(streak, 0.55 * q)
         B.put(body, (0.62,) * 3)
-        B.put(np.where(live, np.clip((v - 0.28) * hw * 0.9 + 0.5, 0, 1), 0) * ero * base_cut, (1, 1, 1))
-        K.put(np.where(live, np.clip((v - 0.62) * hw * 1.1 + 0.5, 0, 1), 0) * ero * base_cut, (1, 1, 1))
+        B.put(np.where(live, np.clip((v - 0.28 - 0.5 * q) * hw * 0.9 + 0.5, 0, 1), 0) * ero * base_cut, (1, 1, 1))
+        K.put(np.where(live, np.clip((v - 0.62 - 0.33 * q) * hw * 1.1 + 0.5, 0, 1), 0) * ero * base_cut, (1, 1, 1))
         # lightning strands winding along the beam
         if 1 <= f <= 17:
             gb = np.random.default_rng(600 + f // 2)

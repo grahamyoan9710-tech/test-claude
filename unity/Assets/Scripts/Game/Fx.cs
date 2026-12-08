@@ -105,7 +105,7 @@ namespace ClashHorizon.Game
         {
             if (FxArt.InfoOf("pfx_hb_hit") == null) return false;
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
-            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f), size = 0.45f + 0.3f * Minf(heavy, 1.4f), rot = MathF.Atan2(dir.y, dir.x);
+            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f), size = 0.34f + 0.24f * Minf(heavy, 1.4f), rot = MathF.Atan2(dir.y, dir.x);
             PlayFx("pfx_hb_hit", pos, size, rot, false, tint);
             PlayFx("pfx_hb_hit_core", pos, size, rot);
             return true;
