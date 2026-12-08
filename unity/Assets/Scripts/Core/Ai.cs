@@ -13,9 +13,13 @@ namespace ClashHorizon.Core
 
         public CpuBrain(int level = 5, uint seed = 1)
         {
+            SetLevel(level);
+            rng_ = new Rng(seed * 2654435761u + 7u);
+        }
+        public void SetLevel(int level)
+        {
             level_ = Math.Clamp(level, 1, Fighter.kMaxCpuLevel);
             skill_ = Math.Clamp(level, 1, 9) / 9.0f;  // level 10 plays like 9 (its double damage is the match's)
-            rng_ = new Rng(seed * 2654435761u + 7u);
         }
 
         // Training dummy: kDummyCpu plays, the others stand, jump or shield

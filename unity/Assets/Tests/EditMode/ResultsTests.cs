@@ -36,6 +36,9 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { confirm = true }));
             Assert.AreEqual(new[] { 1, 0 }, fighters);
             Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(fighters, 1, false, 2).Update(new Controls.MenuNav { back = true }));
+            var flip = new CharSelectScreen(fighters, 1, false, 2);
+            flip.Update(new Controls.MenuNav { down = true });  // the CPU becomes J2
+            Assert.AreEqual(2, flip.Humans);
 
             var pick = new StageSelectScreen(Stage.List().Count - 1, false);
             pick.Update(new Controls.MenuNav { right = true });  // the last arena -> "?"

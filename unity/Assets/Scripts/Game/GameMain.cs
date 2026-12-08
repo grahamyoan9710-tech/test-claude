@@ -162,7 +162,7 @@ namespace ClashHorizon.Game
             {
                 var r = css.Update(Controls.ReadMenuNav());
                 if (r == CharSelectScreen.Result.Back) (css, main) = (null, Menu());
-                if (r == CharSelectScreen.Result.Next) (css, pick) = (null, new StageSelectScreen(Math.Max(stage, 0), false));
+                if (r == CharSelectScreen.Result.Next) (humans, css, pick) = (css.Humans, null, new StageSelectScreen(Math.Max(stage, 0), false));
             }
             else if (pick != null)
             {

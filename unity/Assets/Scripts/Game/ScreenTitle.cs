@@ -297,13 +297,10 @@ namespace ClashHorizon.Game
                 var it = kItems[i];
                 var r = ItemRect(i, sel);
                 float a = In(0.06f + 0.06f * i, 0.34f), ox2 = -56.0f * (1.0f - a);
-                string num = (i + 1).ToString("00");
                 bool chosen = i == sel, hover = !chosen && Ui.Hovered(r);
                 float size = chosen ? 170.0f : 92.0f, box = 0.84f * size, bottom = r.y + box;
                 Color32 dim = it.ready ? Ui.kMist : Ui.kDim;
                 float x = 56.0f + ox2;
-                Ui.Caps(num, x, bottom - (chosen ? 24 : 10) - 14.14f + 0.534f * 13, 13, 0.16f, Rl.WithAlpha(chosen ? Ui.kBlue : dim, a));
-                x += Ui.CapsWidth(num, 13, 0.16f) + 2.08f + 16.0f;
                 float lx = x;
                 if (chosen)
                 {
@@ -316,7 +313,7 @@ namespace ClashHorizon.Game
                     }
                     float m = Ui.Seg(re, 0.18f, 0.58f), mh = 126.0f * m, my = r.y + 4 + 126.0f;  // the cyan mark, growing up
                     Rl.Quad(V(22 + Ui.kLean * mh, my - mh), V(32 + Ui.kLean * mh, my - mh), V(32, my), V(22, my), Ui.kBlue);
-                    DrawText(it.desc, 104 + ox2, r.y + 160, 16, Rl.WithAlpha(Ui.kSilver, a), B);
+                    DrawText(it.desc, 56 + ox2, r.y + 160, 16, Rl.WithAlpha(Ui.kSilver, a), B);
                 }
                 else
                     Ui.BigHollow(it.label, lx, r.y, size, Ui.Face.Cond, 1.5f, Rl.WithAlpha(hover ? Ui.kSilver : dim, a));

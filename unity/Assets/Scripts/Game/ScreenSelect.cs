@@ -21,19 +21,22 @@ namespace ClashHorizon.Game
         const float kTile = 80, kTileH = 96, kTileGap = 8;
         public readonly int[] fighters;  // edited in place
         public int picking;              // the side choosing (0, 1), 2 when both are chosen; two players: see locked
-        readonly int humans, shipped;
-        readonly bool training, both;    // both: two players pick at the same time
+        readonly int shipped;
+        readonly bool training;
+        bool cpu1;                       // the right side is the CPU (HAUT / BAS or a click on its plate flips it, like menus.cpp's type)
+        bool both => !training && !cpu1;  // two players pick at the same time
+        public int Humans => both ? 2 : 1;
         readonly bool[] locked = new bool[2];
         int frames;
         readonly int[] pickAt = new int[2];
+        readonly Controls.MenuNav[] ports = new Controls.MenuNav[2];  // ReadPortNav runs once a frame
 
         public CharSelectScreen(int[] fighters, int humans, bool training, int shipped)
         {
             this.fighters = fighters;
-            this.humans = Math.Max(1, humans);
             this.training = training;
             this.shipped = shipped;
-            both = !training && this.humans >= 2;
+            cpu1 = humans < 2;
         }
 
         // The middle of the column between the blades at height y: it leans with them.
@@ -61,7 +64,7 @@ namespace ClashHorizon.Game
                            Bar(d.jumpVel * d.jumpVel / (2.0f * d.gravity), 170.0f, 215.0f), Bar(d.airSpeed, 4.5f, 6.0f) };
         }
 
-        bool Cpu(int col) => !training && col >= humans;
+        bool Cpu(int col) => !training && col == 1 && cpu1;
         string Who(int col) => training ? (col == 0 ? "J1" : "CIBLE") : Cpu(col) ? "CPU" : $"J{col + 1}";
         string How(int col) => training && col == 1 ? "MANNEQUIN · RÉGLABLE EN PAUSE"
             : Cpu(col) ? (Settings.Current.cpuLevel >= Fighter.kMaxCpuLevel ? "IA · NIVEAU 10 X2" : "IA · NIVEAU " + Settings.Current.cpuLevel)
@@ -70,6 +73,20 @@ namespace ClashHorizon.Game
         CharacterDef Def(int col) => fighters[col] < shipped ? Roster.All()[fighters[col]] : null;  // null: at random
         bool Choosing(int col) => both ? !locked[col] : picking == col;
         bool Ready => both ? locked[0] && locked[1] : picking >= 2;
+
+        // Player <-> CPU on the right side; who already chose keeps his pick.
+        void Flip()
+        {
+            if (both) picking = locked[0] ? 1 : 0;
+            else (locked[0], locked[1]) = (picking > 0, false);
+            cpu1 = !cpu1;
+            Audio.Play(Sfx.MenuMove);
+        }
+        static URect PlateRect(int col, string who, string how, float dy)
+        {
+            float whoW = Ui.CapsWidth(who, 12, 0.08f) + 0.96f, w = 30.0f + whoW + Ui.CapsWidth(how, 11, 0.2f) + 2.2f;
+            return new URect(col == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
+        }
 
         void Pick(int col, int fighter)
         {
@@ -82,14 +99,22 @@ namespace ClashHorizon.Game
         public Result Update(Controls.MenuNav nav)
         {
             ++frames;
-            bool ready = Ready;
             int n = shipped + 1;
+            bool flip = !training && (Ui.Clicked(PlateRect(1, Who(1), How(1), 0)) || (!both && picking < 2 && (nav.up || nav.down)));
+            for (int col = 0; col < 2 && both && !flip; ++col)
+            {
+                var p = Controls.ReadPortNav(col);
+                flip = (p.up || p.down) && !locked[col];
+                if (!flip) ports[col] = p;
+            }
+            if (flip) { Flip(); return Result.Stay; }
+            bool ready = Ready;
             if (both)
             {
                 nav.confirm = nav.back = false;  // each one's own keys; Entrée or Start still go
                 for (int col = 0; col < 2; ++col)
                 {
-                    var p = Controls.ReadPortNav(col);
+                    var p = ports[col];
                     if (!locked[col] && (p.left || p.right)) Pick(col, (fighters[col] + (p.left ? n - 1 : 1)) % n);
                     if (p.confirm && ready) nav.confirm = true;
                     else if (p.confirm && !locked[col]) { locked[col] = true; Audio.Play(Sfx.MenuSelect, 0.7f); }
@@ -161,12 +186,17 @@ namespace ClashHorizon.Game
                 {
                     float a = Up(0.3f), dy = 12.0f * (1.0f - a);
                     string who = Who(col), how = How(col);
-                    float whoW = Ui.CapsWidth(who, 12, 0.08f) + 0.96f, w = 30.0f + whoW + Ui.CapsWidth(how, 11, 0.2f) + 2.2f;
-                    var c = new URect(L ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
+                    float whoW = Ui.CapsWidth(who, 12, 0.08f) + 0.96f;
+                    var c = PlateRect(col, who, how, dy);
                     Rl.DrawRectangleRec(c.x, c.y, c.width, c.height, Rl.WithAlpha(Ui.kNight, a));
                     Ui.Caps(who, L ? c.x + 10 : c.xMax - 10 - whoW, c.y + 14, 12, 0.08f, Rl.WithAlpha(Mark(col), a));
                     Ui.Caps(how, L ? c.x + 20 + whoW : c.x + 10, c.y + 14, 11, 0.2f, Rl.WithAlpha(Ui.kSilver, a));
                     if (Choosing(col)) Rl.DrawRectangleLinesEx(c.x - 3, c.y - 3, c.width + 6, c.height + 6, 2.0f, Ui.kBlue);
+                    if (!L && !training)  // how to flip it, under its plate
+                    {
+                        const string kFlip = "HAUT / BAS · JOUEUR OU CPU";
+                        Ui.Caps(kFlip, c.xMax - Ui.CapsWidth(kFlip, 10, 0.2f) - 2, c.yMax + 14, 10, 0.2f, Rl.WithAlpha(Ui.kSilver, (Ui.Hovered(c) ? 1.0f : 0.6f) * a));
+                    }
                 }
                 // his number and martial art on his colour, his name on a night plate cut like the blade, his weapons
                 string nick = d != null ? Nick(d) : "ALÉATOIRE";

@@ -10,13 +10,13 @@ namespace ClashHorizon.Game
     // match_pause.cpp: the pause, its training settings and the move list.
     public sealed partial class MatchScreen
     {
-        enum PauseItem { Resume, Moves, Reset, Dummy, InfiniteUlt, ZeroPercent, Fight, Boxes, Weapon, Options, Quit }
+        enum PauseItem { Resume, Moves, Reset, TrainSettings, Dummy, CpuLevel, InfiniteUlt, ZeroPercent, Fight, Boxes, Weapon, Back, Options, Quit }
         sealed class KitText { public string combo, ultName, ultDesc; public string[] skills; }
 
         const FontKind kT = FontKind.Title, kU = FontKind.Ui, kB = FontKind.Body;
         static readonly URect kPanel = new URect(440, 48, 580, 616);
 
-        bool paused, quitAsk, debug;
+        bool paused, quitAsk, debug, trainPage;  // trainPage: « PARAMÈTRES D'ENTRAÎNEMENT » is open
         int pauseAnim, pauseSel, pausedBy = -1, listTab, keysDevice, dropSlot;
         readonly InputState[] heldIn = new InputState[4];  // buttons held since the pause: released until let go
         readonly bool[] padLost = new bool[4];
@@ -104,7 +104,7 @@ namespace ClashHorizon.Game
             float x0 = 64 + Ui.CapsWidth("TOUCHES", 11, 0.24f) + 12, w0 = Common.TextWidth(l0, 15, kT) + 24, w1 = Common.TextWidth(l1, 15, kT) + 24;
             return k == 0 ? new URect(x0, 674, w0, 30) : new URect(x0 + w0 + 2, 674, w1, 30);
         }
-        static bool IsSetting(PauseItem k) => k == PauseItem.Dummy || k == PauseItem.InfiniteUlt || k == PauseItem.ZeroPercent ||
+        static bool IsSetting(PauseItem k) => k == PauseItem.Dummy || k == PauseItem.CpuLevel || k == PauseItem.InfiniteUlt || k == PauseItem.ZeroPercent ||
                                               k == PauseItem.Fight || k == PauseItem.Boxes || k == PauseItem.Weapon;
         static string KeyLabel(int dev, Controls.Action a) => Controls.KeyName(Controls.KeyFor(dev, a));
 
@@ -118,24 +118,39 @@ namespace ClashHorizon.Game
 
         List<(PauseItem kind, string text)> PauseItems()
         {
-            var items = new List<(PauseItem kind, string text)> { (PauseItem.Resume, "REPRENDRE"), (PauseItem.Moves, "LISTE DES COUPS") };
-            if (Training)
+            var items = new List<(PauseItem kind, string text)>();
+            if (Training && trainPage)  // the training settings on their own page, so the pause stays short
             {
                 int dummy = -1;
                 foreach (var f in m.fighters) if (f.cpu) dummy = f.id;  // the last CPU
                 string OnOff(bool b) => b ? "OUI" : "NON";
                 Fighter me = m.fighters[0];
-                items.Add((PauseItem.Reset, "RÉINITIALISER LES POSITIONS"));
                 items.Add((PauseItem.Dummy, "MANNEQUIN : " + (dummy >= 0 ? DummyName(brains[dummy], m.fighters[dummy].cpuLevel) : "-")));
+                items.Add((PauseItem.CpuLevel, "NIVEAU DU CPU : " + (dummy >= 0 ? m.fighters[dummy].cpuLevel : Settings.Current.cpuLevel)));
                 items.Add((PauseItem.InfiniteUlt, "ULTI INFINIE : " + OnOff(m.trainInfiniteUlt)));
                 items.Add((PauseItem.ZeroPercent, "RESTER À 0 % : " + OnOff(m.trainZeroPercent)));
                 items.Add((PauseItem.Fight, "MODE COMBAT (3 VIES) : " + OnOff(m.trainFight)));
                 items.Add((PauseItem.Boxes, "ZONES DE COUP : " + OnOff(debug)));
                 items.Add((PauseItem.Weapon, ("ARME " + ((dropSlot & 1) + 1) + "/2 : " + me.def.weapons[dropSlot & 1].name).ToUpperInvariant()));
+                items.Add((PauseItem.Back, "RETOUR"));
+                return items;
+            }
+            items.Add((PauseItem.Resume, "REPRENDRE"));
+            items.Add((PauseItem.Moves, "LISTE DES COUPS"));
+            if (Training)
+            {
+                items.Add((PauseItem.Reset, "RÉINITIALISER LES POSITIONS"));
+                items.Add((PauseItem.TrainSettings, "PARAMÈTRES D'ENTRAÎNEMENT"));
             }
             items.Add((PauseItem.Options, "OPTIONS"));
             items.Add((PauseItem.Quit, quitAsk ? "VRAIMENT QUITTER ?" : Training ? "QUITTER L'ENTRAÎNEMENT" : "QUITTER LE COMBAT"));
             return items;
+        }
+
+        void TrainPage(bool open)
+        {
+            trainPage = open;
+            pauseSel = open ? 0 : PauseItems().FindIndex(it => it.kind == PauseItem.TrainSettings);
         }
 
         // The fighter whose move list shows: whoever paused, else the first player.
@@ -152,6 +167,7 @@ namespace ClashHorizon.Game
             pauseAnim = 0;
             pauseSel = 0;
             quitAsk = false;
+            trainPage = false;
             pausedBy = port;
             Fighter f = ListFighter();
             listTab = f.weapon + 1;
@@ -218,6 +234,7 @@ namespace ClashHorizon.Game
                 if (IsSetting(items[i].kind)) clickSide = mx < r.x + 50 ? -1 : mx > r.x + r.width - 50 ? 1 : 0;
             }
             if (pauseSel != before) { Audio.Play(Sfx.MenuMove); quitAsk = false; }
+            if (trainPage && (nav.back || Controls.PadAnyPressed(Controls.PadButton.B))) { TrainPage(false); Audio.Play(Sfx.MenuBack); return Result.Running; }
             bool unpause = Controls.PadAnyPressed(Controls.PadButton.B);
             foreach (var f in m.fighters) if (!f.cpu && Controls.PortPausePressed(f.port)) unpause = true;
             if (unpause) { Resume(); Audio.Play(Sfx.MenuBack); return Result.Running; }
@@ -239,6 +256,16 @@ namespace ClashHorizon.Game
                     case PauseItem.Dummy:
                         foreach (var b in brains) b.SetDummy((b.Dummy() + (left ? -1 : 1) + CpuBrain.kDummyCount) % CpuBrain.kDummyCount);
                         break;
+                    case PauseItem.CpuLevel:
+                    {
+                        int lv = Settings.Current.cpuLevel;
+                        foreach (var f in m.fighters) if (f.cpu) lv = f.cpuLevel;  // the level shown: the last CPU's
+                        lv = 1 + (lv - 1 + (left ? -1 : 1) + Fighter.kMaxCpuLevel) % Fighter.kMaxCpuLevel;
+                        Settings.Current.cpuLevel = lv;  // the same level as OPTIONS', kept for the next CPU
+                        Settings.Save();
+                        foreach (var f in m.fighters) if (f.cpu) { f.cpuLevel = lv; brains[f.id].SetLevel(lv); }
+                        break;
+                    }
                     case PauseItem.InfiniteUlt: m.trainInfiniteUlt = !m.trainInfiniteUlt; break;
                     case PauseItem.ZeroPercent: m.trainZeroPercent = !m.trainZeroPercent; break;
                     case PauseItem.Fight: m.SetTrainFight(!m.trainFight); break;
@@ -255,6 +282,8 @@ namespace ClashHorizon.Game
                 case PauseItem.Resume: Resume(); break;
                 case PauseItem.Moves: listTab = (listTab + 1) % 3; break;
                 case PauseItem.Reset: m.ResetPositions(); Resume(); break;
+                case PauseItem.TrainSettings: TrainPage(true); break;
+                case PauseItem.Back: TrainPage(false); break;
                 case PauseItem.Weapon:
                     if (((m.fighters[0].weapons >> (dropSlot & 1)) & 1) != 0) m.LoseWeapon(m.fighters[0]);
                     m.DropWeaponFor(0, dropSlot & 1);
