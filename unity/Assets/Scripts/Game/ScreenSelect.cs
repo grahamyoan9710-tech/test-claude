@@ -123,7 +123,8 @@ namespace ClashHorizon.Game
                 }
             }
             else if (picking < 2 && (nav.left || nav.right)) Pick(picking, (fighters[picking] + (nav.left ? n - 1 : 1)) % n);
-            int mc = both ? Array.IndexOf(locked, false) : picking;  // the mouse picks for the first one still choosing
+            // a pad's ring picks for its own port; the mouse picks for the first one still choosing
+            int own = Ui.PointerOwner, mc = !both ? picking : own is 0 or 1 ? (locked[own] ? -1 : own) : Array.IndexOf(locked, false);
             for (int i = 0; i < n; ++i)
             {
                 if (mc < 0 || mc >= 2 || !Ui.Hovered(TileRect(i))) continue;

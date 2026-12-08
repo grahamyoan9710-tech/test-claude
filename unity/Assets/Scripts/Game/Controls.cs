@@ -137,7 +137,8 @@ namespace ClashHorizon.Game
         // pad i's stick (with some hysteresis) or d-pad into dir, A / B / Start into nav
         static void PadNav(Gamepad g, int i, bool[] dir, ref MenuNav nav)
         {
-            Vector2 l = g.leftStick.ReadUnprocessedValue();
+            bool ring = Ui.RingOn(i);  // the stick moves pad i's cursor ring and A clicks at it (Ui.NewFrame)
+            Vector2 l = ring ? Vector2.zero : g.leftStick.ReadUnprocessedValue();
             Vec2 st = Deadzone(l.x, -l.y, 0.22f);
             bool horizontal = MathF.Abs(st.x) > MathF.Abs(st.y);
             for (int k = 0; k < 4; ++k)
@@ -147,7 +148,7 @@ namespace ClashHorizon.Game
                 menuStick[i, k] = (k >= 2) == horizontal && v > (menuStick[i, k] ? 0.35f : 0.55f);
                 dir[k] |= menuStick[i, k] || d.isPressed;
             }
-            nav.confirm |= g.buttonSouth.wasPressedThisFrame;
+            nav.confirm |= !ring && g.buttonSouth.wasPressedThisFrame;
             nav.back |= g.buttonEast.wasPressedThisFrame;
             nav.start |= g.startButton.wasPressedThisFrame;
         }

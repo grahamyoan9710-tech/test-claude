@@ -46,20 +46,54 @@ namespace ClashHorizon.Game
             return TrackedWidth(text, size, em);
         }
 
-        // The mouse in the 1280x720 frame (the frame fills the window).
-        static Vector2 mouse, prevMouse;
+        // The pointer in the 1280x720 frame (the frame fills the window): the mouse, or the ring a pad's left stick moves in the
+        // menus (A clicks at the ring, the d-pad goes back to plain menu moves). `mouse` is the one that moved or clicked last.
+        static Vector2 mouse, prevMouse, phys;
+        static readonly Vector2[] ring = new Vector2[8];
+        static readonly bool[] ringOn = new bool[8];
+        static bool menus, arrowOn, pressed;
         static int uiFrames;
         public static bool MouseMoved { get; private set; }
         public static Vector2 MousePos => mouse;
+        public static int PointerOwner { get; private set; } = -1;  // the pad that moved or clicked last, -1: the mouse
+        public static bool RingOn(int pad) => menus && pad < 8 && ringOn[pad];
 
-        // Call it once a frame, before the screens.
-        public static void NewFrame()
+        // Call it once a frame, before the screens; inMenus: false during a fight (the stick is the fighter's then).
+        public static void NewFrame(bool inMenus = true)
         {
+            menus = inMenus;
+            pressed = false;
             var m = UnityEngine.InputSystem.Mouse.current;
             if (m != null)
             {
                 Vector2 p = m.position.ReadValue();
-                mouse = new Vector2(p.x * Rl.kScreenW / Screen.width, (Screen.height - p.y) * Rl.kScreenH / Screen.height);
+                p = new Vector2(p.x * Rl.kScreenW / Screen.width, (Screen.height - p.y) * Rl.kScreenH / Screen.height);
+                if (p != phys || m.leftButton.wasPressedThisFrame) { mouse = p; PointerOwner = -1; arrowOn = uiFrames > 3; }
+                phys = p;
+                pressed = m.leftButton.wasPressedThisFrame;
+            }
+            if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.anyKey.wasPressedThisFrame) arrowOn = false;
+            var pads = UnityEngine.InputSystem.Gamepad.all;
+            for (int i = 0; i < 8; ++i)
+            {
+                if (!menus || i >= pads.Count) { ringOn[i] = false; continue; }
+                var g = pads[i];
+                Vector2 l = g.leftStick.ReadUnprocessedValue();
+                var st = Controls.Deadzone(l.x, -l.y, 0.22f);
+                float len = st.Len();
+                if (len > 0.0f)
+                {
+                    if (!ringOn[i]) ring[i] = new Vector2(Rl.kScreenW * (0.5f + 0.1f * i), Rl.kScreenH * 0.5f);
+                    ringOn[i] = true;
+                    float speed = 3.0f + 13.0f * len * len;  // slow near the centre to aim, fast at the rim
+                    ring[i] = new Vector2(Math.Clamp(ring[i].x + st.x * speed, 0.0f, Rl.kScreenW),
+                                          Math.Clamp(ring[i].y + st.y * speed, 0.0f, Rl.kScreenH));
+                    mouse = ring[i];
+                    PointerOwner = i;
+                    arrowOn = false;
+                }
+                if (g.dpad.up.isPressed || g.dpad.down.isPressed || g.dpad.left.isPressed || g.dpad.right.isPressed) ringOn[i] = false;
+                if (ringOn[i] && g.buttonSouth.wasPressedThisFrame) { mouse = ring[i]; PointerOwner = i; pressed = true; arrowOn = false; }
             }
             MouseMoved = uiFrames > 3 && mouse != prevMouse;
             prevMouse = mouse;
@@ -67,8 +101,40 @@ namespace ClashHorizon.Game
         }
 
         public static bool Hovered(Rect r) => r.Contains(mouse);
-        public static bool MousePressed => UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.wasPressedThisFrame;
+        // shortcut: two pointers clicking in the same frame, the last pad wins; fine for 2 players.
+        public static bool MousePressed => pressed;
         public static bool Clicked(Rect r) => Hovered(r) && MousePressed;
+
+        // The cursors of the approved design: a silver arrow for the mouse, a ring in the player's colour with its J tag for each pad.
+        static readonly Vector2[] arrowPts = { new Vector2(0, 0), new Vector2(34, 24), new Vector2(19, 26.5f), new Vector2(11, 41) };
+
+        public static void DrawCursors()
+        {
+            if (!menus) return;
+            for (int i = 0; i < 8; ++i)
+            {
+                if (!ringOn[i]) continue;
+                Vector2 c = ring[i];
+                Color32 p = Common.PortColor(i), fill = p;
+                fill.a = 71;
+                Rl.DrawRing(c, 9.0f, 19.0f, 0.0f, 360.0f, 36, kNight);
+                Rl.DrawCircleV(c, 9.0f, fill);
+                Rl.DrawRing(c, 11.5f, 16.5f, 0.0f, 360.0f, 36, p);
+                Rl.DrawRing(c, 10.25f, 11.75f, 0.0f, 360.0f, 36, new Color32(238, 242, 250, 230));
+                Rl.DrawCircleV(c, 4.5f, kNight);
+                Rl.DrawCircleV(c, 2.5f, kSilver);
+                Common.DrawTextOutlined($"J{i + 1}", c.x + 10.0f, c.y + 10.0f, 16, p, kNight);
+            }
+            if (!arrowOn) return;
+            Color32 a = Common.PortColor(0), facet = a;
+            facet.a = 115;
+            Vector2 P(int k) => phys + arrowPts[k];
+            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 8.0f, kNight); Rl.DrawCircleV(P(k), 4.0f, kNight); }
+            Rl.DrawTriangle(P(0), P(1), P(2), kSilver);
+            Rl.DrawTriangle(P(0), P(2), P(3), kSilver);
+            Rl.DrawTriangle(P(0), P(2), P(3), facet);
+            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 3.0f, a); Rl.DrawCircleV(P(k), 1.5f, a); }
+        }
 
         // A rounded rectangle shaded from top to bottom: a fan around its centre.
         // shortcut: 6 segments a corner for every size, finer when a big rounded shape shows its facets.

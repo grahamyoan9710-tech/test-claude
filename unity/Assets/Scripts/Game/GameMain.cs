@@ -46,6 +46,7 @@ namespace ClashHorizon.Game
 
         void Awake()
         {
+            Cursor.visible = false;  // the game draws its own arrow (Ui.DrawCursors)
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i < args.Length; ++i)
             {
@@ -124,7 +125,7 @@ namespace ClashHorizon.Game
             ++frames;  // like frames_ in app.cpp: quit at the end of frame quitAfter
             time += 1.0f / 60.0f;
             Controls.UpdatePads();
-            Ui.NewFrame();
+            Ui.NewFrame(match == null || match.Paused);
             if (frames == pauseAt && match != null) match.ForcePause();
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
             string from = Now();
@@ -220,6 +221,7 @@ namespace ClashHorizon.Game
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
             if (wipeAt >= 0) Ui.Wipe(wipe, wipeAt, snap, wipeA, wipeB);
+            Ui.DrawCursors();
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
                 if (frame == frames) SaveFrame(path);
