@@ -109,6 +109,7 @@ namespace ClashHorizon.Game
         // Arrow 2: silver dart, a band on its leading edge (the dart clipped 4.5 px from that edge, x1.5).
         static readonly Vector2[] arrowPts = { new Vector2(0, 0), new Vector2(45, 33), new Vector2(24, 37.5f), new Vector2(9, 57) };
         static readonly Vector2[] bandPts = { new Vector2(0, 0), new Vector2(7.73f, 5.67f), new Vector2(14.67f, 49.63f), new Vector2(9, 57) };
+        const float kCur = 0.45f;  // yoyo: the design size was far too big on the 1280 x 720 canvas
 
         public static void DrawCursors()
         {
@@ -119,24 +120,23 @@ namespace ClashHorizon.Game
                 // G3: the dart with its band in the player's colour, and a silver plate cut at 12 degrees with J1, J2...
                 Vector2 c = ring[i];
                 Dart(c, Common.PortColor(i));
-                Vector2 V(float x, float y) => c + new Vector2(x, y);
+                Vector2 V(float x, float y) => c + new Vector2(x, y) * kCur;
                 Rl.Quad(V(26.7f, 41.7f), V(63.8f, 41.7f), V(59.4f, 63.3f), V(26.7f, 63.3f), kNight);
                 Rl.Quad(V(28.5f, 43.5f), V(61.5f, 43.5f), V(57.6f, 61.5f), V(28.5f, 61.5f), kSilver);
-                Big($"J{i + 1}", c.x + 33.0f, c.y + 44.5f, 16.5f, Face.Cond, kNight, 1.0f, 0.0f, 0.0f, kNight);
+                Big($"J{i + 1}", c.x + 33.0f * kCur, c.y + 44.5f * kCur, 16.5f * kCur, Face.Cond, kNight, 1.0f, 0.0f, 0.0f, kNight);
             }
             if (arrowOn) Dart(phys, kBlue);
         }
 
         static void Dart(Vector2 at, Color32 band)
         {
-            Vector2 P(int k) => at + arrowPts[k];
-            Vector2 B(int k) => at + bandPts[k];
-            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 6.0f, kNight); Rl.DrawCircleV(P(k), 3.0f, kNight); }
+            Vector2 P(int k) => at + arrowPts[k] * kCur;
+            Vector2 B(int k) => at + bandPts[k] * kCur;
+            for (int k = 0; k < 4; ++k) { Rl.DrawLineEx(P(k), P((k + 1) % 4), 6.0f * kCur, kNight); Rl.DrawCircleV(P(k), 3.0f * kCur, kNight); }
             Rl.DrawTriangle(P(0), P(1), P(2), kSilver);
             Rl.DrawTriangle(P(0), P(2), P(3), kSilver);
             Rl.Quad(B(0), B(1), B(2), B(3), band);
-            Rl.DrawLineEx(at + new Vector2(3, 9), at + new Vector2(11.4f, 48), 1.35f, Rl.WithAlpha(kNight, 0.55f));
-            for (int k = 0; k < 4; ++k) Rl.DrawLineEx(P(k), P((k + 1) % 4), 1.5f, kNight);
+            for (int k = 0; k < 4; ++k) Rl.DrawLineEx(P(k), P((k + 1) % 4), 1.5f * kCur, kNight);
         }
 
         // A rounded rectangle shaded from top to bottom: a fan around its centre.
