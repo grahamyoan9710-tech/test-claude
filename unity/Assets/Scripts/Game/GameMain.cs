@@ -27,7 +27,7 @@ namespace ClashHorizon.Game
         MainMenuScreen main;
         CharSelectScreen css;
         StageSelectScreen pick;
-        bool training;
+        bool training, debugFlag;  // --training (the select screen's), --debug: the hitboxes shown
         MatchScreen match;
         ResultsScreen results;
         VersusScreen vs;
@@ -64,6 +64,8 @@ namespace ClashHorizon.Game
                 }
                 else if (a == "--uncapped") uncapped = true;
                 else if (a == "--teams") teams = true;
+                else if (a == "--training") training = true;
+                else if (a == "--debug") debugFlag = true;
                 else if (a == "--pad-glyphs" && i + 1 < args.Length)
                     Controls.ForcePrompts(args[++i] == "ps" ? Controls.PadFamily.PlayStation : args[i] == "switch" ? Controls.PadFamily.Nintendo : Controls.PadFamily.Xbox);
                 else if (a == "--ult" && i + 1 < args.Length) ultShow = Int(args[++i]);
@@ -255,7 +257,7 @@ namespace ClashHorizon.Game
         {
             var cfg = DemoConfig(fighters, stage, humans);
             (cfg.training, cfg.teams) = (training, teams && !training);
-            match = new MatchScreen(cfg);
+            match = new MatchScreen(cfg, debugFlag);
         }
         void StartFight()  // a fight shows who fights whom first
         {

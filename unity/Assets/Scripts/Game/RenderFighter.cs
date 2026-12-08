@@ -47,7 +47,7 @@ namespace ClashHorizon.Game
             return a;
         }
 
-        public static void DrawFighter(Fighter f, Match m, float time)
+        public static void DrawFighter(Fighter f, Match m, float time, bool debugBoxes = false)
         {
             if (!f.Active()) return;
             Anim anim = AnimFor(f, m);
@@ -149,6 +149,26 @@ namespace ClashHorizon.Game
                 FxArt.Draw("pfx_sparkle", at, cv, (float)(1.5f * H) / I.fh, 0.0f, f.facing < 0, alpha);
             if (f.state == FState.ShieldBreak && f.grounded && FxArt.InfoOf("pfx_stun_stars") is FxArt.Info J)
                 FxArt.Draw("pfx_stun_stars", at, new Vector2(c.x, (float)(c.y - (float)(H * 0.55f))), (float)(0.62f * H) / J.fw, 0.0f, false, alpha);
+            if (!debugBoxes) return;
+            var hr = f.Hurtbox();  // F1: the hurtbox and the move's live hitboxes
+            Rl.DrawRectangleLinesEx(hr.x, hr.y, hr.w, hr.h, 2, f.IsIntangible() ? Rl.BLUE : Rl.YELLOW);
+            if (mv == null) return;
+            foreach (var h in mv.hitboxes)
+            {
+                if (f.moveFrame < h.start || f.moveFrame >= h.end) continue;
+                Color32 col = Rl.WithAlpha(mv.isGrab ? Rl.PURPLE : h.capture ? Rl.ORANGE : Rl.RED, 0.45f);
+                if (h.swing)  // a capsule along the blade, where it is drawn
+                {
+                    BladeSeg sg = Swing.SwingSegment(h, Swing.SwingAngle(h, (float)f.moveFrame), f.Height(), f.BladeLength());
+                    var a0 = new Vector2((float)(c.x + (float)(sg.a.x * f.facing)), (float)(c.y + sg.a.y));
+                    var a1 = new Vector2((float)(c.x + (float)(sg.b.x * f.facing)), (float)(c.y + sg.b.y));
+                    Rl.DrawLineEx(a0, a1, (float)(h.radius * 2.0f), col);
+                    Rl.DrawCircleV(a0, h.radius, col);
+                    Rl.DrawCircleV(a1, h.radius, col);
+                    continue;
+                }
+                Rl.DrawCircleV(new Vector2((float)(c.x + (float)(h.offset.x * f.facing)), (float)(c.y + h.offset.y)), h.radius, col);
+            }
         }
 
         static readonly Color32[,] kRim =

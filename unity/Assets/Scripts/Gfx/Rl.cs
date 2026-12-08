@@ -14,6 +14,10 @@ namespace ClashHorizon.Game
         public static readonly Color32 WHITE = new Color32(255, 255, 255, 255);
         public static readonly Color32 RED = new Color32(230, 41, 55, 255);
         public static readonly Color32 PURPLE = new Color32(200, 122, 255, 255);
+        public static readonly Color32 BLUE = new Color32(0, 121, 241, 255);
+        public static readonly Color32 YELLOW = new Color32(253, 249, 0, 255);
+        public static readonly Color32 ORANGE = new Color32(255, 161, 0, 255);
+        public static readonly Color32 SKYBLUE = new Color32(102, 191, 255, 255);
 
         public enum Blend { Frame, Additive, Copy, Premul }  // ui::frameBlend, BLEND_ADDITIVE, plain overwrite, a premultiplied layer
 

@@ -28,10 +28,10 @@ namespace ClashHorizon.Game
 
         public Match Match => m;
 
-        public MatchScreen(MatchConfig cfg)
+        public MatchScreen(MatchConfig cfg, bool debug = false)
         {
             m = new Match(cfg);
-            debug = Settings.Current.showHitboxes;
+            this.debug = debug || Settings.Current.showHitboxes;
             foreach (var f in m.fighters)
             {
                 var b = new CpuBrain(f.cpuLevel, cfg.seed + 31u * (uint)(f.id + 1));
@@ -320,17 +320,25 @@ namespace ClashHorizon.Game
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    if ((pass == 1) == late && f.id != star) Render.DrawFighter(f, m, time);
+                    if ((pass == 1) == late && f.id != star) Render.DrawFighter(f, m, time, debug);
                 }
             if (star >= 0)
             {
                 float k = (float)(MathF.Min(1.0f, (30 - m.freezeTimer) / 8.0f) * MathF.Min(1.0f, m.freezeTimer / 6.0f));
                 Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.6f * k));
-                Render.DrawFighter(m.fighters[star], m, time);
+                Render.DrawFighter(m.fighters[star], m, time, debug);
             }
             Render.DrawBeams(m);
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
+            if (debug)  // F1: the blast zone, the platforms and the ledges
+            {
+                var b = m.Stage().blast;
+                Rl.DrawRectangleLinesEx(b.x, b.y, b.w, b.h, 4, Rl.RED);
+                foreach (var p in m.platforms) Rl.DrawRectangleLinesEx(p.rect.x, p.rect.y, p.rect.w, p.rect.h, 2, Rl.SKYBLUE);
+                for (int l = 0; l < m.LedgeCount(); ++l)
+                    if (m.LedgeValid(l)) Rl.DrawCircleV(new Vector2(m.LedgePoint(l).x, m.LedgePoint(l).y), 6, Rl.ORANGE);
+            }
             Rl.EndMode2D();
             fx.DrawScreen(cam);
             Rl.BeginMode2D(cam);
@@ -343,7 +351,7 @@ namespace ClashHorizon.Game
             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();
             if (m.finished) DrawGame();  // shortcut: shown in every fight, until attract mode (which skips it) comes with the menus (P4)
-            if (debug) Common.DrawTextOutlined("F1 : zones de coup", 10, Rl.kScreenH - 150, 16, Rl.WHITE, Ui.kInk);  // shortcut: the label only, no hitbox drawing until P7
+            if (debug) Common.DrawTextOutlined("F1 : zones de coup", 10, Rl.kScreenH - 150, 16, Rl.WHITE, Ui.kInk);
             if (paused) DrawPause();
         }
 
