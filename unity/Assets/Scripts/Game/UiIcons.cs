@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace ClashHorizon.Game
 {
-    // ui.hpp Icon: the results screen's and the main menu's
-    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit, Dice }
+    // ui.hpp Icon: the results screen's, the main menu's and the settings'
+    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit, Dice, Close, ChevronL, ChevronR }
 
     // ui.cpp icon: line icons drawn on a 24-unit grid
     public static partial class Ui
@@ -17,6 +17,8 @@ namespace ClashHorizon.Game
         static readonly float[] kHomePath = { 4, 11, 12, 4, 20, 11, kBreak, 0, 6.5f, 9.5f, 6.5f, 20, 17.5f, 20, 17.5f, 9.5f, kBreak, 0,
                                               10, 20, 10, 14, 14, 14, 14, 20 };
         static readonly float[] kQuitPath = { 14, 4, 6, 4, 6, 20, 14, 20, kBreak, 0, 10, 12, 20, 12, kBreak, 0, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f };
+        static readonly float[] kClosePath = { 6, 6, 18, 18, kBreak, 0, 18, 6, 6, 18 }, kChevronL = { 14.5f, 6, 8.5f, 12, 14.5f, 18 },
+            kChevronR = { 9.5f, 6, 15.5f, 12, 9.5f, 18 };
         static readonly Vector2[] iconRun = new Vector2[16], iconArc = new Vector2[15], iconDie = new Vector2[21];
 
         public static void DrawIcon(Icon i, Vector2 c, float size, Color32 col, float stroke = 1.75f)
@@ -49,6 +51,9 @@ namespace ClashHorizon.Game
                     CircleStroke(c, k, 12, 12, 6.5f, t, col);
                     break;
                 case Icon.Quit: Strokes(kQuitPath, c, k, t, col); break;  // a door and an arrow out
+                case Icon.Close: Strokes(kClosePath, c, k, t, col); break;
+                case Icon.ChevronL: Strokes(kChevronL, c, k, t, col); break;
+                case Icon.ChevronR: Strokes(kChevronR, c, k, t, col); break;
                 case Icon.Dice:  // a rounded square (radius 3.5) and the five
                     for (int q = 0, n = 0; q < 4; ++q)
                         for (int j = 0; j < 5; ++j)

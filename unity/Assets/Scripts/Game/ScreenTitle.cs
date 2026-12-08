@@ -168,7 +168,6 @@ namespace ClashHorizon.Game
     {
         public const int kPlay = 0, kVersus = 1, kTraining = 2, kFighters = 4, kArenas = 5, kOptions = 6, kQuit = 7;
         const int kBig = 4;
-        // shortcut: the gallery, arenas and options say « not yet » until their screens are ported (P4)
         static readonly (string label, string tag, string desc, string tip, bool ready)[] kItems =
         {
             ("JOUER", "1 JOUEUR", "Un combat contre l'ordinateur : choisis ton combattant et ton arène.",
@@ -180,7 +179,7 @@ namespace ClashHorizon.Game
             ("PERSONNAGES", "", "La galerie des combattants : leur style, leurs armes, leurs compétences.",
              "Les deux armes de chacun tombent sur l'arène pendant le combat.", true),
             ("ARÈNES", "", "L'aperçu des arènes et de leurs plateformes ; ENTRÉE pour s'y entraîner.", "Chaque arène a ses propres plateformes.", true),
-            ("OPTIONS", "", "Son, affichage, règles du jeu, touches et manettes.", "Plein écran : touche F11.", false),
+            ("OPTIONS", "", "Son, affichage, règles du jeu, touches et manettes.", "Plein écran : touche F11.", true),
             ("QUITTER", "", "Quitter Clash Horizon.", "À bientôt sur l'horizon.", true),
         };
         static readonly Icon[] kIcons = { Icon.Fighters, Icon.Arenas, Icon.Options, Icon.Quit };

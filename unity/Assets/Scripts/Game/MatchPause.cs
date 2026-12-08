@@ -22,6 +22,7 @@ namespace ClashHorizon.Game
         readonly bool[] padLost = new bool[4];
 
         public bool Paused => paused;
+        public void SetHitboxes(bool on) => debug = on;  // back from the settings opened in the pause
         public void ForcePause() => OpenPause(-1);
         bool Training => m.cfg.training;
 

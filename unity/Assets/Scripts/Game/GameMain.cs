@@ -26,6 +26,8 @@ namespace ClashHorizon.Game
         ResultsScreen results;
         VersusScreen vs;
         GalleryScreen gallery;
+        SettingsScreen options;
+        bool optionsFromMatch;  // the settings opened from the pause: back to the paused fight
         readonly List<(int frame, string path)> shots = new List<(int frame, string path)>();
         RenderTexture rt;  // the frame, in raylib's raw bytes (Linear: no sRGB conversion on write)
 
@@ -57,6 +59,7 @@ namespace ClashHorizon.Game
             if (screen == "css") OpenCss();
             if (screen == "versus") StartFight();
             if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
+            if (screen == "settings") options = new SettingsScreen(tab);
             if (screen == "stage") pick = new StageSelectScreen(stage < 0 ? 1 : stage, false);
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
@@ -92,6 +95,7 @@ namespace ClashHorizon.Game
                 int item = main.Update(Controls.ReadMenuNav());
                 if (item == MainMenuScreen.kQuit) Application.Quit();
                 else if (item == MainMenuScreen.kFighters) (main, gallery) = (null, new GalleryScreen(kShipped));
+                else if (item == MainMenuScreen.kOptions) (main, options) = (null, new SettingsScreen());
                 else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
                 {
                     humans = item == MainMenuScreen.kVersus ? 2 : 1;
@@ -99,6 +103,16 @@ namespace ClashHorizon.Game
                     main = null;
                     if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(stage < 0 ? 1 : stage, true);
                     else OpenCss();
+                }
+            }
+            else if (options != null)
+            {
+                if (options.Update(Controls.ReadMenuNav()))
+                {
+                    options = null;
+                    if (optionsFromMatch) match.SetHitboxes(Settings.Current.showHitboxes);
+                    else main = Menu(MainMenuScreen.kOptions);
+                    optionsFromMatch = false;
                 }
             }
             else if (gallery != null)
@@ -150,7 +164,8 @@ namespace ClashHorizon.Game
             gallery?.Draw(time);
             css?.Draw(time);
             pick?.Draw(time);
-            if (vs != null) vs.Draw(time);
+            if (options != null) options.Draw();
+            else if (vs != null) vs.Draw(time);
             else if (match != null) match.Draw();
             if (results != null) results.Draw(time);
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
@@ -217,7 +232,12 @@ namespace ClashHorizon.Game
                 if (r == MatchScreen.Result.Quit)
                 {
                     match = null;
-                    main = Menu();  // shortcut: OPTIONS leaves too until the settings are ported (P4)
+                    main = Menu();
+                    break;
+                }
+                if (r == MatchScreen.Result.Options)
+                {
+                    (options, optionsFromMatch) = (new SettingsScreen(), true);
                     break;
                 }
                 if (match.Paused) break;
