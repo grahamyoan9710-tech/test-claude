@@ -29,6 +29,8 @@ namespace ClashHorizon.Game
         static readonly int[] menuHeld = new int[4];
         static readonly bool[] navDir = new bool[4];
         static readonly bool[,] menuStick = new bool[8, 4];
+        static readonly bool[] portDir = new bool[4];
+        static readonly int[,] portHeld = new int[2, 4];
 
         public static Vec2 Deadzone(float x, float y, float inner, float outer = 0.92f)
         {
@@ -119,23 +121,7 @@ namespace ClashHorizon.Game
             }
             else Array.Clear(navDir, 0, 4);
             var pads = Gamepad.all;
-            for (int i = 0; i < pads.Count && i < 8; ++i)
-            {
-                Gamepad g = pads[i];
-                Vector2 l = g.leftStick.ReadUnprocessedValue();
-                Vec2 st = Deadzone(l.x, -l.y, 0.22f);
-                bool horizontal = MathF.Abs(st.x) > MathF.Abs(st.y);
-                for (int k = 0; k < 4; ++k)
-                {
-                    float v = k == 0 ? -st.y : k == 1 ? st.y : k == 2 ? -st.x : st.x;
-                    ButtonControl d = k == 0 ? g.dpad.up : k == 1 ? g.dpad.down : k == 2 ? g.dpad.left : g.dpad.right;
-                    menuStick[i, k] = (k >= 2) == horizontal && v > (menuStick[i, k] ? 0.35f : 0.55f);
-                    navDir[k] |= menuStick[i, k] || d.isPressed;
-                }
-                nav.confirm |= g.buttonSouth.wasPressedThisFrame;
-                nav.back |= g.buttonEast.wasPressedThisFrame;
-                nav.start |= g.startButton.wasPressedThisFrame;
-            }
+            for (int i = 0; i < pads.Count && i < 8; ++i) PadNav(pads[i], i, navDir, ref nav);
             bool Step(int k)
             {
                 menuHeld[k] = navDir[k] ? menuHeld[k] + 1 : 0;
@@ -145,6 +131,52 @@ namespace ClashHorizon.Game
             nav.down = Step(1);
             nav.left = Step(2);
             nav.right = Step(3);
+            return nav;
+        }
+
+        // pad i's stick (with some hysteresis) or d-pad into dir, A / B / Start into nav
+        static void PadNav(Gamepad g, int i, bool[] dir, ref MenuNav nav)
+        {
+            Vector2 l = g.leftStick.ReadUnprocessedValue();
+            Vec2 st = Deadzone(l.x, -l.y, 0.22f);
+            bool horizontal = MathF.Abs(st.x) > MathF.Abs(st.y);
+            for (int k = 0; k < 4; ++k)
+            {
+                float v = k == 0 ? -st.y : k == 1 ? st.y : k == 2 ? -st.x : st.x;
+                ButtonControl d = k == 0 ? g.dpad.up : k == 1 ? g.dpad.down : k == 2 ? g.dpad.left : g.dpad.right;
+                menuStick[i, k] = (k >= 2) == horizontal && v > (menuStick[i, k] ? 0.35f : 0.55f);
+                dir[k] |= menuStick[i, k] || d.isPressed;
+            }
+            nav.confirm |= g.buttonSouth.wasPressedThisFrame;
+            nav.back |= g.buttonEast.wasPressedThisFrame;
+            nav.start |= g.startButton.wasPressedThisFrame;
+        }
+
+        // controls.cpp readMenuNavFor: one port's own keys and pad, each player's cursor on the select screen. Port 0: WASD,
+        // Espace / J, K or Échap, Entrée; port 1: the arrows, . / pavé 1, / or pavé 2, pavé Entrée. Call it once a frame per port.
+        public static MenuNav ReadPortNav(int port)
+        {
+            var nav = new MenuNav();
+            bool one = port == 0;
+            Array.Clear(portDir, 0, 4);
+            if (Keyboard.current is Keyboard kb)
+            {
+                portDir[0] = one ? kb.wKey.isPressed : kb.upArrowKey.isPressed;
+                portDir[1] = one ? kb.sKey.isPressed : kb.downArrowKey.isPressed;
+                portDir[2] = one ? kb.aKey.isPressed : kb.leftArrowKey.isPressed;
+                portDir[3] = one ? kb.dKey.isPressed : kb.rightArrowKey.isPressed;
+                nav.confirm = one ? kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame : kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame;
+                nav.back = one ? kb.kKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame
+                               : kb.slashKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame;
+                nav.start = one ? kb.enterKey.wasPressedThisFrame : kb.numpadEnterKey.wasPressedThisFrame;
+            }
+            if (port < Gamepad.all.Count) PadNav(Gamepad.all[port], port, portDir, ref nav);
+            bool Step(int k)
+            {
+                portHeld[port & 1, k] = portDir[k] ? portHeld[port & 1, k] + 1 : 0;
+                return portHeld[port & 1, k] == 1 || (portHeld[port & 1, k] > 18 && portHeld[port & 1, k] % 6 == 0);
+            }
+            (nav.up, nav.down, nav.left, nav.right) = (Step(0), Step(1), Step(2), Step(3));
             return nav;
         }
 

@@ -273,7 +273,10 @@ namespace ClashHorizon.Game
             var st = Settings.Current;
             var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items, weapons = st.weapons };
             for (int i = 0; i < 4 && i < fighters.Length; ++i)
-                cfg.slots[i] = new MatchConfig.Slot(true, Math.Clamp(fighters[i], 0, kShipped - 1), i >= humans, humans > 0 ? st.cpuLevel : 9 - i, i / 2);
+            {
+                int f = fighters[i] == kShipped ? UnityEngine.Random.Range(0, kShipped) : Math.Clamp(fighters[i], 0, kShipped - 1);  // kShipped: the select's dice, drawn each match
+                cfg.slots[i] = new MatchConfig.Slot(true, f, i >= humans, humans > 0 ? st.cpuLevel : 9 - i, i / 2);
+            }
             return cfg;
         }
 
