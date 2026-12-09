@@ -125,6 +125,8 @@ namespace ClashHorizon.Core
             }
             MoveDef m = f.MoveDef(id);
             if (!m.Exists() || id == f.cancelling) return;
+            bool chained = f.state == FState.Attack && f.move >= 0 && f.MoveDef(f.move).nextMove == id;
+            if (!chained && m.nextMove >= 0 && f.stringRest > 0 && !oldGame) return;  // a new string, too soon
             if (m.cooldown > 0)
             {  // still recharging: nothing happens
                 if (f.moveCooldown[id] > 0) return;
@@ -151,6 +153,7 @@ namespace ClashHorizon.Core
             f.hitList.Clear();
             if (m.intangibleStart == 0) f.intangible = Math.Max(f.intangible, 1);  // covers the start frame too
             if (id == SSpecial && !f.grounded) f.sideSpecialUsed = true;
+            if (chained && m.nextMove < 0) f.stringRest = kStringRest;  // the string's last hit
         }
 
         // A smash attack at full power without charging it (the command inputs): the screen flashes.
@@ -398,6 +401,7 @@ namespace ClashHorizon.Core
             if (f.invincible > 0) f.invincible--;
             for (int c = 0; c < f.moveCooldown.Length; ++c)
                 if (f.moveCooldown[c] > 0) --f.moveCooldown[c];
+            if (f.stringRest > 0 && f.state != FState.Attack) --f.stringRest;
             if (f.ledgeCooldown > 0) f.ledgeCooldown--;
             if (f.dropThrough > 0) f.dropThrough--;
             if (f.techWindow > 0) f.techWindow--;

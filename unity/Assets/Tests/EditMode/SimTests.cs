@@ -391,6 +391,26 @@ namespace ClashHorizon.Tests
             Assert.IsTrue(f.kbVel.x < -3.0f && f.hitstun >= 12, $"... and off a wall (kb.x {f.kbVel.x:F1})");
         }
 
+        [Test]
+        public void TestStringRest()
+        {
+            var m = FreshCombo(); var p = new Pad(m);
+            var f = m.fighters[0];
+            bool third = false;
+            for (int i = 0; i < 90 && !third; ++i)  // mashing attack: jab, jab 2, jab 3
+            {
+                p.Run(1, Key(0, 0, i % 4 == 0));
+                third = f.state == FState.Attack && f.move == Jab3;
+            }
+            Assert.IsTrue(third, "mashing attack reaches the string's third hit");
+            while (f.state == FState.Attack) p.Idle(1);
+            p.Run(1, Key(0, 0, true));
+            Assert.AreNotEqual(FState.Attack, f.state, "right after a 3-hit string, attack waits");
+            p.Idle(Fighter.kStringRest);
+            p.Run(1, Key(0, 0, true));
+            Assert.IsTrue(f.state == FState.Attack && f.move == Jab, $"the rest over, a new string starts (move {f.move})");
+        }
+
         static MatchConfig TeamsCfg()
         {
             var cfg = new MatchConfig { stage = 0, stocks = 2, teams = true };

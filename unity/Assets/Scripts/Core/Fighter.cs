@@ -26,6 +26,7 @@ namespace ClashHorizon.Core
         public const float kLevel10Power = 2.0f;
         public const float kDamageScale = 0.8f;
         public const int kWillMax = 3;
+        public const int kStringRest = 30;  // after a 3-hit string, frames before the next one (yoyo 8/12: no endless jab loops)
 
         public int id = 0;           // index in Match.fighters
         public int port = 0;         // controller slot (0..3)
@@ -102,6 +103,7 @@ namespace ClashHorizon.Core
         public int weapons = 0;
         public int weaponBuffer = 0;
         public int attackBuffer = 0;
+        public int stringRest = 0;  // counts down out of attacks: a string's opener waits for 0
         public int form = -1;
         public int formTimer = 0;
         public int formMove = -1;
