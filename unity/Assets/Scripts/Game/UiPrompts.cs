@@ -67,7 +67,8 @@ namespace ClashHorizon.Game
             if (m != null)
             {
                 Vector2 p = m.position.ReadValue();
-                p = new Vector2(p.x * Rl.kScreenW / Screen.width, (Screen.height - p.y) * Rl.kScreenH / Screen.height);
+                var v = Rl.Viewport();
+                p = new Vector2((p.x - v.x) * Rl.kScreenW / v.width, (Screen.height - p.y - v.y) * Rl.kScreenH / v.height);
                 if (p != phys || m.leftButton.wasPressedThisFrame) { mouse = p; PointerOwner = -1; arrowOn = uiFrames > 3; }
                 phys = p;
                 pressed = m.leftButton.wasPressedThisFrame;

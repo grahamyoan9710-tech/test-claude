@@ -115,11 +115,12 @@ namespace ClashHorizon.Game
             FitFrame();
         }
 
-        // The frame at the window's size, drawn as 1280 × 720: stretching a 720p frame blurred it (the fight's own size is
+        // The frame at the window's size (letterboxed to 16:9), drawn as 1280 × 720: stretching a 720p frame blurred it (the fight's own size is
         // Graphismes', Rl.BeginWorld). Recordings stay 1280 × 720; a --shot is the window's.
         void FitFrame()
         {
-            int w = recTo >= 0 ? Rl.kScreenW : Math.Max(64, Screen.width), h = recTo >= 0 ? Rl.kScreenH : Math.Max(36, Screen.height);
+            var v = Rl.Viewport();
+            int w = recTo >= 0 ? Rl.kScreenW : (int)v.width, h = recTo >= 0 ? Rl.kScreenH : (int)v.height;
             if (rt != null && rt.width == w && rt.height == h) return;
             if (rt != null) Destroy(rt);
             if (snap != null) Destroy(snap);

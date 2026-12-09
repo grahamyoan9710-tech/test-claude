@@ -16,7 +16,7 @@ namespace ClashHorizon.Game
     {
         enum Kind { Slider, Toggle, Select, Number, Button }
         static readonly Color32 kRim = new Color32(214, 226, 255, 255), kWhite = new Color32(255, 255, 255, 255);
-        const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 48;  // the drawer's column; a row is 47 and its hairline (9 fit above the help)
+        const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 53;  // the drawer's column; a row is 52 and its hairline (8 fit above the help)
         const FontKind B = FontKind.Body;
 
         static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "GRAPHISMES", "JEU", "COMMANDES" };
@@ -240,7 +240,7 @@ namespace ClashHorizon.Game
         }
         static readonly Rect kClose = new Rect(1200, 40, 40, 40);
         static Rect RowRect(int r) => new Rect(kX, kRowsY + r * kRowH, kR - kX, kRowH);
-        static float RowCy(int r) => kRowsY + r * kRowH + 24.0f;
+        static float RowCy(int r) => kRowsY + r * kRowH + 26.0f;
 
         static float SegWidth(string s) => MathF.Max(64.0f, Ui.CapsWidth(s, 10, 0.1f) + 1.0f + 24.0f);
         static float TogWidth(string[] opts)
@@ -564,8 +564,7 @@ namespace ClashHorizon.Game
             {  // the keys of this screen, two by two: Onglet | Choisir, Changer | Retour
                 a = InL(0.3f);
                 float dx = -48.0f * (1.0f - a);
-                var kb = Keyboard.current;
-                string q = kb != null ? kb.qKey.displayName.ToUpperInvariant() : "Q", e = kb != null ? kb.eKey.displayName.ToUpperInvariant() : "E";
+                string q = Controls.KeyName(Key.Q), e = Controls.KeyName(Key.E);
                 // shortcut: the arrows show their keys even with a pad, PadButton has no d-pad glyph yet
                 var cells = new (string k1, string k2, Controls.PadButton b1, Controls.PadButton b2, string label)[]
                 {
@@ -672,7 +671,7 @@ namespace ClashHorizon.Game
             var h = rows[Math.Clamp(row, 0, rows.Length - 1)];
             Rl.DrawRectangleRec(hx, 560, kR - kX, 1, Rl.WithAlpha(kRim, 0.2f * a));
             Ui.Big(h.title.ToUpperInvariant(), hx, 577, 22, Ui.Face.Cond, Rl.WithAlpha(Ui.kSilver, a), 0.84f, 0.04f, 0, default);
-            if (tab == 2)  // RENDU 1280 × 720 → ÉCRAN 1920 × 1080 (the fight's pixels), right-aligned on the title's baseline
+            if (tab == 1 || tab == 2)  // RENDU 1280 × 720 → ÉCRAN 1920 × 1080 (the fight's pixels), right-aligned on the title's baseline
             {
                 float bs = 577 + 0.754f * 22;
                 var (rw, rh) = Rl.WorldSize(s.WorldScale);

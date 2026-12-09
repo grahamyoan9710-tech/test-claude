@@ -545,15 +545,22 @@ namespace ClashHorizon.Game
         // GetWorldToScreen2D without rotation.
         public static Vector2 GetWorldToScreen2D(Vector2 p, Camera2D c) => (p - c.target) * c.zoom + c.offset;
 
+        // Where the 1280 × 720 frame goes in the window: as big as fits, centred, black bars for another ratio (app.cpp).
+        public static Rect Viewport()
+        {
+            float sc = Mathf.Min(Screen.width / (float)kScreenW, Screen.height / (float)kScreenH);
+            float w = Mathf.Max(64, Mathf.Round(kScreenW * sc)), h = Mathf.Max(36, Mathf.Round(kScreenH * sc));
+            return new Rect(Mathf.Floor((Screen.width - w) / 2), Mathf.Floor((Screen.height - h) / 2), w, h);
+        }
+
         // Puts the frame on screen; call from OnGUI.
-        // shortcut: stretches to the window, letterbox when windows of another ratio matter.
         public static void Show(RenderTexture rt)
         {
             if (Event.current.type != EventType.Repaint) return;
             var m = Mat;
             SetBlend(m, Blend.Copy);
             m.SetFloat("_Show", 1.0f);
-            Graphics.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), rt, m);
+            Graphics.DrawTexture(Viewport(), rt, m);
             m.SetFloat("_Show", 0.0f);
             dirty = true;
         }

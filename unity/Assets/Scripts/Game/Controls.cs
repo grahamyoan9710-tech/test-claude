@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using ClashHorizon.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -219,8 +221,65 @@ namespace ClashHorizon.Game
                 case Key.NumpadPlus: return "PAVÉ +";
                 case Key.NumpadEnter: return "PAVÉ ENTRÉE";
             }
-            string s = Keyboard.current?[k].displayName;
+            string s = XKeyName(k) ?? Keyboard.current?[k].displayName;
             return (string.IsNullOrEmpty(s) ? k.ToString() : s).ToUpperInvariant();
+        }
+
+        // Linux: the Input System names a key by its US place (A for AZERTY's Q); X11 gives the layout's own letter, like the old game.
+        // shortcut: reads the first layout once, a layout switched while the game runs shows after a restart.
+        [DllImport("libX11.so.6")] static extern IntPtr XOpenDisplay(IntPtr name);
+        [DllImport("libX11.so.6")] static extern ulong XkbKeycodeToKeysym(IntPtr dpy, byte keycode, int group, int level);
+        static IntPtr xDpy;
+        static bool xTried;
+        static readonly Dictionary<Key, string> xNames = new Dictionary<Key, string>();
+
+        static string XKeyName(Key k)
+        {
+            if (Application.platform != RuntimePlatform.LinuxPlayer) return null;
+            if (xNames.TryGetValue(k, out string n)) return n;
+            int sc = EvdevCode(k);
+            if (!xTried)
+            {
+                xTried = true;
+                try { xDpy = XOpenDisplay(IntPtr.Zero); } catch (Exception) { }  // no libX11: the Input System's name
+            }
+            if (sc > 0 && xDpy != IntPtr.Zero)
+            {
+                ulong ks = XkbKeycodeToKeysym(xDpy, (byte)(sc + 8), 0, 0);
+                int cp = ks >= 0x21 && ks <= 0xff ? (int)ks : (ks & 0xff000000) == 0x01000000 ? (int)(ks & 0xffffff) : 0;  // Latin-1, or Unicode
+                if (cp > 0) n = char.ConvertFromUtf32(cp);
+            }
+            xNames[k] = n;
+            return n;
+        }
+
+        // the Linux key code of a printing key's US place
+        static int EvdevCode(Key k)
+        {
+            if (k >= Key.A && k <= Key.Z)
+            {
+                char c = (char)('A' + (k - Key.A));
+                int i;
+                if ((i = "QWERTYUIOP".IndexOf(c)) >= 0) return 16 + i;
+                if ((i = "ASDFGHJKL".IndexOf(c)) >= 0) return 30 + i;
+                return 44 + "ZXCVBNM".IndexOf(c);
+            }
+            if (k >= Key.Digit1 && k <= Key.Digit0) return 2 + (k - Key.Digit1);
+            switch (k)
+            {
+                case Key.Backquote: return 41;
+                case Key.Minus: return 12;
+                case Key.Equals: return 13;
+                case Key.LeftBracket: return 26;
+                case Key.RightBracket: return 27;
+                case Key.Backslash: return 43;
+                case Key.Semicolon: return 39;
+                case Key.Quote: return 40;
+                case Key.Comma: return 51;
+                case Key.Period: return 52;
+                case Key.Slash: return 53;
+                default: return 0;
+            }
         }
 
         // the action's first button (its prompt)
