@@ -518,7 +518,8 @@ namespace ClashHorizon.Tests
             p.Idle(30);
             float dealt = v.percent - before;
             Assert.IsTrue(dealt > 0.0f, $"jab connects ({dealt:F1}%)");
-            Assert.IsTrue(f.ult == 0.0f && v.ult == 0.0f, $"blows do not fill the meter ({f.ult:F1}, {v.ult:F1}): the Clash Orb gives it");
+            Assert.IsTrue(f.ult > 0.0f && MathF.Abs(f.ult - 2.0f * v.ult) < 0.01f,
+                          $"a hit fills the dealer's meter twice as fast as the taker's ({f.ult:F2} / {v.ult:F2})");
             int readyEvents = 0;
             m.GainUlt(f, kUltMax);  // what breaking the orb does
             foreach (var e in m.events) readyEvents += e.type == EvType.UltReady && e.a == f.id ? 1 : 0;
@@ -528,7 +529,7 @@ namespace ClashHorizon.Tests
             p.Run(1, ult);
             Assert.IsTrue(f.state == FState.Attack && f.move == FinalSmash, "full meter + ultimate button = final smash");
             p.Idle(200);
-            Assert.IsTrue(f.ult == 0.0f && v.ult == 0.0f, $"no meter gained from the final smash ({f.ult:F1}, {v.ult:F1})");
+            Assert.IsTrue(f.ult == 0.0f, $"its user gains no meter from the final smash ({f.ult:F1})");
         }
 
         [Test]

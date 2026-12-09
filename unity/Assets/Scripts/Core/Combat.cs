@@ -405,19 +405,20 @@ namespace ClashHorizon.Core
         }
 
         // Damage credit for projectiles and explosions (no attacker in ApplyHit).
-        public void CreditProjectile(int owner, Fighter v, float damage, bool wasShielding)
+        public void CreditProjectile(int owner, Fighter v, float damage, bool wasShielding, bool ult = false)
         {
             if (owner < 0 || owner >= fighters.Count) return;
+            float meter = ult ? 0.0f : damage;  // an ultimate's own shots never refill its user's meter
             if (!wasShielding)
             {
                 fighters[owner].damageDealt += damage;
-                GainUlt(fighters[owner], damage * kUltPerDamageDealt);
+                GainUlt(fighters[owner], meter * kUltPerDamageDealt);
                 v.lastHitBy = owner;
                 v.lastHitFrame = frame;
             }
             else
             {
-                GainUlt(fighters[owner], damage * kUltPerShieldHit);
+                GainUlt(fighters[owner], meter * kUltPerShieldHit);
             }
         }
 
@@ -436,7 +437,7 @@ namespace ClashHorizon.Core
                 if (v.state == FState.Captured) v.captor = -1;  // the explosion launches it out of the hold
                 bool wasShielding = !pr.ult && (v.state == FState.Shield || v.state == FState.ShieldStun);
                 ApplyHit(null, v, pr.explode, pr.pos, v.Center().x >= pr.pos.x ? 1 : -1, 1.0f, false, pr.ult);
-                CreditProjectile(pr.owner, v, pr.explode.damage, wasShielding);
+                CreditProjectile(pr.owner, v, pr.explode.damage, wasShielding, pr.ult);
             }
         }
 
@@ -683,7 +684,7 @@ namespace ClashHorizon.Core
                     bool wasShielding = v.state == FState.Shield || v.state == FState.ShieldStun;
                     if (v.state == FState.Captured) v.captor = -1;  // the user's own shot launches it out of the hold
                     ApplyHit(null, v, pr.hit, pr.pos, dir, 1.0f, false, pr.ult);
-                    CreditProjectile(pr.owner, v, pr.hit.damage, wasShielding);
+                    CreditProjectile(pr.owner, v, pr.hit.damage, wasShielding, pr.ult);
                     if (pr.follow && pr.stuckTo < 0 && v.Active())
                     {  // latches on
                         pr.stuckTo = v.id;

@@ -19,9 +19,10 @@ namespace ClashHorizon.Core
         // Free constants in C++; callers use `using static ClashHorizon.Core.Fighter`.
         public const float kMaxShield = 50.0f;
         public const float kUltMax = 100.0f;
-        public const float kUltPerDamageDealt = 0.0f;  // the ultimate comes from the Clash Orb only
-        public const float kUltPerDamageTaken = 0.0f;
-        public const float kUltPerShieldHit = 0.0f;
+        // a hit dealt fills the ultimate twice as fast as a hit taken, a blocked one counts half; the old game: the Clash Orb only
+        public static float kUltPerDamageDealt => Match.oldGame ? 0.0f : 0.5f;
+        public static float kUltPerDamageTaken => Match.oldGame ? 0.0f : 0.25f;
+        public static float kUltPerShieldHit => Match.oldGame ? 0.0f : 0.25f;
         public const int kMaxCpuLevel = 10;
         public const float kLevel10Power = 2.0f;
         public const float kDamageScale = 0.8f;
