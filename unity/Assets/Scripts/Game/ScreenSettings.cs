@@ -79,7 +79,7 @@ namespace ClashHorizon.Game
             new[]
             {
                 ("Vies par défaut", "Par combattant", Kind.Number, "Nombre de vies de chaque combattant au début d'un match.", null),
-                ("Clash Orb", "La seule source des ultimes", Kind.Toggle,
+                ("Clash Orb", "La briser remplit l'ultime", Kind.Toggle,
                  "L'orbe qui traverse l'arène. La casser donne l'ultime : c'est la seule façon de l'obtenir.", kYesNo),
                 ("Armes", "Elles tombent sur l'arène", Kind.Toggle,
                  "Les deux armes de chaque combattant tombent sur l'arène : il prend la sienne en restant dessus, touche Arme " +
