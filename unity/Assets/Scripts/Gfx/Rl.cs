@@ -33,6 +33,7 @@ namespace ClashHorizon.Game
         static bool dirty = true;
         static Vector4 tint;  // BeginTint: rgb as raw bytes / 255, a the amount
         static Vector4 clip;  // BeginClip: frame px x0, y0, x1, y1 (none: x1 <= x0)
+        static Vector4 plane;  // BeginPlaneClip: a, b, c, 1 (none: w 0)
         static Material shader;  // BeginShaderMode: draws with it instead of Rl.shader
         static RenderTexture prevTarget;
         // rlPushMatrix / rlPopMatrix: the model matrix kept here, so nesting never depends on how GL composes
@@ -215,6 +216,7 @@ namespace ClashHorizon.Game
             m.SetFloat("_Font", font ? 1.0f : 0.0f);
             m.SetVector("_Tint", tint);  // a vector, not SetColor: no gamma conversion
             m.SetVector("_Clip", clip);
+            m.SetVector("_Plane", plane);
             SetBlend(m, blend);
             m.SetPass(0);
             bound = t;
@@ -252,6 +254,19 @@ namespace ClashHorizon.Game
         }
 
         public static void EndClip() => BeginClip(0.0f, 0.0f, 0.0f, 0.0f);
+
+        // the big text shader's clip (ui_prestige.cpp setBigClip): keeps a·x + b·y <= c, frame px, any shape
+        public static void BeginPlaneClip(float a, float b, float c)
+        {
+            plane = new Vector4(a, b, c, 1.0f);
+            dirty = true;
+        }
+
+        public static void EndPlaneClip()
+        {
+            plane = Vector4.zero;
+            dirty = true;
+        }
 
         static void V(float x, float y, Color32 c)
         {
