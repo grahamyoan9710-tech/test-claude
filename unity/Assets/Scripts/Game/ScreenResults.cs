@@ -59,7 +59,7 @@ namespace ClashHorizon.Game
         static Color32 RowColor(Row r) => r.cpu ? Ui.kCpuTag : r.team >= 0 ? TeamColor(r.team) : PortColor(r.port);
         static string Tag(Row r) => r.cpu ? "CPU" : "J" + (r.port + 1);
 
-        static string VoiceKey(string name)
+        internal static string VoiceKey(string name)
         {
             var s = new System.Text.StringBuilder();
             foreach (char c in name) if (c < 128 && char.IsLetter(c)) s.Append(char.ToLowerInvariant(c));
@@ -120,26 +120,25 @@ namespace ClashHorizon.Game
 
         void DrawPodium(float s, float t)
         {
-            var fl = Ui.Flood(hasWinner ? winner.def.hero : rows.Count > 0 ? rows[0].def.hero : Hero.H01);
+            (Color32 fill, Color32 deep) fl = hasWinner ? Ui.Flood(winner.def.hero) : (Ui.kDim, Ui.kNightUp);
             Vector2 sh = Ui.Slam(s - 0.5f);
             Rl.PushMatrix(Matrix4x4.Translate(new Vector3(sh.x, sh.y, 0.0f)));
             float ox = -700.0f * (1.0f - In(s, 0.0f, 0.42f, 0.7f, 0.0f, 0.2f));
             Ui.Lean(-400 + ox, 500 + ox, fl.fill);
+            Ui.Lean(500 + ox, 620 + ox, fl.deep);
             if (hasWinner)
             {
-                // shortcut: clipped square (Rl has no lean clip), under the deep band instead of over it; a slanted clip would match
-                string word = winnerTeam >= 0 ? (winnerTeam == 1 ? "ROUGE" : "BLEUE") : Nick(winner.def);
-                float ww = Ui.BigWidth(word, 300, Ui.Face.Cond) + 60;
-                Rl.BeginScissorMode(-2000, -100, (int)(2000 + 620 - 720 * Ui.kLean + ox), 1000);
-                for (int row = 0; row < 2; ++row)
+                string word = Nick(winner.def) + " ";
+                float ww = Ui.BigWidth(word, 300, Ui.Face.Cond);
+                Ui.BigClip(620 + ox, true);
+                for (int row = 0; row < 2; ++row)  // the top row runs left, the bottom one right
                 {
-                    float off = (t / (row == 0 ? 34.0f : 44.0f) * ww) % ww;
-                    for (int k = 0; k < 6; ++k)
-                        Ui.BigHollow(word, -ww + k * ww - (row == 0 ? off : -off) + ox, row == 0 ? 36 : 300, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
+                    float off = t / (row == 0 ? 34.0f : 44.0f) % 1.0f * 3.0f * ww, x0 = row == 0 ? -off : -3.0f * ww + off;
+                    for (int r = 0; r < 6; ++r)
+                        Ui.BigHollow(word, x0 + r * ww + ox, row == 0 ? 36.0f : 300.0f, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
                 }
-                Rl.EndScissorMode();
+                Ui.BigClipOff();
             }
-            Ui.Lean(500 + ox, 620 + ox, fl.deep);
             Ui.Lean(618 + ox, 622 + ox, Ui.kSilver);
             if (hasWinner)
             {

@@ -103,7 +103,7 @@ namespace ClashHorizon.Game
             bool flip = !training && (Ui.Clicked(PlateRect(1, Who(1), How(1), 0)) || (!both && picking < 2 && (nav.up || nav.down)));
             for (int col = 0; col < 2 && both && !flip; ++col)
             {
-                var p = Controls.ReadPortNav(col);
+                var p = Controls.ReadMenuNavFor(col);
                 flip = (p.up || p.down) && !locked[col];
                 if (!flip) ports[col] = p;
             }
@@ -162,16 +162,15 @@ namespace ClashHorizon.Game
                 CharacterDef d = Def(col);
                 var (fill, deep) = d != null ? Ui.Flood(d.hero) : (Ui.kDim, new Color32(58, 68, 99, 255));
                 float since = (frames - pickAt[col]) / 60.0f, ox = (L ? -560.0f : 560.0f) * (1.0f - In(sec, 0.0f, 0.45f));
-                // his colour, his name scrolling in it tone on tone (the right one the other way, slower), the blade
+                // his colour, his name scrolling in it tone on tone (the right one the other way, slower), cut by the blade
                 Ui.Lean(L ? -400 + ox : 1032 + ox, L ? 400 + ox : 1700 + ox, fill);
+                Ui.Lean(L ? 400 + ox : 912 + ox, L ? 520 + ox : 1032 + ox, deep);
                 string word = (d != null ? Nick(d) : "HASARD") + " ";
                 float ww = Ui.BigWidth(word, 300, Ui.Face.Cond), off = (t * 3.0f * ww / (L ? 36.0f : 44.0f)) % (3.0f * ww);
-                if (L) Rl.BeginScissorMode(0, 0, (int)(400 + ox), Rl.kScreenH);
-                else Rl.BeginScissorMode((int)(1032 + ox), 0, Rl.kScreenW, Rl.kScreenH);
+                Ui.BigClip((L ? 520.0f : 912.0f) + ox, L);
                 for (int k = 0, copies = (int)(Rl.kScreenW / ww) + 5; k < copies; ++k)
                     Ui.BigHollow(word, (L ? -off : -3.0f * ww + off) + k * ww + ox, 70, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
-                Rl.EndScissorMode();  // shortcut: a square clip, the deep band covers its slant
-                Ui.Lean(L ? 400 + ox : 912 + ox, L ? 520 + ox : 1032 + ox, deep);
+                Ui.BigClipOff();
                 Ui.Lean(L ? 518 + ox : 910 + ox, L ? 522 + ox : 914 + ox, Ui.kSilver);
 
                 // the fighter x4 facing the other, centred in his side; he slides in again when he changes

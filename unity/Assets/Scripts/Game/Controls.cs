@@ -8,18 +8,20 @@ using UnityEngine.InputSystem.Controls;
 
 namespace ClashHorizon.Game
 {
-    // controls.cpp readDevice with the bindings of Paramètres > Commandes: port 0 plays on keyboard 1 or the first pad,
-    // port 1 on keyboard 2 (numpad too) or the second pad. Keys are physical US positions like the old game's, so AZERTY gets ZQSD.
+    // controls.cpp readDevice with the bindings of Paramètres > Commandes: each port plays with the device the select screen gave it
+    // (Bind); without one, port 0 plays on keyboard 1 or the first pad, port 1 on keyboard 2 (numpad too) or the second pad.
+    // Keys are physical US positions like the old game's, so AZERTY gets ZQSD.
     // Each port remembers the device it played with last (the pause's keys and the move list's prompts show it).
-    // shortcut: no device pick (the keyboard wins when both are used), no trigger hysteresis and no L3, R3 or d-pad binding;
-    // add them if players ask.
+    // shortcut: no trigger hysteresis and no L3, R3 or d-pad binding; add them if players ask.
     public static class Controls
     {
         public const int kKeyboard1 = 0, kKeyboard2 = 1, kPad1 = 2, kDeviceCount = 6;
         public enum Action { Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon }  // Settings.keys' order
         public enum PadButton { None, A, B, X, Y, LB, RB, LT, RT, Back, Start }
         public enum PadFamily { Xbox, PlayStation, Nintendo }
-        public struct MenuNav { public bool up, down, left, right, confirm, back, start; }  // shortcut: no prev until the menus (P4)
+        // prev: K, / or pavé 2, X on a pad (a step back on the select screen); device: the one that confirmed or started,
+        // -1 none (the readers set it; a hand-made MenuNav says keyboard 1)
+        public struct MenuNav { public bool up, down, left, right, confirm, back, start, prev; public int device; }
 
         // keyboard 2's numpad, for Jump to Weapon
         static readonly Key[] numpad = { Key.Numpad0, Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad5, Key.Numpad4, Key.Numpad6, Key.Numpad7 };
@@ -31,8 +33,9 @@ namespace ClashHorizon.Game
         static readonly int[] menuHeld = new int[4];
         static readonly bool[] navDir = new bool[4];
         static readonly bool[,] menuStick = new bool[8, 4];
-        static readonly bool[] portDir = new bool[4];
-        static readonly int[,] portHeld = new int[2, 4];
+        static readonly bool[] forDir = new bool[4];
+        static readonly int[,] deviceHeld = new int[kDeviceCount, 4];
+        static readonly int[] bound = { -1, -1, -1, -1 };  // the device each port plays with, -1: its keyboard or pad
 
         public static Vec2 Deadzone(float x, float y, float inner, float outer = 0.92f)
         {
@@ -42,8 +45,21 @@ namespace ClashHorizon.Game
             return new Vec2((float)(x * k), (float)(y * k));
         }
 
+        // app.cpp startMatch's devices: port plays with device only (-1: its own keyboard or pad)
+        public static void Bind(int port, int device)
+        {
+            bound[port & 3] = device;
+            if (device >= 0) lastDevice[port & 3] = device;
+        }
+
         public static InputState Read(int port)
         {
+            int d = bound[port & 3];
+            if (d >= 0)
+            {
+                if (d < kPad1) return ReadKeys(d);
+                return d - kPad1 < Gamepad.all.Count ? ReadPad(Gamepad.all[d - kPad1]) : new InputState();  // unplugged: still
+            }
             InputState s = ReadKeys(port);
             var pads = Gamepad.all;
             if (Any(s))
@@ -96,7 +112,10 @@ namespace ClashHorizon.Game
         public static bool PortPausePressed(int port)
         {
             var kb = Keyboard.current;
-            return (port <= 1 && kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) || PadPressed(port, PadButton.Start);
+            bool keys = kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame);
+            int d = bound[port & 3];
+            if (d >= 0) return d < kPad1 ? keys : PadPressed(d - kPad1, PadButton.Start);
+            return (port <= 1 && keys) || PadPressed(port, PadButton.Start);
         }
         public static bool AnyPausePressed()
         {
@@ -107,7 +126,7 @@ namespace ClashHorizon.Game
         // ui.cpp readMenuNav: arrows or WASD, any pad's stick or d-pad; a held direction repeats after 18 frames, every 6. Call it once a frame.
         public static MenuNav ReadMenuNav()
         {
-            var nav = new MenuNav();
+            var nav = new MenuNav { device = -1 };
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -115,11 +134,14 @@ namespace ClashHorizon.Game
                 navDir[1] = kb.downArrowKey.isPressed || kb.sKey.isPressed;
                 navDir[2] = kb.leftArrowKey.isPressed || kb.aKey.isPressed;
                 navDir[3] = kb.rightArrowKey.isPressed || kb.dKey.isPressed;
-                nav.confirm = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame
-                    || kb.numpadEnterKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame;
+                bool kb1 = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame;
+                bool kb2 = kb.numpadEnterKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame;
+                nav.confirm = kb1 || kb2;
                 nav.back = kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
                     || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
                 nav.start = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+                nav.prev = kb.kKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
+                if (nav.confirm) nav.device = kb1 ? kKeyboard1 : kKeyboard2;
             }
             else Array.Clear(navDir, 0, 4);
             var pads = Gamepad.all;
@@ -150,36 +172,54 @@ namespace ClashHorizon.Game
                 menuStick[i, k] = (k >= 2) == horizontal && v > (menuStick[i, k] ? 0.35f : 0.55f);
                 dir[k] |= menuStick[i, k] || d.isPressed;
             }
-            nav.confirm |= !ring && g.buttonSouth.wasPressedThisFrame;
+            bool a = !ring && g.buttonSouth.wasPressedThisFrame, start = g.startButton.wasPressedThisFrame;
+            nav.confirm |= a;
             nav.back |= g.buttonEast.wasPressedThisFrame;
-            nav.start |= g.startButton.wasPressedThisFrame;
+            nav.start |= start;
+            nav.prev |= g.buttonWest.wasPressedThisFrame;
+            if ((a || start) && nav.device < 0) nav.device = kPad1 + i;
         }
 
-        // controls.cpp readMenuNavFor: one port's own keys and pad, each player's cursor on the select screen. Port 0: WASD,
-        // Espace / J, K or Échap, Entrée; port 1: the arrows, . / pavé 1, / or pavé 2, pavé Entrée. Call it once a frame per port.
-        public static MenuNav ReadPortNav(int port)
+        // controls.cpp readMenuNavFor: one device's own keys or pad, each player's cursor on the select screen (no back). Keyboard 1:
+        // WASD, Espace / J, K, Entrée; keyboard 2: the arrows, . / pavé 1, / or pavé 2, pavé Entrée; a pad: its stick or d-pad, A,
+        // X, Start. Call it once a frame per device, after ReadMenuNav (it keeps the pads' stick hysteresis).
+        public static MenuNav ReadMenuNavFor(int d)
         {
-            var nav = new MenuNav();
-            bool one = port == 0;
-            Array.Clear(portDir, 0, 4);
-            if (Keyboard.current is Keyboard kb)
+            var nav = new MenuNav { device = -1 };
+            if (d < 0 || d >= kDeviceCount) return nav;
+            Array.Clear(forDir, 0, 4);
+            if (d < kPad1)
             {
-                portDir[0] = one ? kb.wKey.isPressed : kb.upArrowKey.isPressed;
-                portDir[1] = one ? kb.sKey.isPressed : kb.downArrowKey.isPressed;
-                portDir[2] = one ? kb.aKey.isPressed : kb.leftArrowKey.isPressed;
-                portDir[3] = one ? kb.dKey.isPressed : kb.rightArrowKey.isPressed;
-                nav.confirm = one ? kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame : kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame;
-                nav.back = one ? kb.kKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame
-                               : kb.slashKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame;
-                nav.start = one ? kb.enterKey.wasPressedThisFrame : kb.numpadEnterKey.wasPressedThisFrame;
+                if (Keyboard.current is Keyboard kb)
+                {
+                    bool one = d == kKeyboard1;
+                    forDir[0] = one ? kb.wKey.isPressed : kb.upArrowKey.isPressed;
+                    forDir[1] = one ? kb.sKey.isPressed : kb.downArrowKey.isPressed;
+                    forDir[2] = one ? kb.aKey.isPressed : kb.leftArrowKey.isPressed;
+                    forDir[3] = one ? kb.dKey.isPressed : kb.rightArrowKey.isPressed;
+                    nav.confirm = one ? kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame
+                                      : kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame;
+                    nav.prev = one ? kb.kKey.wasPressedThisFrame : kb.slashKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame;
+                    nav.start = one ? kb.enterKey.wasPressedThisFrame : kb.numpadEnterKey.wasPressedThisFrame;
+                }
             }
-            if (port < Gamepad.all.Count) PadNav(Gamepad.all[port], port, portDir, ref nav);
+            else if (d - kPad1 < Gamepad.all.Count)
+            {
+                int i = d - kPad1;
+                Gamepad g = Gamepad.all[i];
+                for (int k = 0; k < 4; ++k)
+                    forDir[k] = menuStick[i, k] || (k == 0 ? g.dpad.up : k == 1 ? g.dpad.down : k == 2 ? g.dpad.left : g.dpad.right).isPressed;
+                nav.confirm = !Ui.RingOn(i) && g.buttonSouth.wasPressedThisFrame;  // A clicks at pad i's ring when it shows
+                nav.prev = g.buttonWest.wasPressedThisFrame;
+                nav.start = g.startButton.wasPressedThisFrame;
+            }
             bool Step(int k)
             {
-                portHeld[port & 1, k] = portDir[k] ? portHeld[port & 1, k] + 1 : 0;
-                return portHeld[port & 1, k] == 1 || (portHeld[port & 1, k] > 18 && portHeld[port & 1, k] % 6 == 0);
+                deviceHeld[d, k] = forDir[k] ? deviceHeld[d, k] + 1 : 0;
+                return deviceHeld[d, k] == 1 || (deviceHeld[d, k] > 18 && deviceHeld[d, k] % 6 == 0);
             }
             (nav.up, nav.down, nav.left, nav.right) = (Step(0), Step(1), Step(2), Step(3));
+            if (nav.confirm || nav.start) nav.device = d;
             return nav;
         }
 
@@ -325,6 +365,31 @@ namespace ClashHorizon.Game
             if (Has("sony", "playstation", "ps3", "ps4", "ps5", "dualshock", "dualsense", "wireless controller")) return PadFamily.PlayStation;
             if (Has("nintendo", "switch", "pro controller", "joy-con", "joycon")) return PadFamily.Nintendo;
             return PadFamily.Xbox;
+        }
+
+        // controls.cpp padModel: the pad's model under its name on the select screen's player rows ("" when unplugged).
+        // shortcut: names only, no USB product id
+        public static string PadModel(int pad)
+        {
+            if (pad < 0 || pad >= Gamepad.all.Count) return "";
+            var g = Gamepad.all[pad];
+            string product = (g.description.product ?? "").Trim(), n = (g.layout + " " + product).ToLowerInvariant();
+            bool Has(params string[] w) { foreach (var s in w) if (n.Contains(s)) return true; return false; }
+            PadFamily f = FamilyOf(g);
+            if (Has("dualsense edge")) return "DualSense Edge";
+            if (Has("dualsense", "ps5")) return "DualSense";
+            if (Has("dualshock 4", "dualshock4", "ps4")) return "DualShock 4";
+            if (Has("dualshock 3", "ps3", "playstation(r)3")) return "DualShock 3";
+            if (Has("360")) return "Manette Xbox 360";
+            if (Has("xbox one")) return "Manette Xbox One";
+            if (Has("xbox series")) return "Manette Xbox Series";
+            if (Has("joy-con", "joycon")) return "Joy-Con";
+            if (Has("pro controller", "switchprocontroller")) return "Manette Pro Switch";
+            if (Has("8bitdo")) return "Manette 8BitDo";
+            if (f == PadFamily.PlayStation && Has("wireless controller")) return "DualShock 4";
+            if (Has("xbox", "xinput")) return "Manette Xbox";
+            if (product.Length > 0 && product.Length <= 24) return product;
+            return f == PadFamily.PlayStation ? "Manette PlayStation" : f == PadFamily.Nintendo ? "Manette Nintendo" : "Manette";
         }
 
         public static bool PadPrompts() => padMode;

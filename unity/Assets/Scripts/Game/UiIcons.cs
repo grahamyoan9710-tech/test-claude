@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace ClashHorizon.Game
 {
-    // ui.hpp Icon: the results screen's, the main menu's and the settings'
-    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit, Dice, Close, ChevronL, ChevronR }
+    // ui.hpp Icon: the results screen's, the main menu's, the settings' and the select screen's
+    public enum Icon { Fighters, Arenas, Rematch, Home, Options, Quit, Dice, Close, ChevronL, ChevronR, Sliders, Person }
 
     // ui.cpp icon: line icons drawn on a 24-unit grid
     public static partial class Ui
@@ -19,6 +19,8 @@ namespace ClashHorizon.Game
         static readonly float[] kQuitPath = { 14, 4, 6, 4, 6, 20, 14, 20, kBreak, 0, 10, 12, 20, 12, kBreak, 0, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f };
         static readonly float[] kClosePath = { 6, 6, 18, 18, kBreak, 0, 18, 6, 6, 18 }, kChevronL = { 14.5f, 6, 8.5f, 12, 14.5f, 18 },
             kChevronR = { 9.5f, 6, 15.5f, 12, 9.5f, 18 };
+        static readonly float[] kSlidersPath = { 4, 7, 13, 7, kBreak, 0, 17, 7, 20, 7, kBreak, 0, 4, 17, 7, 17, kBreak, 0, 11, 17, 20, 17 },
+            kPersonPath = { 5, 20, 6.5f, 16.5f, 12, 14.5f, 17.5f, 16.5f, 19, 20 };
         static readonly Vector2[] iconRun = new Vector2[16], iconArc = new Vector2[15], iconDie = new Vector2[21];
 
         public static void DrawIcon(Icon i, Vector2 c, float size, Color32 col, float stroke = 1.75f)
@@ -54,6 +56,15 @@ namespace ClashHorizon.Game
                 case Icon.Close: Strokes(kClosePath, c, k, t, col); break;
                 case Icon.ChevronL: Strokes(kChevronL, c, k, t, col); break;
                 case Icon.ChevronR: Strokes(kChevronR, c, k, t, col); break;
+                case Icon.Sliders:
+                    Strokes(kSlidersPath, c, k, t, col);
+                    CircleStroke(c, k, 15, 7, 2, t, col);
+                    CircleStroke(c, k, 9, 17, 2, t, col);
+                    break;
+                case Icon.Person:  // one bust
+                    CircleStroke(c, k, 12, 8, 3.5f, t, col);
+                    Strokes(kPersonPath, c, k, t, col);
+                    break;
                 case Icon.Dice:  // a rounded square (radius 3.5) and the five
                     for (int q = 0, n = 0; q < 4; ++q)
                         for (int j = 0; j < 5; ++j)

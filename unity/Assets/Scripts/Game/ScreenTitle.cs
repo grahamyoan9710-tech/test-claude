@@ -248,23 +248,22 @@ namespace ClashHorizon.Game
             }
             float re = changed > 0 ? (frames - changed) / 60.0f : T;
 
-            // Hakuen's colour takes the right side, cut by the blade; his name scrolls in it, tone on tone.
-            // shortcut: the name is clipped square, then the deep band covers its left (Rl has no slanted clip), so it starts at the band.
+            // Hakuen's colour takes the right side, cut by the blade; his name scrolls in it, tone on tone
             var hk = Roster.All()[0];
             var (fill, deep) = Ui.Flood(hk.hero);
             float ox = 560.0f * (1.0f - In(0.0f, 0.45f));
-            Ui.Lean(820 + ox, 1700 + ox, fill);
+            Ui.Lean(960 + ox, 1700 + ox, fill);
+            Ui.Lean(820 + ox, 960 + ox, deep);
             const string word = "HAKUEN ";
             float ww = Ui.BigWidth(word, 300, Ui.Face.Cond);
-            Rl.BeginScissorMode((int)(820 + ox), 0, 4000, Rl.kScreenH);
+            Ui.BigClip(820 + ox, false);
             for (int row = 0; row < 2; ++row)
             {
                 float off = t * 3.0f * ww / (row == 0 ? 34.0f : 46.0f) % (3.0f * ww), x0 = row == 0 ? -off : -3.0f * ww + off;
                 for (int k = 0; k < 6; ++k)
                     Ui.BigHollow(word, x0 + k * ww + ox, row == 0 ? 28.0f : 300.0f, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
             }
-            Rl.EndScissorMode();
-            Ui.Lean(820 + ox, 960 + ox, deep);
+            Ui.BigClipOff();
             Ui.Lean(817 + ox, 821 + ox, Ui.kSilver);
             float fa = In(0.12f, 0.6f);
             TitleScreen.Figure(hk, T, 900 + 90.0f * (1.0f - fa), 720, 4, true, fa);

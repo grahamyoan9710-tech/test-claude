@@ -20,6 +20,7 @@ namespace ClashHorizon.Game
         public int screenShake = 2;  // 0 none, 1 light, 2 normal
         public int stocks = 3, cpuLevel = 5;
         public bool items = true, weapons = true, tapJump = true;
+        public bool teams;  // team battle (2 v 2): red against blue
         public int menuBg;    // the featured arena behind the quiet screens, the next one at each main menu
         // Graphismes (settings.hpp): the effects' halo and light; AMD FSR 1 (0 native, 1 quality, 2 balanced, 3 performance);
         // 0 no anti-aliasing, 1 FXAA, 2 SSAA × 2; RCAS sharpness 0..100
@@ -68,6 +69,7 @@ namespace ClashHorizon.Game
             ("stocks", 1, 5, s => s.stocks, (s, v) => s.stocks = v),
             ("items", 0, 1, s => B(s.items), (s, v) => s.items = v != 0),
             ("weapons", 0, 1, s => B(s.weapons), (s, v) => s.weapons = v != 0),
+            ("teams", 0, 1, s => B(s.teams), (s, v) => s.teams = v != 0),
             ("tap_jump", 0, 1, s => B(s.tapJump), (s, v) => s.tapJump = v != 0),
             ("cpu_level", 1, Fighter.kMaxCpuLevel, s => s.cpuLevel, (s, v) => s.cpuLevel = v),
             ("menu_bg", 0, 2, s => s.menuBg, (s, v) => s.menuBg = v),

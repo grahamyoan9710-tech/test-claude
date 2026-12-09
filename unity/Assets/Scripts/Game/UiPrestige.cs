@@ -257,6 +257,16 @@ namespace ClashHorizon.Game
             Rl.EndLayer(col.a / 255.0f);
         }
 
+        // ui_prestige.cpp bigClip: big type cut at the blade x + k y = x0, its left kept (or its right). Rl clips every draw
+        // meanwhile, so only big type goes between this and BigClipOff.
+        public static void BigClip(float x0, bool keepLeft, float k = kLean)
+        {
+            float sg = keepLeft ? 1.0f : -1.0f;
+            Rl.BeginPlaneClip(sg, sg * k, sg * x0);
+        }
+
+        public static void BigClipOff() => Rl.EndPlaneClip();
+
         // The word torn in red and blue around its white self, centred on cx.
         public static void Choc(string s, float cx, float top, float em, float split, float alpha = 1.0f, float stroke = 5.0f, Face f = Face.Wide,
                                 float lh = 1.0f, float ls = 0.0f)
@@ -309,13 +319,22 @@ namespace ClashHorizon.Game
         }
 
         // ui_prestige.cpp prestigeLogo: CLASH over H◎RIZON between two lines, in a 1200-wide box at (x, y) scaled by s.
-        // shortcut: CLASH rises whole instead of its halves sliding along the cut (Rl has no slanted clip); add a stencil if missed.
         public static void PrestigeLogo(float x, float y, float s, float time, LogoIn inn)
         {
+            const float kCut = 64.0f / 300.0f;  // the cut's lean (626 -> 562 over the 300 px of CLASH)
             Rl.PushMatrix(Matrix4x4.Translate(new Vector3(x, y, 0)) * Matrix4x4.Scale(new Vector3(s, s, 1)));
-            if (inn.cut >= 0.0f)
-                Big("CLASH", (1200.0f - BigWidth("CLASH", 300, Face.Cond)) * 0.5f, 93.0f + 60.0f * (1.0f - inn.cut), 300, Face.Cond,
-                    Rl.WithAlpha(Rl.WHITE, inn.cut), 1.0f, 0.0f, 0.0f, kNight);
+            if (inn.cut >= 0.0f)  // CLASH, 300 px, centred, its line box at 93; the halves either side of the cut slide in along it
+            {
+                float cx = (1200.0f - BigWidth("CLASH", 300, Face.Cond)) * 0.5f, k = 1.0f - inn.cut;
+                for (int half = 0; half < 2; ++half)
+                {
+                    var off = half == 0 ? new Vector2(-62.0f * k, 293.0f * k) : new Vector2(3.0f + 59.0f * k, -14.0f - 279.0f * k);
+                    float px = x + ((half == 0 ? 626.0f : 636.0f) + off.x) * s, py = y + (93.0f + off.y) * s, sg = half == 0 ? 1.0f : -1.0f;
+                    Rl.BeginPlaneClip(sg, sg * kCut, sg * (px + kCut * py));  // the cut, on screen
+                    Big("CLASH", cx + off.x, 93.0f + off.y, 300, Face.Cond, Rl.WHITE, 1.0f, 0.0f, 0.0f, kNight);
+                }
+                Rl.EndPlaneClip();
+            }
             // H◎RIZON, 64 px spaced 0.26 em, centred (the padding balances the last letter's spacing)
             var F = Common.GameFont(FontKind.Display);
             float em = 64.0f, ls = 0.26f * em, size = em * 1.088f;

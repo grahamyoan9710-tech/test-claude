@@ -70,20 +70,16 @@ namespace ClashHorizon.Game
             float Up(float delay) => Ui.Seg(sec, delay, delay + 0.5f, 0.2f, 0.8f, 0.2f);  // .ld-up: fades in, rising
             Rl.DrawRectangleRec(0, 0, Rl.kScreenW, Rl.kScreenH, Ui.kNight);
 
-            // The night raised on the right, cut at the 12° blade, « CLASH HORIZON » drifting hollow in it.
-            // shortcut: each line is clipped square at the blade's x on its top, not along the blade (Rl has no slanted clip).
+            // The night raised on the right, cut at the 12° blade, « CLASH HORIZON » drifting hollow in it
             float dx = 480.0f * (1.0f - Ui.Seg(sec, 0.0f, 0.6f));
             Ui.Lean(930 + dx, 1500 + dx, Ui.kNightUp);
             const string echo = "CLASH HORIZON CLASH HORIZON CLASH HORIZON CLASH HORIZON ";
             float half = Ui.BigWidth(echo, 220, Ui.Face.Cond) * 0.5f;  // a loop: half of it, two names
             float x1 = -half * (t / 40.0f % 1.0f), x2 = -half * (1.0f - t / 56.0f % 1.0f);
-            foreach (var (ex, ey) in new[] { (x1, 40.0f), (x2, 300.0f) })
-            {
-                int cx = (int)(930 + dx - Ui.kLean * ey);
-                Rl.BeginScissorMode(cx, 0, Math.Max(0, Rl.kScreenW - cx), Rl.kScreenH);
-                Ui.BigHollow(echo, ex + dx, ey, 220, Ui.Face.Cond, 1.5f, Rl.WithAlpha(kRim, 0.07f));
-                Rl.EndScissorMode();
-            }
+            Ui.BigClip(930 + dx, false);
+            Ui.BigHollow(echo, x1 + dx, 40, 220, Ui.Face.Cond, 1.5f, Rl.WithAlpha(kRim, 0.07f));
+            Ui.BigHollow(echo, x2 + dx, 300, 220, Ui.Face.Cond, 1.5f, Rl.WithAlpha(kRim, 0.07f));
+            Ui.BigClipOff();
             Ui.Lean(926 + dx, 930 + dx, Ui.kSilver);
 
             // The logo, as on the main menu, top left

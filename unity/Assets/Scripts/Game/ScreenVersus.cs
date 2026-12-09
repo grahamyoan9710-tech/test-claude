@@ -50,16 +50,15 @@ namespace ClashHorizon.Game
             {
                 bool L = k == 0;
                 Fighter lead = side[k].Count > 0 ? side[k][0] : null;
-                var (fill, deep) = lead != null ? Ui.Flood(lead.def.hero) : (Ui.kDim, Ui.kNight);
+                var (fill, deep) = lead != null ? Ui.Flood(lead.def.hero) : (Ui.kDim, Ui.kNightUp);
                 float ox = (L ? -760.0f : 760.0f) * (1.0f - In(0.0f, 0.36f, 0.7f, 0.0f, 0.2f));
                 Ui.Lean(L ? -400 + ox : 836 + ox, L ? 596 + ox : 1700 + ox, fill);
+                Ui.Lean(L ? 596 + ox : 719 + ox, L ? 713 + ox : 836 + ox, deep);
                 if (lead != null)
                 {
                     string word = Nick(lead.def) + " ";
                     float ww = Ui.BigWidth(word, 300, Ui.Face.Cond);
-                    // shortcut: a square clip where the blade meets the rows (y 40-582), the deep band hides the rest
-                    if (L) Rl.BeginScissorMode(0, 0, (int)(713 - kl * 582 + ox), Rl.kScreenH);
-                    else Rl.BeginScissorMode((int)(719 - kl * 40 + ox), 0, Rl.kScreenW, Rl.kScreenH);
+                    Ui.BigClip(L ? 713 + ox : 719 + ox, L);
                     for (int row = 0; row < 2; ++row)
                     {
                         bool back = (row == 0) != L;  // left: the top row runs left, the bottom one right; mirrored on the right
@@ -67,9 +66,8 @@ namespace ClashHorizon.Game
                         for (int r = 0; r < 6; ++r)
                             Ui.BigHollow(word, x0 + r * ww + ox, row == 0 ? 40.0f : 330.0f, 300, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kNight, 0.18f));
                     }
-                    Rl.EndScissorMode();
+                    Ui.BigClipOff();
                 }
-                Ui.Lean(L ? 596 + ox : 719 + ox, L ? 713 + ox : 836 + ox, deep);
             }
             if (sec >= 0.3f)  // the blade, growing from its middle
             {
