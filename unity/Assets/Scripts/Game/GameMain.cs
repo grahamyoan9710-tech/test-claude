@@ -44,9 +44,18 @@ namespace ClashHorizon.Game
 
         static int Int(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 0;  // atoi
 
+        // Full screen at the screen's own size: Screen.fullScreen alone kept the window's size, stretched (blurry menus).
+        public static void SetFullscreen(bool on)
+        {
+            if (on) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+            else Screen.SetResolution(Rl.kScreenW, Rl.kScreenH, FullScreenMode.Windowed);
+        }
+
         void Awake()
         {
             Cursor.visible = false;  // the game draws its own arrow (Ui.DrawCursors)
+            if (Screen.fullScreen && Array.FindIndex(Screen.resolutions, r => r.width == Screen.width && r.height == Screen.height) < 0)
+                SetFullscreen(true);  // a stretched window size saved by 16.4
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i < args.Length; ++i)
             {
@@ -125,7 +134,7 @@ namespace ClashHorizon.Game
             Controls.UpdatePads();
             Ui.NewFrame(match == null || match.Paused);
             if (frames == pauseAt && match != null) match.ForcePause();
-            if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) Screen.fullScreen = !Screen.fullScreen;
+            if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) SetFullscreen(!Screen.fullScreen);
             string from = Now();
             var left = match?.Match;
             Action drawFrom = Screens();

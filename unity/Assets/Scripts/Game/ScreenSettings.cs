@@ -128,7 +128,7 @@ namespace ClashHorizon.Game
             var s = Settings.Current;
             switch (key)
             {
-                case 10: Screen.fullScreen = k == 0; break;
+                case 10: GameMain.SetFullscreen(k == 0); break;
                 case 12: s.vsync = k == 0; break;
                 case 13: s.screenShake = k; break;
                 case 14: s.playerTags = k == 0; break;
