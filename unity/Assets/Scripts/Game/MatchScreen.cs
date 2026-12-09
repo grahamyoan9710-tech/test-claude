@@ -307,6 +307,8 @@ namespace ClashHorizon.Game
         {
             ++shown;
             var cam = Camera();
+            var gs = Settings.Current;
+            Rl.BeginWorld(gs.WorldScale, gs.antiAlias == 1, gs.sharpness);  // the fight at Graphismes' size, the overlay at the frame's
             Render.DrawBackground(m.Stage(), camPos);
             Rl.BeginMode2D(cam);
             Render.LightBackdrop(m, cam);
@@ -344,6 +346,7 @@ namespace ClashHorizon.Game
             }
             Rl.EndMode2D();
             fx.DrawScreen(cam);
+            Rl.EndWorld();
             Rl.BeginMode2D(cam);
             Render.DrawFighterTags(m);
             DrawCallouts();

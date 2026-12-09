@@ -66,7 +66,8 @@ namespace ClashHorizon.Tests
         [Test]
         public void Settings_RoundTripAndClampBadLines()
         {
-            var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3 };
+            var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3,
+                                  highQuality = false, upscale = 2, antiAlias = 2, sharpness = 80 };
             s.keys[1][3] = Key.B;
             s.pad[4, 1] = Controls.PadButton.Y;
             var back = Settings.FromText(s.ToText());

@@ -8,7 +8,6 @@ using UnityEngine.Rendering;
 namespace ClashHorizon.Game
 {
     // fighter_art.cpp's effects: the sheets listed as "fx" lines in assets/sprites/sheets.txt.
-    // shortcut: the halo is always on (the old "Haute" quality, its default); the quality choice is not ported.
     public static class FxArt
     {
         public sealed class Info
@@ -257,7 +256,7 @@ namespace ClashHorizon.Game
             var col = tint ?? Rl.WHITE;
             col.a = (byte)(col.a * Math.Clamp(alpha, 0.0f, 1.0f));
             Rl.TexQuad(F.tex, q, uv, col);
-            if (F.glow != null)  // the halo, drawn twice: the light reads over the bright arenas too
+            if (F.glow != null && Settings.Current.highQuality)  // the halo (Haute quality), drawn twice: the light reads over the bright arenas too
             {
                 const float p = kGlowPad;
                 q[0] = P(-p, -p); q[1] = P(I.fw + p, -p); q[2] = P(I.fw + p, I.fh + p); q[3] = P(-p, I.fh + p);

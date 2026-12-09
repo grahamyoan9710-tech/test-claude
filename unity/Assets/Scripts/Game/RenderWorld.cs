@@ -22,7 +22,7 @@ namespace ClashHorizon.Game
             foreach (var p in m.platforms) StageArt.DrawPlatform(p, m.Stage().theme);
         }
 
-        // render_light.cpp without RTX ("Haute" quality, its default): the effects drawn the frame before light the backdrop and
+        // render_light.cpp without RTX, at "Haute" quality: the effects drawn the frame before light the backdrop and
         // the platforms (their pools spread on the floors in depth), the fighters cast a shadow away from them.
         const int kMaxLights = 16;
         const float kReach = 200.0f, kDepth = 4.0f;  // how far a light falls past its bright pixels; a floor's depth per px
@@ -63,6 +63,7 @@ namespace ClashHorizon.Game
         // light::backdrop: the effects light the sky a little, everywhere in view.
         public static void LightBackdrop(Match m, Rl.Camera2D cam)
         {
+            if (!Settings.Current.highQuality) return;  // Moyenne: no light
             if (Pick(cam, 2.0f * kReach, 0.0f, 0.2f * StageArt.LightGain(m.Stage().theme)) == 0) return;
             float z = cam.zoom;
             Rl.BeginShaderMode(lit);
@@ -74,6 +75,7 @@ namespace ClashHorizon.Game
         // light::arena steps 1 and 2: each platform drawn again through the light, its picture masking it; then the shadows.
         public static void LightArena(Match m, Rl.Camera2D cam)
         {
+            if (!Settings.Current.highQuality) return;
             var theme = m.Stage().theme;
             float g = StageArt.LightGain(theme);
             if (Pick(cam, kReach, 1.4f * g, 0.45f * g) > 0)

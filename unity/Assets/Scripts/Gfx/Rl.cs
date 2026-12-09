@@ -98,6 +98,67 @@ namespace ClashHorizon.Game
             RenderTexture.ReleaseTemporary(layer);
         }
 
+        // The fight at its own size (Graphismes): smaller then enlarged by AMD FSR 1 (EASU, then RCAS sharpening), or twice
+        // the frame then halved (SSAA), FXAA on its edges. The menus and the HUD stay at the frame's size. Doesn't nest.
+        // shortcut: the fight stops at 3840 px wide (SSAA on a 4K screen is native), raise it for 8K screens.
+        static Material post;
+        static RenderTexture world, worldPrev;
+        static bool worldFxaa;
+        static float worldSharp;
+        public static (int w, int h) WorldSize(float scale)
+        {
+            var f = RenderTexture.active;
+            float fw = f != null ? f.width : kScreenW, fh = f != null ? f.height : kScreenH;
+            float k = Math.Min(scale, Math.Max(1.0f, 3840.0f / fw));
+            return (Math.Max(64, (int)(fw * k + 0.5f)), Math.Max(36, (int)(fh * k + 0.5f)));
+        }
+
+        public static void BeginWorld(float scale, bool fxaa, int sharpness)
+        {
+            worldPrev = RenderTexture.active;
+            var (w, h) = WorldSize(scale);
+            world = null;
+            if (w == worldPrev.width && h == worldPrev.height && !fxaa) return;  // native: straight into the frame
+            worldFxaa = fxaa;
+            worldSharp = Mathf.Pow(2.0f, -2.0f * (1.0f - sharpness / 100.0f));  // FSR 1's stops: 100 the sharpest
+            world = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            world.filterMode = FilterMode.Bilinear;
+            RenderTexture.active = world;
+            GL.Clear(false, true, Color.black);
+            dirty = true;
+        }
+
+        public static void EndWorld()
+        {
+            if (world == null) return;
+            if (post == null) post = new Material(Resources.Load<Shader>("Post"));
+            RenderTexture dst = worldPrev, src = world, a = null, b = null;
+            bool up = src.width * 1.01f < dst.width;
+            GL.PushMatrix();
+            if (worldFxaa)
+            {
+                var to = up ? a = RenderTexture.GetTemporary(src.descriptor) : dst;
+                Graphics.Blit(src, to, post, 0);
+                src = to;
+            }
+            if (up)
+            {
+                b = RenderTexture.GetTemporary(dst.width, dst.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                b.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(src, b, post, 1);
+                post.SetFloat("_Sharp", worldSharp);
+                Graphics.Blit(b, dst, post, 2);
+            }
+            else if (!worldFxaa) Graphics.Blit(src, dst);  // SSAA: halved by the bilinear filter, each pixel the mean of 4
+            GL.PopMatrix();
+            RenderTexture.active = dst;
+            RenderTexture.ReleaseTemporary(world);
+            if (a != null) RenderTexture.ReleaseTemporary(a);
+            if (b != null) RenderTexture.ReleaseTemporary(b);
+            world = null;
+            dirty = true;
+        }
+
         // copyFrame: the frame so far, point-sampled as raylib's, for a shader that reads what is drawn; ReleaseTemporary it.
         public static RenderTexture CopyFrame()
         {

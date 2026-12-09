@@ -106,13 +106,11 @@ namespace ClashHorizon.Game
             FitFrame();
         }
 
-        // The frame at the window's size (or more, supersampled), drawn as 1280 × 720: stretching a 720p frame blurred it.
-        // shortcut: supersampling stops at 3840 px wide, raise it for 8K screens.
+        // The frame at the window's size, drawn as 1280 × 720: stretching a 720p frame blurred it (the fight's own size is
+        // Graphismes', Rl.BeginWorld). Recordings stay 1280 × 720; a --shot is the window's.
         void FitFrame()
         {
-            int q = recTo >= 0 ? 0 : Settings.Current.renderQuality;  // recordings stay 1280 × 720; a --shot is the window's
-            float k = Math.Max(1.0f, Math.Min(q == 2 ? 1.5f : q == 3 ? 2.0f : 1.0f, 3840.0f / Math.Max(1, Screen.width)));
-            int w = q == 0 ? Rl.kScreenW : Math.Max(64, (int)(Screen.width * k)), h = q == 0 ? Rl.kScreenH : Math.Max(36, (int)(Screen.height * k));
+            int w = recTo >= 0 ? Rl.kScreenW : Math.Max(64, Screen.width), h = recTo >= 0 ? Rl.kScreenH : Math.Max(36, Screen.height);
             if (rt != null && rt.width == w && rt.height == h) return;
             if (rt != null) Destroy(rt);
             if (snap != null) Destroy(snap);

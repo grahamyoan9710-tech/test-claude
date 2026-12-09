@@ -19,11 +19,12 @@ namespace ClashHorizon.Game
         const float kX = 548, kR = 1240, kRowsY = 118, kRowH = 48;  // the drawer's column; a row is 47 and its hairline (9 fit above the help)
         const FontKind B = FontKind.Body;
 
-        static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "JEU", "COMMANDES" };
+        static readonly string[] kTabs = { "AUDIO", "AFFICHAGE", "GRAPHISMES", "JEU", "COMMANDES" };
         static readonly string[] kTabSub =
         {
             "Le volume de tout le jeu, de la musique et des effets.",
             "L'écran, la résolution et ce qui s'affiche pendant les combats.",
+            "La qualité de l'image : les effets, la mise à l'échelle, l'anticrénelage.",
             "Les règles par défaut des prochains combats.",
             "Choisis le périphérique : seules ses touches s'affichent.",
         };
@@ -44,7 +45,7 @@ namespace ClashHorizon.Game
                  "Plein écran : le jeu couvre tout l'écran, sans changer la résolution de l'écran (aucune bande noire). Fenêtré : " +
                  "une fenêtre de la taille choisie.", new[] { "PLEIN ÉCRAN", "FENÊTRÉ" }),
                 ("Résolution", "Celles de ton écran", Kind.Select,
-                 "La taille de l'image envoyée à l'écran, ou de la fenêtre. La netteté se règle dans Qualité d'image.", null),
+                 "La taille de l'image envoyée à l'écran, ou de la fenêtre. La qualité de l'image se règle dans Graphismes.", null),
                 ("Synchronisation verticale", "V-Sync", Kind.Toggle,
                  "Les images sont calées sur l'écran, sans déchirure. Sans, la latence baisse un peu mais l'image peut se déchirer.",
                  kYesNo),
@@ -54,10 +55,23 @@ namespace ClashHorizon.Game
                  kYesNo),
                 ("Compteur d'images", "FPS, en haut à gauche", Kind.Toggle, "Affiche le nombre d'images par seconde en haut à gauche.", kYesNo),
                 ("Zones de coup", "Hitboxes · touche F1", Kind.Toggle, "Montre les zones d'attaque pendant les combats.", kYesNo),
-                ("Qualité d'image", "Netteté et bords lisses", Kind.Toggle,
-                 "720P : le plus léger, mais flou sur un grand écran. NATIVE : l'image à la taille de l'écran, nette. ×1,5 et ×2 : " +
-                 "calculée plus grande puis réduite, les bords sont lisses ; demande plus à la carte graphique.",
-                 new[] { "720P", "NATIVE", "×1,5", "×2" }),
+            },
+            new[]
+            {
+                ("Préréglage", "Règle les trois suivants", Kind.Select,
+                 "Règle la qualité, la mise à l'échelle et l'anticrénelage d'un coup. Performance : le plus de FPS. Ultra : tout au " +
+                 "maximum. Perso : tes propres choix.", new[] { "PERFORMANCE", "ÉQUILIBRÉ", "QUALITÉ", "ULTRA", "PERSO" }),
+                ("Qualité graphique", "Halos et lumière des effets", Kind.Toggle,
+                 "Haute : le halo des effets, leur lumière sur le ciel et les plateformes, les ombres des combattants. Moyenne : " +
+                 "rendu simple, plus léger.", new[] { "HAUTE", "MOYENNE" }),
+                ("Mise à l'échelle", "AMD FSR 1", Kind.Select,
+                 "AMD FSR 1, le vrai (EASU agrandit l'image en gardant les bords nets, RCAS la rend nette). Le combat est calculé " +
+                 "plus petit puis agrandi : plus de FPS. Les menus et les textes ne sont jamais réduits.",
+                 new[] { "NATIVE", "FSR 1 · QUALITÉ", "FSR 1 · ÉQUILIBRÉ", "FSR 1 · PERFORMANCE" }),
+                ("Anticrénelage", "Bords en escalier", Kind.Toggle,
+                 "FXAA : léger, presque gratuit. SSAA ×2 : l'image est calculée deux fois plus grande puis réduite, le plus beau et " +
+                 "le plus lourd.", new[] { "NON", "FXAA", "SSAA ×2" }),
+                ("Netteté", "RCAS de FSR 1", Kind.Slider, "La netteté de FSR 1 (RCAS) : 100 = la plus forte, 0 = la plus douce.", null),
                 ("Reflets du sol", "Arènes au sol brillant", Kind.Toggle,
                  "Les sols brillants reflètent le ciel et les combattants. Sans, la carte graphique copie deux images de moins à chaque image.",
                  kYesNo),
@@ -100,11 +114,12 @@ namespace ClashHorizon.Game
                 14 => s.playerTags ? 0 : 1,
                 15 => s.showFps ? 0 : 1,
                 16 => s.showHitboxes ? 0 : 1,
-                17 => s.renderQuality,
-                18 => s.reflections ? 0 : 1,
-                21 => s.items ? 0 : 1,
-                22 => s.weapons ? 0 : 1,
-                24 => s.tapJump ? 0 : 1,
+                21 => s.highQuality ? 0 : 1,
+                23 => s.antiAlias,
+                25 => s.reflections ? 0 : 1,
+                31 => s.items ? 0 : 1,
+                32 => s.weapons ? 0 : 1,
+                34 => s.tapJump ? 0 : 1,
                 _ => 0,
             };
         }
@@ -119,20 +134,42 @@ namespace ClashHorizon.Game
                 case 14: s.playerTags = k == 0; break;
                 case 15: s.showFps = k == 0; break;
                 case 16: s.showHitboxes = k == 0; break;
-                case 17: s.renderQuality = k; break;
-                case 18: s.reflections = k == 0; break;
-                case 21: s.items = k == 0; break;
-                case 22: s.weapons = k == 0; break;
-                case 24: s.tapJump = k == 0; break;
+                case 21: s.highQuality = k == 0; break;
+                case 23: s.antiAlias = k; break;
+                case 25: s.reflections = k == 0; break;
+                case 31: s.items = k == 0; break;
+                case 32: s.weapons = k == 0; break;
+                case 34: s.tapJump = k == 0; break;
             }
         }
-        static int SliderOf(int key) => key == 0 ? Settings.Current.masterVolume : key == 1 ? Settings.Current.musicVolume : Settings.Current.sfxVolume;
+        static int SliderOf(int key)
+        {
+            var s = Settings.Current;
+            return key switch { 0 => s.masterVolume, 1 => s.musicVolume, 2 => s.sfxVolume, _ => s.sharpness };
+        }
         static void SetSlider(int key, int v)
         {
-            if (key == 0) Settings.Current.masterVolume = v;
-            else if (key == 1) Settings.Current.musicVolume = v;
-            else Settings.Current.sfxVolume = v;
+            var s = Settings.Current;
+            switch (key)
+            {
+                case 0: s.masterVolume = v; break;
+                case 1: s.musicVolume = v; break;
+                case 2: s.sfxVolume = v; break;
+                default: s.sharpness = v; break;
+            }
         }
+
+        // The graphics presets (Qualité, Mise à l'échelle, Anticrénelage); anything else is « Perso ».
+        // shortcut: no « Lancer de rayons » in them, add it when the old game's traced light is ported.
+        static readonly (bool high, int upscale, int aa)[] kPresets = { (false, 3, 1), (true, 1, 1), (true, 0, 1), (true, 0, 2) };
+        static int PresetOf(Settings s)
+        {
+            int i = Array.IndexOf(kPresets, (s.highQuality, s.upscale, s.antiAlias));
+            return i < 0 ? 4 : i;
+        }
+        // What a « < value > » row shows: the resolution, the preset or the upscaling
+        static string SelText(int key, string[] opts) =>
+            key == 20 ? opts[PresetOf(Settings.Current)] : key == 22 ? opts[Settings.Current.upscale] : ResolutionText;
 
         // The screen's own sizes, smallest first; the window's if the screen gives none.
         static List<(int w, int h)> Resolutions()
@@ -157,6 +194,13 @@ namespace ClashHorizon.Game
             {
                 case Kind.Slider: SetSlider(key, Math.Clamp(SliderOf(key) + delta * 5, 0, 100)); break;
                 case Kind.Toggle: SetChoice(key, Wrap(ChoiceOf(key) + delta, d.opts.Length)); break;
+                case Kind.Select when key == 20:  // a preset sets the rows under it; from « Perso », the first or the last
+                {
+                    int p = PresetOf(s), q = p == 4 ? (delta > 0 ? 0 : 3) : Wrap(p + delta, 4);
+                    (s.highQuality, s.upscale, s.antiAlias) = kPresets[q];
+                    break;
+                }
+                case Kind.Select when key == 22: s.upscale = Wrap(s.upscale + delta, 4); break;
                 case Kind.Select:
                 {
                     var list = Resolutions();
@@ -165,7 +209,7 @@ namespace ClashHorizon.Game
                     break;
                 }
                 case Kind.Number:
-                    if (key == 20) s.stocks = 1 + Wrap(s.stocks - 1 + delta, 5);
+                    if (key == 30) s.stocks = 1 + Wrap(s.stocks - 1 + delta, 5);
                     else s.cpuLevel = 1 + Wrap(s.cpuLevel - 1 + delta, Fighter.kMaxCpuLevel);
                     break;
                 case Kind.Button:
@@ -187,7 +231,7 @@ namespace ClashHorizon.Game
         (float top, float h, float nameX) TabBox(int i)
         {
             float em = i == tab ? 76.0f : 46.0f;
-            return (150.0f + i * 62.0f + (i > tab ? 34.0f : 0.0f), 0.84f * em, 56.0f + Ui.CapsWidth($"{i + 1:00}", 12, 0.16f) + 1.92f + 14.0f);
+            return (150.0f + i * 62.0f + (i > tab ? 34.0f : 0.0f), 0.84f * em, 56.0f);  // yoyo: no number beside a menu choice
         }
         Rect TabRect(int i)
         {
@@ -250,7 +294,7 @@ namespace ClashHorizon.Game
             for (int i = 0; i < kTabs.Length; ++i)
                 if (Ui.Clicked(TabRect(i))) Open(i);
 
-            if (tab == 3) UpdateControls(nav);
+            if (tab == 4) UpdateControls(nav);
             else UpdateRows(nav);
             if ((((tab * 4 + device + 1) * 10) + row) * 2 + col != before) Audio.Play(Sfx.MenuMove, 0.6f);
 
@@ -317,7 +361,7 @@ namespace ClashHorizon.Game
                         break;
                     case Kind.Select:
                     {
-                        string v = ResolutionText;
+                        string v = SelText(key, d.opts);
                         if (Ui.Clicked(SelPrev(v, cy)) || Ui.Clicked(SelNext(v, cy)))
                         {
                             row = r;
@@ -507,7 +551,6 @@ namespace ClashHorizon.Game
                 float dx = -48.0f * (1.0f - a);
                 var b = TabBox(i);
                 bool on = i == tab;
-                Ui.Caps($"{i + 1:00}", 56 + dx, b.top + b.h - (on ? 12.0f : 6.0f) - 6.65f, 12, 0.16f, Rl.WithAlpha(on ? Ui.kBlue : Ui.kMist, a));
                 if (on)  // it lands a little big, then settles
                 {
                     float u = MathF.Min(ct, sec) / 0.45f, k = u < 0.35f ? Ui.Seg(u, 0.0f, 0.35f) : 1.0f;
@@ -545,9 +588,9 @@ namespace ClashHorizon.Game
                 }
             }
 
-            // The drawer's head: the tab's number, what it holds, the way back
+            // The drawer's head: the tab's name, what it holds, the way back
             a = InR(0.12f);
-            Ui.Caps($"{tab + 1:00} / {kTabs.Length:00}", kX + 40.0f * (1.0f - a), 49.9f, 11, 0.3f, Rl.WithAlpha(Ui.kBlue, a));
+            Ui.Caps(kTabs[tab], kX + 40.0f * (1.0f - a), 49.9f, 11, 0.3f, Rl.WithAlpha(Ui.kBlue, a));
             a = InR(0.16f);
             DrawText(kTabSub[tab], kX + 40.0f * (1.0f - a), 64, 16, Rl.WithAlpha(Ui.kSilver, a), B);
             if (Ui.Hovered(kClose)) Rl.DrawRectangleRec(kClose.x, kClose.y, kClose.width, kClose.height, Rl.WithAlpha(Ui.kSilver, 0.1f));
@@ -555,7 +598,7 @@ namespace ClashHorizon.Game
             Ui.DrawIcon(Icon.Close, kClose.center, 18, Ui.kSilver, 1.8f);
 
             float a0 = InR(0.18f);
-            if (tab == 3)
+            if (tab == 4)
             {
                 Rl.PushMatrix(Matrix4x4.Translate(new Vector3(40.0f * (1.0f - a0), 0, 0)));
                 DrawControls(a0);
@@ -600,7 +643,7 @@ namespace ClashHorizon.Game
                     case Kind.Toggle: Toggle(d.opts, ChoiceOf(key), cy, a); break;
                     case Kind.Select:
                     {
-                        string v = ResolutionText;
+                        string v = SelText(key, d.opts);
                         var sb = SelBox(v, cy);
                         Hair(sb, a);
                         Chevron(SelPrev(v, cy), -1, 14, a);
@@ -612,7 +655,7 @@ namespace ClashHorizon.Game
                     {
                         Chevron(NumPrev(cy), -1, 16, a);
                         Chevron(NumNext(cy), 1, 16, a);
-                        string txt = (key == 20 ? s.stocks : s.cpuLevel).ToString();
+                        string txt = (key == 30 ? s.stocks : s.cpuLevel).ToString();
                         Ui.Exo(txt, kR - 60 - Ui.ExoWidth(txt, 26) * 0.5f, cy + 10.37f, 26, Rl.WithAlpha(Ui.kSilver, a));
                         break;
                     }
@@ -629,10 +672,11 @@ namespace ClashHorizon.Game
             var h = rows[Math.Clamp(row, 0, rows.Length - 1)];
             Rl.DrawRectangleRec(hx, 560, kR - kX, 1, Rl.WithAlpha(kRim, 0.2f * a));
             Ui.Big(h.title.ToUpperInvariant(), hx, 577, 22, Ui.Face.Cond, Rl.WithAlpha(Ui.kSilver, a), 0.84f, 0.04f, 0, default);
-            if (tab == 1)  // RENDU 1280 × 720 → ÉCRAN 1920 × 1080, right-aligned on the title's baseline
+            if (tab == 2)  // RENDU 1280 × 720 → ÉCRAN 1920 × 1080 (the fight's pixels), right-aligned on the title's baseline
             {
                 float bs = 577 + 0.754f * 22;
-                string render = $"{RenderTexture.active?.width ?? Rl.kScreenW} × {RenderTexture.active?.height ?? Rl.kScreenH}", screen = ResolutionText, to = Screen.fullScreen ? "→ ÉCRAN" : "→ FENÊTRE";
+                var (rw, rh) = Rl.WorldSize(s.WorldScale);
+                string render = $"{rw} × {rh}", screen = ResolutionText, to = Screen.fullScreen ? "→ ÉCRAN" : "→ FENÊTRE";
                 float x = kR + 40.0f * (1.0f - a) - Ui.ExoWidth(screen, 17);
                 Ui.Exo(screen, x, bs, 17, Rl.WithAlpha(Ui.kSilver, a));
                 x -= 8 + Ui.CapsWidth(to, 10, 0.24f) + 2.4f;

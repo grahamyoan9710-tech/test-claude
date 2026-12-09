@@ -21,7 +21,12 @@ namespace ClashHorizon.Game
         public int stocks = 3, cpuLevel = 5;
         public bool items = true, weapons = true, tapJump = true;
         public int menuBg;    // the featured arena behind the quiet screens, the next one at each main menu
-        public int renderQuality = 1;  // the frame's pixels: 0 1280 × 720, 1 the window's, 2 × 1.5, 3 × 2 (supersampled: smooth edges)
+        // Graphismes (settings.hpp): the effects' halo and light; AMD FSR 1 (0 native, 1 quality, 2 balanced, 3 performance);
+        // 0 no anti-aliasing, 1 FXAA, 2 SSAA × 2; RCAS sharpness 0..100
+        public bool highQuality = true;
+        public int upscale, antiAlias = 1, sharpness = 50;
+        public static readonly float[] kUpscale = { 1.0f, 1.0f / 1.5f, 1.0f / 1.7f, 0.5f };
+        public float WorldScale => kUpscale[Math.Clamp(upscale, 0, 3)] * (antiAlias == 2 ? 2.0f : 1.0f);  // the fight's size, the frame's × this
         public bool reflections = true;  // the glossy floors' mirror: two frame copies a frame
         public int padStyle;  // the pad buttons shown: 0 the pad's own, 1 Xbox, 2 PS4, 3 PS5 (Steam Input may hide a pad's kind)
 
@@ -67,7 +72,10 @@ namespace ClashHorizon.Game
             ("cpu_level", 1, Fighter.kMaxCpuLevel, s => s.cpuLevel, (s, v) => s.cpuLevel = v),
             ("menu_bg", 0, 2, s => s.menuBg, (s, v) => s.menuBg = v),
             ("pad_style", 0, 3, s => s.padStyle, (s, v) => s.padStyle = v),
-            ("render_quality", 0, 3, s => s.renderQuality, (s, v) => s.renderQuality = v),
+            ("high_quality", 0, 1, s => B(s.highQuality), (s, v) => s.highQuality = v != 0),
+            ("upscale", 0, 3, s => s.upscale, (s, v) => s.upscale = v),
+            ("anti_alias", 0, 2, s => s.antiAlias, (s, v) => s.antiAlias = v),
+            ("sharpness", 0, 100, s => s.sharpness, (s, v) => s.sharpness = v),
             ("reflections", 0, 1, s => B(s.reflections), (s, v) => s.reflections = v != 0),
         }.Concat(Bindings()).ToArray();
 
