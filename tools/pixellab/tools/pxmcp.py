@@ -7,7 +7,7 @@ TOKEN_FILE = os.path.join(BASE, 'px', '.token')  # or the PIXELLAB_TOKEN variabl
 TOKEN = open(TOKEN_FILE).read().strip() if os.path.exists(TOKEN_FILE) else os.environ['PIXELLAB_TOKEN']
 SESSION = os.path.join(BASE, 'px', 'session')
 URL = 'https://api.pixellab.ai/mcp'
-ctx = ssl.create_default_context(cafile='/root/.ccr/ca-bundle.crt')
+ctx = ssl.create_default_context(cafile='/root/.ccr/ca-bundle.crt' if os.path.exists('/root/.ccr/ca-bundle.crt') else None)
 opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), urllib.request.ProxyHandler())
 
 

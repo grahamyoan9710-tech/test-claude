@@ -129,13 +129,28 @@ namespace ClashHorizon.Game
                     r0 + 2.0f * kPi * i / rays + rng.Range(-0.2f, 0.2f);
         }
 
-        void GroundImpact(Match m, Vec2 feet, Color32 tint, float px)  // the solid ground right under the feet, if any
+        // Hakuen's hit (Blender, tools/blender/slash_hit.py sheet hit): flash, rings, lightning, sparks, its bloom baked in;
+        // the sheet is 100 px per fighter height, a heavy hit at full size.
+        void H01Hit(Vec2 pos, Vec2 dir, float kb, bool big, float height)
+        {
+            if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
+            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f);
+            PlayFx("pfx_h01_hit", pos, height / 100.0f * (0.5f + 0.4f * Minf(heavy, 1.3f)), MathF.Atan2(dir.y, dir.x));
+        }
+
+        // h01Height > 0: Hakuen's floor crack (bolt, white-hot crack cooling to crimson, debris, smoke) instead of the wave
+        void GroundImpact(Match m, Vec2 feet, Color32 tint, float px, float h01Height = 0.0f)  // the solid ground right under the feet, if any
         {
             foreach (var p in m.platforms)
             {
                 var r = p.rect;
                 if (!p.solid || feet.x < r.Left() + 6.0f || feet.x > r.Right() - 6.0f || feet.y < r.Top() - 30.0f || feet.y > r.Top() + 40.0f)
                     continue;
+                if (h01Height > 0.0f && FxArt.InfoOf("pfx_h01_crack") != null)
+                {
+                    PlayFx("pfx_h01_crack", new Vec2(feet.x, r.Top()), h01Height / 100.0f);
+                    return;
+                }
                 var I = FxArt.InfoOf("pfx_hit_wave");
                 if (I != null) PlayFx("pfx_hit_wave", new Vec2(feet.x, r.Top()), I.pixel ? px : 1.0f, 0.0f, false, tint);
                 return;
@@ -210,8 +225,11 @@ namespace ClashHorizon.Game
                         Color32 hitCol = e.fx == HitFx.Normal ? new Color32(255, 196, 72, 255) : Common.HitFxColor(e.fx);
                         Color32 tint = Common.MixColor(Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol, Rl.WHITE, 0.35f);
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
-                        if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
-                        if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px);  // the ground bursts under the victim
+                        bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_hit") != null;
+                        float hh = Has(e.b) ? F[e.b].Height() : Has(e.a) ? F[e.a].Height() : 150.0f;
+                        if (h01) H01Hit(pos, e.dir, kb, big, hh);
+                        else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
+                        if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
                         {
                             int atk = e.a >= 0 ? e.a : F[e.b].lastHitBy;

@@ -4,17 +4,28 @@
 # Units: 1 = a fighter's height; camera centre = middle of the backdrop crop; attacker (Hakuen) faces -x.
 # Usage: blender -b -P slash_hit.py -- <backdrop.png> <out_dir> [frames] [samples]
 #   writes out_dir/fNN.png (backdrop + VFX + bloom), 960x540, 30 fps.
+#        blender -b -P slash_hit.py -- sheet <hit|crack> <out.png> [samples]
+#   game flipbook, bloom baked into straight RGBA: hit = the rotating burst (knockback toward +x, origin = the hit),
+#   crack = the floor part of a big hit (origin = the floor point). Prints its sheets.txt line.
 import math, os, random, sys
 import bpy
 import numpy as np
 from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index('--') + 1:]
-BG, OUT = argv[0], argv[1]
-NF = int(argv[2]) if len(argv) > 2 else 30
-SAMPLES = int(argv[3]) if len(argv) > 3 else 12
+MODE = argv[1] if argv[0] == 'sheet' else None
+if MODE:
+    SHEET = argv[2]
+    OUT = os.path.splitext(SHEET)[0] + '_tmp'
+    SAMPLES = int(argv[3]) if len(argv) > 3 else 16
+    PXU = 100  # pixels per unit (a fighter's height)
+    W, H = (320, 320) if MODE == 'hit' else (320, 180)
+else:
+    BG, OUT = argv[0], argv[1]
+    NF = int(argv[2]) if len(argv) > 2 else 30
+    SAMPLES = int(argv[3]) if len(argv) > 3 else 12
+    W, H = 960, 540
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex')
-W, H = 960, 540
 os.makedirs(OUT, exist_ok=True)
 
 CRIM = (1.0, 0.04, 0.07)
@@ -393,8 +404,8 @@ def blur(a, r):
     return a
 
 
-bg = load_px(BG)[..., :3]  # bpy gives byte images as sRGB values
-bg_lin = bg ** 2.2
+bg = None if MODE else load_px(BG)[..., :3]  # bpy gives byte images as sRGB values
+bg_lin = None if MODE else bg ** 2.2
 
 
 def post(exr, png):
@@ -414,6 +425,59 @@ def post(exr, png):
     im.save()
     bpy.data.images.remove(im)
 
+
+def post_sheet(exr, mirror):
+    px = load_px(exr)
+    rgb, a = px[..., :3], px[..., 3]
+    bright = np.maximum(rgb - 1.0, 0)
+    tot = rgb + 0.35 * blur(bright, 3) + 0.25 * blur(bright, 10) + 0.18 * blur(bright, 26)
+    col = np.where(tot < 0.85, tot, 0.85 + 0.15 * (1 - np.exp(-(tot - 0.85) / 0.15)))  # premultiplied, soft shoulder
+    al = np.clip(np.maximum(a, col.max(-1)), 0, 1)
+    st = np.where(al[..., None] > 1e-4, col / np.maximum(al[..., None], 1e-4), 0)
+    o = np.concatenate([np.clip(st, 0, 1) ** (1 / 2.2), al[..., None]], -1)
+    return o[:, ::-1] if mirror else o
+
+
+if MODE:
+    from mathutils import Euler
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = W / PXU
+    cz = HIT.z if MODE == 'hit' else FLOOR + 0.4
+    cam.location = (HIT.x, -dist, cz)
+    keep = {'hit': [flash_c, flash_r, glow, ring, ring2] + bolts + bolt_r,
+            'crack': [crack_c, crack_r, groundbolt] + debris + smoke}[MODE]
+    t0, nf = (C, 18) if MODE == 'hit' else (C + 1, 22)
+    tiles = []
+    for t in range(t0 + nf):
+        frame(t)
+        for ob in sc.collection.objects:
+            if ob.type == 'MESH' and ob not in keep and not (MODE == 'hit' and ob in sparks):
+                ob.hide_render = True
+        if MODE == 'hit':
+            for i, d in enumerate(sp):
+                if d['kind'] == 'blade': sparks[i].hide_render = True
+        if t < t0:
+            continue
+        exr = os.path.join(OUT, f'r{t:02d}.exr')
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        tiles.append(post_sheet(exr, MODE == 'hit'))
+        os.remove(exr)
+        print('frame', t, flush=True)
+    cols = min(nf, 2048 // W)  # Unity imports at most 2048 px
+    rows = (nf + cols - 1) // cols
+    big = np.zeros((rows * H, cols * W, 4), np.float32)
+    for i, tl in enumerate(tiles):
+        big[i // cols * H:(i // cols + 1) * H, i % cols * W:(i % cols + 1) * W] = tl
+    im = bpy.data.images.new('s', cols * W, rows * H, alpha=True)
+    im.pixels.foreach_set(big[::-1].astype(np.float32).ravel())
+    im.filepath_raw = SHEET
+    im.file_format = 'PNG'
+    im.save()
+    os.rmdir(OUT)
+    ay = H / 2 if MODE == 'hit' else (cz + H / PXU / 2 - FLOOR) * PXU
+    print('SHEETLINE fx pfx_h01_' + MODE, nf, W, H, W / 2, round(ay, 1), 30, 0, 0, 0, 1, flush=True)
+    sys.exit(0)
 
 for t in range(NF):
     frame(t)
