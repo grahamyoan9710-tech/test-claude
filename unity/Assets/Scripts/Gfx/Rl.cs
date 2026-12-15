@@ -103,7 +103,6 @@ namespace ClashHorizon.Game
         // the frame then halved (SSAA), FXAA on its edges. The menus and the HUD stay at the frame's size. Doesn't nest.
         // shortcut: the fight stops at 3840 px wide (SSAA on a 4K screen is native), raise it for 8K screens.
         static Material post;
-        public static Material Post => post != null ? post : post = new Material(Resources.Load<Shader>("Post"));
         static RenderTexture world, worldPrev;
         static bool worldFxaa;
         static float worldSharp;
@@ -133,7 +132,7 @@ namespace ClashHorizon.Game
         public static void EndWorld()
         {
             if (world == null) return;
-            var post = Post;
+            if (post == null) post = new Material(Resources.Load<Shader>("Post"));
             RenderTexture dst = worldPrev, src = world, a = null, b = null;
             bool up = src.width * 1.01f < dst.width;
             GL.PushMatrix();
@@ -555,16 +554,9 @@ namespace ClashHorizon.Game
         }
 
         // Puts the frame on screen; call from OnGUI.
-        // fxaa: the menus' edges smoothed as the fight's are (yoyo, 15/12: the menu still looked pixelated); one pass.
-        public static void Show(RenderTexture rt, bool fxaa)
+        public static void Show(RenderTexture rt)
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (fxaa)
-            {
-                Graphics.DrawTexture(Viewport(), rt, Post, 0);
-                dirty = true;
-                return;
-            }
             var m = Mat;
             SetBlend(m, Blend.Copy);
             m.SetFloat("_Show", 1.0f);

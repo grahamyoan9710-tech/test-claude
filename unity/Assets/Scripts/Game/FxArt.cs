@@ -178,7 +178,7 @@ namespace ClashHorizon.Game
 
         // A sheet's pixels, bottom-up: read back from the GPU once, as the sheets import unreadable (a CPU copy of all the
         // pfx sheets would hold 400 MB).
-        internal static Color32[] PixelsOf(Texture2D tex)
+        static Color32[] PixelsOf(Texture2D tex)
         {
             var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.CopyTexture(tex, 0, 0, rt, 0, 0);
