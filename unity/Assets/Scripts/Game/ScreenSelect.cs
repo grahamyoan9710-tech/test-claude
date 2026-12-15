@@ -17,20 +17,26 @@ namespace ClashHorizon.Game
     // The last tile, the dice, draws a fighter at random when the match starts. Each keyboard and pad has its own cursor: its
     // attack key (ESPACE, A) joins a free card; on the plate it turns the card into a player, the CPU or nobody, on the
     // fighter ← → pick him (your own card's or a CPU's). Above the roster « Règles & mode » (R, Y, or the cursor on it) opens
-    // the drawer: the mode, lives, orb, weapons, and each card's player, device or CPU level, and team.
-    // shortcut: two cards (slots 0-1), no right click; four cards are the next step.
+    // the drawer: the mode, lives, orb, weapons, and each card's player, device or CPU level, and team. Three or four
+    // players: four cards leaning like the blade, the roster in a row on top, FIGHT bottom right.
+    // shortcut: no right click and no ‹ › arrows by a focused fighter (the old game had both), add them if players miss them.
     public sealed class CharSelectScreen
     {
         public enum Result { Stay, Next, Back }
         static readonly (string full, string abbr)[] kStatName = { ("PUISSANCE", "PUI"), ("VITESSE", "VIT"), ("POIDS", "POI"), ("SAUT", "SAU"), ("AÉRIEN", "AIR") };
         const float kTile = 80, kTileH = 96, kTileGap = 8;
-        const int kCols = 2;
+        const int kCols = 4;  // the cards; training: two (you and the dummy)
+        // menus.cpp four cards: card i's left edge passes through (151 + 296 i, 0); its colour down to kCardInfo, its plate under it
+        const float kCardY0 = 206, kCardInfo = 524, kCardY1 = 640, kCardW = 272;
+        static float CardLeft(int i, float y) => 151.0f + i * 296.0f - Ui.kLean * y;
         public readonly SlotSetup[] slots;  // edited in place
         readonly int shipped;
         readonly bool training;
         int frames, cssCol;  // cssCol: the card the mouse picks for
         readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row -1 « Règles & mode », 0 the plate, 1 the fighter
-        readonly int[] pickAt = new int[kCols], pickSeen = { -3, -3 };
+        readonly int[] pickAt = new int[kCols], pickSeen = { -3, -3, -3, -3 };
+        bool wide = true;  // two sides (two cards joined or fewer), else four cards
+        readonly int[] side = new int[kCols];  // two sides: each card's (0 left, 1 right, -1 not shown)
         bool rulesOpen;
         int rulesSel, rulesAnim;
 
@@ -38,16 +44,38 @@ namespace ClashHorizon.Game
         {
             (this.slots, this.training, this.shipped) = (slots, training, shipped);
             for (int d = 0; d < cur.Length; ++d) cur[d] = (OwnedCard(d) >= 0, Math.Max(0, OwnedCard(d)), 1);
+            Layout();
         }
+
+        int Cols => training ? 2 : kCols;
+        // menus.cpp layoutCss: two cards joined or fewer on two sides (the players, then free cards), else four cards
+        void Layout()
+        {
+            int nj = 0, k = 0;
+            for (int i = 0; i < Cols; ++i) nj += Joined(i) ? 1 : 0;
+            wide = nj <= 2;
+            Array.Fill(side, -1);
+            for (int i = 0; i < Cols && wide; ++i) if (Joined(i)) side[i] = k++;
+            for (int i = 0; i < Cols && wide && k < 2; ++i) if (!Joined(i)) side[i] = k++;
+            for (int d = 0; d < cur.Length; ++d) if (cur[d].on && !Shown(cur[d].col)) cur[d].col = NextCard(cur[d].col, 1);
+        }
+        bool Shown(int col) => wide ? side[col] >= 0 : col < Cols;
+        int NextCard(int col, int dir)  // the next card on screen that way
+        {
+            for (int k = 1; k <= Cols; ++k)
+                if (Shown(((col + dir * k) % Cols + Cols) % Cols)) return ((col + dir * k) % Cols + Cols) % Cols;
+            return col;
+        }
+        URect Panel(int col) => wide ? new URect(side[col] == 0 ? 0 : 850, 0, 430, Rl.kScreenH) : new URect(CardLeft(col, 423), kCardY0, kCardW, kCardY1 - kCardY0);
 
         // The middle of the column between the blades at height y: it leans with them.
         static float MidX(float y) => 716.0f - Ui.kLean * y;
-        URect TileRect(int i)
+        URect TileRect(int i)  // between the blades; four cards: in a row on top
         {
-            float y = 134.0f, x0 = MidX(y + kTileH * 0.5f) - ((shipped + 1) * kTile + shipped * kTileGap) * 0.5f;
+            float y = wide ? 134.0f : 82.0f, w = (shipped + 1) * kTile + shipped * kTileGap, x0 = wide ? MidX(y + kTileH * 0.5f) - w * 0.5f : (Rl.kScreenW - w) * 0.5f;
             return new URect(x0 + i * (kTile + kTileGap), y, kTile, kTileH);
         }
-        static URect GoRect() => new URect(MidX(594) - 150, 566, 300, 56);
+        URect GoRect() => wide ? new URect(MidX(594) - 150, 566, 300, 56) : new URect(Rl.kScreenW - 336, 648, 300, 56);
 
         // A fighter's five bars, 1 to 10, on fixed ranges: power (each move's hardest hit, on average), speed, weight, jump, air.
         public static int[] StatBars(CharacterDef d)
@@ -107,10 +135,11 @@ namespace ClashHorizon.Game
         Color32 Tint(int col) => Teams ? TeamColor(SlotTeam(col)) : PortColor(col);
         Color32 Mark(int col) => !training && !Teams && Cpu(col) ? Ui.kCpuTag : Tint(col);
         CharacterDef Def(int col) => Joined(col) && slots[col].character < shipped ? Roster.All()[slots[col].character] : null;  // null: at random or free
-        static URect PlateRect(int col, string who, string how, float dy)
+        URect PlateRect(int col, string who, string how, float dy)
         {
+            if (!wide) return new URect(CardLeft(col, 231) + 12, 218 + dy, MathF.Min(28.0f + Ui.CapsWidth(who, 11, 0.08f) + Ui.CapsWidth(how, 10, 0.16f), kCardW - 24), 26);
             float whoW = Ui.CapsWidth(who, 12, 0.08f) + 0.96f, w = 30.0f + whoW + Ui.CapsWidth(how, 11, 0.2f) + 2.2f;
-            return new URect(col == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
+            return new URect(side[col] == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
         }
 
         // menus.cpp changeField: row -1 the rules (col 0 lives, 1 orb, 2 weapons, 3 the mode); row 1 the fighter; row 0 who
@@ -152,14 +181,16 @@ namespace ClashHorizon.Game
         }
 
         // One device's cursor (menus.cpp): a keyboard without one drives the other keyboard's; the attack key (ESPACE, A) joins.
-        // shortcut: a pad that gives its card away keeps its cursor (the old game sent it back to "A to join"), fine for two cards
+        // shortcut: a pad that gives its card away keeps its cursor (the old game sent it back to "A to join"); A on a free plate
+        // takes one again, change it if play-tests trip on it
         public void Steer(int d, Controls.MenuNav n)
         {
             if (!(n.up || n.down || n.left || n.right || n.confirm || n.prev)) return;
+            Layout();
             int e = !cur[d].on && !n.confirm && d <= Controls.kKeyboard2 && cur[1 - d].on ? 1 - d : d;
             if (!cur[e].on)
             {
-                int free = training ? 0 : Array.FindIndex(slots, 0, kCols, s => s.type != 1);
+                int free = training ? 0 : Array.FindIndex(slots, s => s.type != 1);  // the first card no player plays
                 if (!n.confirm || free < 0 || training) return;
                 AssignDevice(slots, free, e);
                 cur[e] = (true, free, 1);
@@ -173,7 +204,7 @@ namespace ClashHorizon.Game
             bool pick = row == 1 && CanPick(col, e);
             int dx = (n.right ? 1 : 0) - (n.left ? 1 : 0);
             if (dx != 0 && pick) ChangeField(col, 1, dx, e);
-            else if (dx != 0 && row >= 0) (col, moved) = ((col + dx + kCols) % kCols, true);
+            else if (dx != 0 && row >= 0) (col, moved) = (NextCard(col, dx), true);
             if (moved) Audio.Play(Sfx.MenuMove, 0.6f);
             cur[e] = (true, col, row);
             if (n.confirm && row < 0) OpenRules();
@@ -240,7 +271,7 @@ namespace ClashHorizon.Game
         {
             float tw = MathF.Max(Ui.CapsWidth("RÈGLES & MODE", 12, 0.14f) + 1.68f, TextWidth(RulesLine(), 11.5f, FontKind.Body));
             float w = MathF.Max(316.0f, 51.0f + tw + 11.0f + Ui.PKeyWidth("R", PadButton.Y, 22) + 10.0f);
-            return new URect(MidX(90) - w * 0.5f, 66, w, 48);
+            return wide ? new URect(MidX(90) - w * 0.5f, 66, w, 48) : new URect(Rl.kScreenW - 36 - w, 22, w, 48);
         }
         string Tip()
         {
@@ -317,10 +348,11 @@ namespace ClashHorizon.Game
             if (sheetKey || Ui.Clicked(RulesRect())) { OpenRules(); return Result.Stay; }
             for (int d = 0; d < Controls.kDeviceCount && !rulesOpen; ++d) Steer(d, Controls.ReadMenuNavFor(d));
             if (rulesOpen) return Result.Stay;
-            // the mouse: a side picks the card the tiles go to, a click on a free side or a plate changes who plays it
-            for (int col = 0; col < kCols; ++col)
+            Layout();
+            // the mouse: a card picks the card the tiles go to, a click on a free card or a plate changes who plays it
+            for (int col = 0; col < Cols; ++col)
             {
-                if (!Ui.Hovered(col == 0 ? new URect(0, 0, 430, Rl.kScreenH) : new URect(850, 0, 430, Rl.kScreenH))) continue;
+                if (!Shown(col) || !Ui.Hovered(Panel(col))) continue;
                 cssCol = col;
                 if (Ui.MousePressed && (!Joined(col) || Ui.Hovered(PlateRect(col, Who(col), How(col), 0)))) ChangeField(col, 0, 1, -1);
             }
@@ -343,6 +375,7 @@ namespace ClashHorizon.Game
 
         public void Draw(float t)
         {
+            Layout();
             float sec = frames / 60.0f;
             float In(float s, float delay, float len) => Ui.Seg(s, delay, delay + len);
             float Up(float delay) => Ui.Seg(sec, delay, delay + 0.4f, 0.2f, 0.8f, 0.2f);  // rising 12 px as it fades in
@@ -351,14 +384,83 @@ namespace ClashHorizon.Game
             void Ring(URect f) => Rl.DrawRectangleLinesEx(f.x - 3, f.y - 3, f.width + 6, f.height + 6, 2.0f, Ui.kBlue);  // the focus
             bool CursorOn(int col, int row) => Array.Exists(cur, c => c.on && c.col == col && (c.row == 1 && !Joined(col) ? 0 : c.row) == row);
             var tagAt = new Vector2[kCols, 2];  // where the cursors' tags go on each card's plate (0) and fighter (1)
-            for (int col = 0; col < kCols; ++col)
+            if (!wide) Ui.Caps(training ? "ENTRAÎNEMENT" : "CHOIX DES COMBATTANTS", 36, 30 + 0.534f * 12, 12, 0.3f, Rl.WithAlpha(Ui.kSilver, Up(0.2f)));
+            for (int col = 0; col < Cols; ++col)
             {
-                bool L = col == 0, free = !Joined(col);
+                if (!Shown(col)) continue;
+                bool L = side[col] == 0, free = !Joined(col);
                 CharacterDef d = Def(col);
                 int seen = free ? -2 : slots[col].character;  // a fighter that changes comes in again
                 if (seen != pickSeen[col]) (pickSeen[col], pickAt[col]) = (seen, frames);
                 var (fill, deep) = free ? (Ui.kNightUp, new Color32(14, 21, 56, 255)) : d != null ? Ui.Flood(d.hero) : (Ui.kDim, new Color32(58, 68, 99, 255));
                 float since = (frames - pickAt[col]) / 60.0f, ox = (L ? -560.0f : 560.0f) * (1.0f - In(sec, 0.0f, 0.45f));
+                if (!wide)  // menus.cpp four cards: his colour, his feet on the night plate, his name and stats in a line under it
+                {
+                    float a = In(sec, 0.1f + 0.05f * col, 0.45f), dy = 40.0f * (1.0f - a), x0 = 151.0f + col * 296.0f;
+                    Rl.PushMatrix(Matrix4x4.Translate(new Vector3(0, dy, 0)));
+                    Ui.Lean(x0, x0 + kCardW - 34, Rl.WithAlpha(fill, a), Ui.kLean, kCardY0, kCardInfo);
+                    Ui.Lean(x0 + kCardW - 34, x0 + kCardW, Rl.WithAlpha(deep, a), Ui.kLean, kCardY0, kCardInfo);
+                    Ui.Lean(x0, x0 + kCardW, Rl.WithAlpha(Ui.kNightUp, a), Ui.kLean, kCardInfo, kCardY1);
+                    Ui.Lean(x0, x0 + kCardW, Rl.WithAlpha(Ui.kSilver, a), Ui.kLean, kCardInfo - 1, kCardInfo + 1);
+                    float fa4 = MathF.Min(a, In(since, 0.0f, 0.3f));
+                    if (d != null && FighterArt.ClipInfo(d, FighterArt.kSheetIdle, out _, out float fw4, out float fh4, out _))
+                    {
+                        Rl.BeginClip(CardLeft(col, kCardInfo), kCardY0 + dy, CardLeft(col, kCardY0) + kCardW, kCardInfo + dy);
+                        TitleScreen.Figure(d, t + col * 0.37f, CardLeft(col, kCardInfo - fh4) + (kCardW - fw4 * 2.0f) * 0.5f, kCardInfo, 2.0f, false, fa4);
+                        Rl.EndClip();
+                    }
+                    else if (!free)
+                        Ui.Big("?", CardLeft(col, 360) + (kCardW - Ui.BigWidth("?", 240, Ui.Face.Cond)) * 0.5f, 264, 240, Ui.Face.Cond,
+                               Rl.WithAlpha(Ui.kNight, 0.3f * fa4), 0.84f, 0.0f, 0.0f, Ui.kNight);
+                    if (free)
+                    {
+                        string who4 = $"J{col + 1}";
+                        float cx = CardLeft(col, 330) + kCardW * 0.5f;
+                        Ui.BigHollow(who4, cx - Ui.BigWidth(who4, 120, Ui.Face.Cond) * 0.5f, 250, 120, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kSilver, 0.55f * a));
+                        float kw = Ui.PKeyWidth("ESPACE", PadButton.A, 24), lw = TextWidth("Rejoindre", 14, kB);
+                        var jr = new URect(CardLeft(col, 400) + (kCardW - kw - 8 - lw) * 0.5f, 388, kw + 8 + lw, 24);
+                        Ui.PKey("ESPACE", PadButton.A, jr.x, jr.y, 24, false, a);
+                        DrawText("Rejoindre", jr.x + kw + 8, jr.y + (24 - 1.21f * 14) * 0.5f, 14, Rl.WithAlpha(Ui.kSilver, a), kB);
+                        const string sub4 = "ou A sur une manette";
+                        DrawText(sub4, CardLeft(col, 430) + (kCardW - TextWidth(sub4, 12, kB)) * 0.5f, 422, 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                        if (CursorOn(col, 0) || Ui.Hovered(Panel(col))) Ring(new URect(jr.x - 10, jr.y - 8, jr.width + 20, 60));
+                        tagAt[col, 0] = V(jr.x - 10, jr.y - 36 + dy);
+                        Rl.PopMatrix();
+                        continue;
+                    }
+                    string who = Who(col), how = How(col);
+                    var c = PlateRect(col, who, how, 0);
+                    float whoW = Ui.CapsWidth(who, 11, 0.08f), hs = 10.0f;
+                    while (hs > 7.0f && 28.0f + whoW + Ui.CapsWidth(how, hs, 0.16f) > c.width) hs -= 0.5f;
+                    Rl.DrawRectangleRec(c.x, c.y, c.width, c.height, Rl.WithAlpha(Ui.kNight, a));
+                    Ui.Caps(who, c.x + 9, c.y + 13, 11, 0.08f, Rl.WithAlpha(Mark(col), a));
+                    Ui.Caps(how, c.x + 19 + whoW, c.y + 13, hs, 0.16f, Rl.WithAlpha(Ui.kSilver, a));
+                    if (CursorOn(col, 0) || Ui.Hovered(c)) Ring(c);
+                    tagAt[col, 0] = V(c.xMax + 8, c.y + 4 + dy);
+                    string art4 = d != null ? MatchScreen.Fiche(d).art : "";
+                    string lab4 = d == null ? "N° ? · TIRÉ AU SORT" : "N° " + d.id.Substring(1) + (art4 == "" ? "" : " · " + art4.ToUpperInvariant());
+                    Rl.DrawRectangleRec(CardLeft(col, 545) + 14, 536, 14.0f + Ui.CapsWidth(lab4, 10, 0.2f), 18, Rl.WithAlpha(fill, a));
+                    Ui.Caps(lab4, CardLeft(col, 545) + 21, 545, 10, 0.2f, Rl.WithAlpha(Ui.kNight, a));
+                    string nick4 = d != null ? Nick(d) : "ALÉATOIRE";
+                    float ns = 34.0f;
+                    while (ns > 20.0f && Ui.BigWidth(nick4, ns, Ui.Face.Cond) > kCardW - 40) ns -= 1.0f;
+                    Ui.Big(nick4, CardLeft(col, 575) + 14, 562 + (34.0f - ns) * 0.84f, ns, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
+                    if (d != null)
+                    {
+                        int[] b = StatBars(d);
+                        float x = CardLeft(col, 616) + 14;
+                        for (int k = 0; k < 5; ++k)
+                        {
+                            Ui.Caps(kStatName[k].abbr, x, 616, 10, 0.1f, Rl.WithAlpha(Ui.kMist, a));
+                            x += Ui.CapsWidth(kStatName[k].abbr, 10, 0.1f) + 5;
+                            Ui.Exo(b[k].ToString(), x, 621, 14, Rl.WithAlpha(Rl.WHITE, a));
+                            x += Ui.ExoWidth(b[k].ToString(), 14) + 11;
+                        }
+                    }
+                    tagAt[col, 1] = V(CardLeft(col, 520) + kCardW - 14, kCardInfo - 26 + dy);
+                    Rl.PopMatrix();
+                    continue;
+                }
                 // his colour, his name scrolling in it tone on tone (the right one the other way, slower), cut by the blade
                 Ui.Lean(L ? -400 + ox : 1032 + ox, L ? 400 + ox : 1700 + ox, fill);
                 Ui.Lean(L ? 400 + ox : 912 + ox, L ? 520 + ox : 1032 + ox, deep);
@@ -390,7 +492,7 @@ namespace ClashHorizon.Game
                     DrawText("Rejoindre", jr.x + kw + 10, jr.y + (26 - 1.21f * 16) * 0.5f, 16, Rl.WithAlpha(Ui.kSilver, a), kB);
                     const string sub = "ou A sur une manette";
                     DrawText(sub, cx - TextWidth(sub, 13, kB) * 0.5f, jr.y + 38, 13, Rl.WithAlpha(Ui.kMist, a), kB);
-                    if (CursorOn(col, 0) || Ui.Hovered(L ? new URect(0, 0, 430, Rl.kScreenH) : new URect(850, 0, 430, Rl.kScreenH)))
+                    if (CursorOn(col, 0) || Ui.Hovered(Panel(col)))
                         Ring(new URect(jr.x - 12, jr.y - 10, jr.width + 24, 70));
                     tagAt[col, 0] = V(jr.x - 12, jr.y - 38);
                     continue;
@@ -455,6 +557,7 @@ namespace ClashHorizon.Game
             }
 
             // ---- The centre column, leaning with the blades ----
+            if (wide)
             {
                 float a = Up(0.2f);
                 string head = training ? "ENTRAÎNEMENT" : "CHOIX DES COMBATTANTS";
@@ -500,7 +603,7 @@ namespace ClashHorizon.Game
                     Rl.DrawRectangleRec(rr.x, rr.y + 76, 80, 20, Rl.WithAlpha(Ui.kNight, 0.86f * a));
                     Ui.Big(Nick(d).Split(' ')[0], rr.x + 7, rr.y + 80.12f, 14, Ui.Face.Cond, Rl.WithAlpha(Ui.kSilver, a), 0.84f, 0.04f, 0.0f, Ui.kNight);
                 }
-                int[] pickers = Array.FindAll(new[] { 0, 1 }, c => Joined(c) && slots[c].character == i);
+                int[] pickers = Array.FindAll(new[] { 0, 1, 2, 3 }, c => c < Cols && Joined(c) && slots[c].character == i);
                 int first = pickers.Length > 0 ? pickers[0] : -1;
                 if (first >= 0) Rl.DrawRectangleLinesEx(rr.x, rr.y, rr.width, rr.height, 3.0f, Rl.WithAlpha(Mark(first), a));
                 else if (Ui.Hovered(rr)) Rl.DrawRectangleLinesEx(rr.x, rr.y, rr.width, rr.height, 2.0f, Rl.WithAlpha(Ui.kSilver, a));
@@ -519,17 +622,29 @@ namespace ClashHorizon.Game
             {
                 const string help = "← → ou un clic pour choisir · le dé : un combattant au hasard";
                 float a = Up(0.58f);
-                DrawText(help, MidX(351) - TextWidth(help, 12, kB) * 0.5f, 344.0f + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                DrawText(help, (wide ? MidX(351) : Rl.kScreenW * 0.5f) - TextWidth(help, 12, kB) * 0.5f, (wide ? 344.0f : 186.0f) + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kMist, a), kB);
+            }
+            if (!wide)  // the tip and the keys bottom left
+            {
+                DrawText(Tip(), 36, 650, 13, Rl.WithAlpha(Ready ? Ui.kSilver : Ui.kSplitR, Up(0.5f)), kB);
+                float a = Up(0.55f), x = 36;
+                x += Ui.PKey("ESPACE", PadButton.A, x, 676, 22, false, a) + 8;
+                DrawText("Choisir", x, 676 + (22 - 14.52f) * 0.5f, 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                x += TextWidth("Choisir", 12, kB) + 28;
+                x += Ui.PKey("ÉCHAP", PadButton.B, x, 676, 22, false, a) + 8;
+                DrawText("Retour", x, 676 + (22 - 14.52f) * 0.5f, 12, Rl.WithAlpha(Ui.kMist, a), kB);
             }
             // Head to head, as on a match night: the left one's bars grow to the left, the right one's to the right
-            int[][] bars = { Def(0) is CharacterDef d0 ? StatBars(d0) : null, Def(1) is CharacterDef d1 ? StatBars(d1) : null };
+            int sl = Array.IndexOf(side, 0), sr = Array.IndexOf(side, 1);
+            int[][] bars = { wide && Def(sl) is CharacterDef d0 ? StatBars(d0) : null, wide && Def(sr) is CharacterDef d1 ? StatBars(d1) : null };
+            if (wide)
             {
                 float a = Up(0.6f);
                 Ui.Caps("FACE-À-FACE", MidX(378) - Ui.CapsWidth("FACE-À-FACE", 11, 0.3f) * 0.5f, 372 + 12.0f * (1.0f - a) + 0.534f * 11, 11, 0.3f,
                         Rl.WithAlpha(Ui.kSilver, a));
             }
             float grow = Ui.Seg(sec, 0.7f, 1.4f, 0.2f, 0.8f, 0.2f);
-            for (int k = 0; k < 5; ++k)
+            for (int k = 0; k < 5 && wide; ++k)
             {
                 float a = Up(0.62f + 0.04f * k), top = 396.0f + 26.0f * k + 12.0f * (1.0f - a), x = MidX(407.0f + 26.0f * k) - 170.0f;
                 int v0 = bars[0]?[k] ?? 0, v1 = bars[1]?[k] ?? 0;
@@ -540,17 +655,19 @@ namespace ClashHorizon.Game
                 for (int j = 0; j < 10; ++j)
                 {
                     float lx = x + 118 - 10.0f * j, l0 = MathF.Max(lx, vis0), rx = x + 214 + 10.0f * j, r1 = MathF.Min(rx + 8, vis1);
-                    if (l0 < lx + 8) Rl.DrawRectangleRec(l0, top + 8, lx + 8 - l0, 6, j < v0 ? Rl.WithAlpha(Mark(0), a) : Rl.WithAlpha(Ui.kSilver, 0.14f * a));
-                    if (r1 > rx) Rl.DrawRectangleRec(rx, top + 8, r1 - rx, 6, j < v1 ? Rl.WithAlpha(Mark(1), a) : Rl.WithAlpha(Ui.kSilver, 0.14f * a));
+                    if (l0 < lx + 8) Rl.DrawRectangleRec(l0, top + 8, lx + 8 - l0, 6, j < v0 ? Rl.WithAlpha(Mark(sl), a) : Rl.WithAlpha(Ui.kSilver, 0.14f * a));
+                    if (r1 > rx) Rl.DrawRectangleRec(rx, top + 8, r1 - rx, 6, j < v1 ? Rl.WithAlpha(Mark(sr), a) : Rl.WithAlpha(Ui.kSilver, 0.14f * a));
                 }
                 string sn = kStatName[k].full;
                 Ui.Big(sn, x + 170 - Ui.BigWidth(sn, 15, Ui.Face.Cond, 0.06f) * 0.5f, top, 15, Ui.Face.Cond, Rl.WithAlpha(Ui.kMist, a), 22.0f / 15.0f, 0.06f, 0.0f, Ui.kNight);
             }
+            if (wide)
             {
                 string tip = Tip();
                 float a = Up(0.82f);
                 DrawText(tip, MidX(541) - TextWidth(tip, 12, kB) * 0.5f, 534 + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kSilver, a), kB);
             }
+            if (wide)
             {
                 float a = Up(0.9f), y = 652 + 12.0f * (1.0f - a);
                 float k1 = Ui.PKeyWidth("ESPACE", PadButton.A, 22), k2 = Ui.PKeyWidth("ÉCHAP", PadButton.B, 22);
@@ -582,7 +699,7 @@ namespace ClashHorizon.Game
                     Rl.DrawRectangleRec(p < 0.55f ? g.x + 6 : g.x + 288 - w, g.y + 52, w, 4, Ui.kBlue);
                 }
             }
-            // whose cursor is where: a tag in the player's colour by the field (on the right side, stacked to the left)
+            // whose cursor is where: a tag in the player's colour by the field (on the right side and four cards' fighters, stacked to the left)
             var stacked = new int[kCols * 2 + 1];  // the last: the rules button, its tags on its top edge going right
             for (int dev = 0; dev < cur.Length; ++dev)
             {
@@ -591,7 +708,8 @@ namespace ClashHorizon.Game
                 int slot = row < 0 ? kCols * 2 : row * kCols + col;
                 Vector2 at = row < 0 ? V(RulesRect().x, RulesRect().y - 22) : tagAt[col, row];
                 string label = own >= 0 ? $"J{own + 1}" : dev == Controls.kKeyboard1 ? "C1" : dev == Controls.kKeyboard2 ? "C2" : "M";
-                float w = 12.0f + Ui.CapsWidth(label, 10, 0.08f) + 0.8f, x = col == 0 || row < 0 ? at.x + stacked[slot] * (w + 4) : at.x - w - stacked[slot] * (w + 4);
+                bool left = row >= 0 && (wide ? side[col] != 0 : row == 1);
+                float w = 12.0f + Ui.CapsWidth(label, 10, 0.08f) + 0.8f, x = left ? at.x - w - stacked[slot] * (w + 4) : at.x + stacked[slot] * (w + 4);
                 ++stacked[slot];
                 Rl.DrawRectangleRec(x, at.y, w, 18, own >= 0 ? Mark(own) : Ui.kBlue);
                 Ui.Caps(label, x + 6, at.y + 9, 10, 0.08f, Ui.kNight);

@@ -38,10 +38,10 @@ namespace ClashHorizon.Tests
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // a player -> the CPU
             Assert.AreEqual(2, slots[1].type);
             bool teams = Settings.Current.teams;
-            Settings.Current.teams = false;  // the drawer's last field is then the CPU's level
+            Settings.Current.teams = false;  // J2's last field is then the CPU's level
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // up to « Règles & mode »
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // opens the drawer
-            css.Update(new Controls.MenuNav { up = true });  // wraps to the last field
+            for (int k = 0; k < 3; ++k) css.Update(new Controls.MenuNav { up = true });  // wraps past the free cards 4 and 3 to J2's last field
             css.Update(new Controls.MenuNav { right = true });
             Assert.AreEqual(System.Math.Min(Settings.Current.cpuLevel + 1, Fighter.kMaxCpuLevel), slots[1].level);
             Assert.AreEqual(CharSelectScreen.Result.Stay, css.Update(new Controls.MenuNav { back = true }));  // closes it, no more
@@ -52,6 +52,15 @@ namespace ClashHorizon.Tests
             slots[1].type = 0;
             Assert.AreEqual(CharSelectScreen.Result.Stay, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { start = true }));
             Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { back = true }));
+            var four = new[]
+            {
+                new SlotSetup { type = 1, device = Controls.kKeyboard1 }, new SlotSetup { type = 1, device = Controls.kKeyboard2 },
+                new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
+            };
+            var css4 = new CharSelectScreen(four, false, 2);
+            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { confirm = true });  // a pad joins the first free card: the third, four cards
+            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { right = true });  // its fighter: 0 -> 1
+            Assert.AreEqual((1, Controls.kPad1 + 1, 1), (four[2].type, four[2].device, four[2].character));
 
             var pick = new StageSelectScreen(Stage.List().Count - 1, false);
             pick.Update(new Controls.MenuNav { right = true });  // the last arena -> "?"

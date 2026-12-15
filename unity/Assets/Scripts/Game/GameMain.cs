@@ -96,6 +96,8 @@ namespace ClashHorizon.Game
                 new SlotSetup { type = 2, device = Controls.kKeyboard2, character = fighters[Math.Min(1, fighters.Length - 1)], level = Settings.Current.cpuLevel },
                 new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
             };
+            for (int i = 2; i < fighters.Length && i < 4; ++i)  // --fighters 0,1,0: CPUs on the third and fourth cards too
+                (slots[i].type, slots[i].character, slots[i].level) = (2, fighters[i], Settings.Current.cpuLevel);
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
             if (screen == "match")  // --demo: the shows are the first fight's only
             {
