@@ -22,6 +22,8 @@ namespace ClashHorizon.Game
         string screen = "";
         float time, stepClock;
         int[] fighters = { 0, 1 };
+        SlotSetup[] slots;  // app.cpp slots_: the select's four cards, kept between visits
+        bool picked;  // the fight's cards are the select's, not --fighters'
         LoadingScreen loading;
         TitleScreen title;
         MainMenuScreen main;
@@ -88,6 +90,12 @@ namespace ClashHorizon.Game
             Audio.Init(gameObject);
             Settings.Load();
             Settings.Current.Apply();
+            slots = new[]
+            {
+                new SlotSetup { type = 1, device = Controls.kKeyboard1, character = fighters[0] },
+                new SlotSetup { type = 2, device = Controls.kKeyboard2, character = fighters[Math.Min(1, fighters.Length - 1)] },
+                new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
+            };
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
             if (screen == "match")  // --demo: the shows are the first fight's only
             {
@@ -154,15 +162,16 @@ namespace ClashHorizon.Game
             }
             else if (main != null)
             {
-                int item = main.Update(Controls.ReadMenuNav());
+                var nav = Controls.ReadMenuNav();
+                int item = main.Update(nav);
                 if (item == MainMenuScreen.kQuit) Application.Quit();
                 else if (item == MainMenuScreen.kFighters) (main, gallery) = (null, new GalleryScreen(kShipped));
                 else if (item == MainMenuScreen.kOptions) (main, options) = (null, new SettingsScreen());
                 else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
                 {
-                    humans = item == MainMenuScreen.kVersus ? 2 : 1;
                     training = item == MainMenuScreen.kTraining || item == MainMenuScreen.kArenas;
                     main = null;
+                    if (nav.device >= 0) CharSelectScreen.AssignDevice(slots, 0, nav.device);  // claimP1: who opened it plays card 1
                     if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(Math.Max(stage, 0), true);
                     else OpenCss();
                 }
@@ -185,7 +194,7 @@ namespace ClashHorizon.Game
             {
                 var r = css.Update(Controls.ReadMenuNav());
                 if (r == CharSelectScreen.Result.Back) (css, main) = (null, Menu());
-                if (r == CharSelectScreen.Result.Next) (humans, css, pick) = (css.Humans, null, new StageSelectScreen(Math.Max(stage, 0), false));
+                if (r == CharSelectScreen.Result.Next) (picked, css, pick) = (true, null, new StageSelectScreen(Math.Max(stage, 0), false));
             }
             else if (pick != null)
             {
@@ -286,7 +295,7 @@ namespace ClashHorizon.Game
 
         void NewMatch()
         {
-            var cfg = DemoConfig(fighters, stage, humans);
+            var cfg = picked ? SlotConfig() : DemoConfig(fighters, stage, humans);
             (cfg.training, cfg.teams) = (training, teams && !training);
             match = new MatchScreen(cfg, debugFlag);
         }
@@ -295,7 +304,22 @@ namespace ClashHorizon.Game
             NewMatch();
             if (!training) vs = new VersusScreen(match.Match);
         }
-        void OpenCss() => css = new CharSelectScreen(fighters, humans, training, kShipped);  // it edits fighters in place
+        void OpenCss() => css = new CharSelectScreen(slots, training, kShipped);  // it edits the slots in place
+
+        // app.cpp startMatch: the select's cards; training is card 1 against a dummy; each player's device drives their port
+        MatchConfig SlotConfig()
+        {
+            var st = Settings.Current;
+            var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items && !training, weapons = st.weapons };
+            for (int i = 0; i < 4; ++i)
+            {
+                int type = training ? (i == 0 ? 1 : i == 1 ? 2 : 0) : slots[i].type;
+                int c = slots[i].character;
+                Controls.Bind(i, type == 1 ? slots[i].device : -1);
+                if (type != 0) cfg.slots[i] = new MatchConfig.Slot(true, c >= kShipped ? UnityEngine.Random.Range(0, kShipped) : c, type == 2, st.cpuLevel, i / 2);
+            }
+            return cfg;
+        }
 
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
         // The first `humans` slots are players; their CPU opponents get the settings' level, the rules are the settings'.

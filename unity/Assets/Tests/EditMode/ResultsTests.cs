@@ -22,23 +22,27 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
-        public void Selects_PickBothFightersThenTheArena()
+        public void Selects_CardsJoinAndPickThenTheArena()
         {
-            var fighters = new[] { 0, 1 };
-            var css = new CharSelectScreen(fighters, 1, false, 2);
-            css.Update(new Controls.MenuNav { right = true });  // J1: 0 -> 1
-            Assert.AreEqual(CharSelectScreen.Result.Stay, css.Update(new Controls.MenuNav { confirm = true }));  // the CPU's turn
-            css.Update(new Controls.MenuNav { left = true });  // CPU: 1 -> 0
-            css.Update(new Controls.MenuNav { back = true });  // J1 again
-            Assert.AreEqual(0, css.picking);
-            css.Update(new Controls.MenuNav { confirm = true });
-            css.Update(new Controls.MenuNav { confirm = true });
-            Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { confirm = true }));
-            Assert.AreEqual(new[] { 1, 0 }, fighters);
-            Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(fighters, 1, false, 2).Update(new Controls.MenuNav { back = true }));
-            var flip = new CharSelectScreen(fighters, 1, false, 2);
-            flip.Update(new Controls.MenuNav { down = true });  // the CPU becomes J2
-            Assert.AreEqual(2, flip.Humans);
+            var slots = new[]
+            {
+                new SlotSetup { type = 1, device = Controls.kKeyboard1 }, new SlotSetup { type = 2, device = Controls.kKeyboard2, character = 1 },
+                new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
+            };
+            var css = new CharSelectScreen(slots, false, 2);
+            css.Steer(Controls.kKeyboard1, new Controls.MenuNav { right = true });  // J1's fighter: 0 -> 1
+            Assert.AreEqual(1, slots[0].character);
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // the other keyboard joins: the CPU's card
+            Assert.AreEqual((1, Controls.kKeyboard2), (slots[1].type, slots[1].device));
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // J2 to its plate
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // a player -> the CPU
+            Assert.AreEqual(2, slots[1].type);
+            Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { start = true }));
+            CharSelectScreen.AssignDevice(slots, 1, Controls.kKeyboard1);  // card 1 takes card 2's old keyboard
+            Assert.AreEqual((1, Controls.kKeyboard1, Controls.kKeyboard2), (slots[1].type, slots[1].device, slots[0].device));
+            slots[1].type = 0;
+            Assert.AreEqual(CharSelectScreen.Result.Stay, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { start = true }));
+            Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { back = true }));
 
             var pick = new StageSelectScreen(Stage.List().Count - 1, false);
             pick.Update(new Controls.MenuNav { right = true });  // the last arena -> "?"

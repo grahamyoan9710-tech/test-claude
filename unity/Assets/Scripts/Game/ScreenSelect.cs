@@ -8,35 +8,33 @@ using URect = UnityEngine.Rect;
 
 namespace ClashHorizon.Game
 {
-    // menus.cpp « Prestige » character select, two players: each fighter in his colour on his side, cut by a blade leaning
-    // 12°, in his own pixel art (x4), his name on a night plate; between the blades the roster, the head to head and FIGHT.
-    // The last tile, the dice, draws a fighter at random when the match starts. Two players pick at the same time, each with
-    // his own keys and pad; alone, one cursor picks J1 then the CPU (or the target).
-    // shortcut: fixed ports (J1 = keyboard 1 or pad 1, J2 = keyboard 2 or pad 2), no joining nor device swap, and no « Règles & mode »
-    // drawer (the mode comes from the main menu, the rules from the settings); add them if players ask for 4 at the select.
+    // app.h SlotSetup, one card: type 0 nobody, 1 a player on device, 2 the computer; character == shipped: the dice
+    public sealed class SlotSetup { public int type, device, character; }
+
+    // menus.cpp « Prestige » character select: each card's fighter in his colour on his side, cut by a blade leaning 12°, in
+    // his own pixel art (x4), who plays him on a night plate; between the blades the roster, the head to head and FIGHT.
+    // The last tile, the dice, draws a fighter at random when the match starts. Each keyboard and pad has its own cursor: its
+    // attack key (ESPACE, A) joins a free card; on the plate it turns the card into a player, the CPU or nobody, on the
+    // fighter ← → pick him (your own card's or a CPU's).
+    // shortcut: two cards (slots 0-1), no « Règles & mode » drawer (CPU level and teams stay the settings'), no chevrons nor
+    // right click; the drawer and four cards are the next steps.
     public sealed class CharSelectScreen
     {
         public enum Result { Stay, Next, Back }
         static readonly (string full, string abbr)[] kStatName = { ("PUISSANCE", "PUI"), ("VITESSE", "VIT"), ("POIDS", "POI"), ("SAUT", "SAU"), ("AÉRIEN", "AIR") };
         const float kTile = 80, kTileH = 96, kTileGap = 8;
-        public readonly int[] fighters;  // edited in place
-        public int picking;              // the side choosing (0, 1), 2 when both are chosen; two players: see locked
+        const int kCols = 2;
+        public readonly SlotSetup[] slots;  // edited in place
         readonly int shipped;
         readonly bool training;
-        bool cpu1;                       // the right side is the CPU (HAUT / BAS or a click on its plate flips it, like menus.cpp's type)
-        bool both => !training && !cpu1;  // two players pick at the same time
-        public int Humans => both ? 2 : 1;
-        readonly bool[] locked = new bool[2];
-        int frames;
-        readonly int[] pickAt = new int[2];
-        readonly Controls.MenuNav[] ports = new Controls.MenuNav[2];  // ReadPortNav runs once a frame
+        int frames, cssCol;  // cssCol: the card the mouse picks for
+        readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row 0 the plate, 1 the fighter
+        readonly int[] pickAt = new int[kCols], pickSeen = { -3, -3 };
 
-        public CharSelectScreen(int[] fighters, int humans, bool training, int shipped)
+        public CharSelectScreen(SlotSetup[] slots, bool training, int shipped)
         {
-            this.fighters = fighters;
-            this.training = training;
-            this.shipped = shipped;
-            cpu1 = humans < 2;
+            (this.slots, this.training, this.shipped) = (slots, training, shipped);
+            for (int d = 0; d < cur.Length; ++d) cur[d] = (OwnedCard(d) >= 0, Math.Max(0, OwnedCard(d)), 1);
         }
 
         // The middle of the column between the blades at height y: it leans with them.
@@ -64,89 +62,117 @@ namespace ClashHorizon.Game
                            Bar(d.jumpVel * d.jumpVel / (2.0f * d.gravity), 170.0f, 215.0f), Bar(d.airSpeed, 4.5f, 6.0f) };
         }
 
-        bool Cpu(int col) => !training && col == 1 && cpu1;
+        // menus.cpp freeDevice / assignDevice: one device per player card; taking another card's device gives it yours.
+        public static int FreeDevice(SlotSetup[] slots, int col)
+        {
+            for (int pass = 0; pass < 2; ++pass)  // a plugged-in one first
+                for (int d = 0; d < Controls.kDeviceCount; ++d)
+                {
+                    bool used = pass == 0 && !Controls.DeviceAvailable(d);
+                    for (int j = 0; j < slots.Length && !used; ++j) used = j != col && slots[j].type == 1 && slots[j].device == d;
+                    if (!used) return d;
+                }
+            return slots[col].device;
+        }
+        public static void AssignDevice(SlotSetup[] slots, int col, int device)
+        {
+            int old = slots[col].type == 1 ? slots[col].device : -1;
+            (slots[col].type, slots[col].device) = (1, device);
+            for (int j = 0; j < slots.Length; ++j)
+                if (j != col && slots[j].type == 1 && slots[j].device == device) slots[j].device = old >= 0 && old != device ? old : FreeDevice(slots, j);
+        }
+
+        bool Joined(int col) => training || slots[col].type != 0;
+        public bool Ready => training || Array.FindAll(slots, s => s.type != 0).Length >= 2;
+        int OwnedCard(int d) => training ? (slots[0].device == d ? 0 : -1) : Array.FindIndex(slots, 0, kCols, s => s.type == 1 && s.device == d);
+        bool CanPick(int col, int d) => training ? col == 1 || slots[0].device == d : slots[col].type == 2 || (slots[col].type == 1 && slots[col].device == d);
+        bool Cpu(int col) => training ? col == 1 : slots[col].type == 2;
         string Who(int col) => training ? (col == 0 ? "J1" : "CIBLE") : Cpu(col) ? "CPU" : $"J{col + 1}";
         string How(int col) => training && col == 1 ? "MANNEQUIN · RÉGLABLE EN PAUSE"
             : Cpu(col) ? (Settings.Current.cpuLevel >= Fighter.kMaxCpuLevel ? "IA · NIVEAU 10 X2" : "IA · NIVEAU " + Settings.Current.cpuLevel)
-            : Controls.DeviceName(Controls.PortDevice(col));
-        Color32 Mark(int col) => Cpu(col) ? Ui.kCpuTag : PortColor(col);
-        CharacterDef Def(int col) => fighters[col] < shipped ? Roster.All()[fighters[col]] : null;  // null: at random
-        bool Choosing(int col) => both ? !locked[col] : picking == col;
-        bool Ready => both ? locked[0] && locked[1] : picking >= 2;
-
-        // Player <-> CPU on the right side; who already chose keeps his pick.
-        void Flip()
-        {
-            if (both) picking = locked[0] ? 1 : 0;
-            else (locked[0], locked[1]) = (picking > 0, false);
-            cpu1 = !cpu1;
-            Audio.Play(Sfx.MenuMove);
-        }
+            : Controls.DeviceName(slots[col].device);
+        Color32 Mark(int col) => !training && Cpu(col) ? Ui.kCpuTag : PortColor(col);
+        CharacterDef Def(int col) => Joined(col) && slots[col].character < shipped ? Roster.All()[slots[col].character] : null;  // null: at random or free
         static URect PlateRect(int col, string who, string how, float dy)
         {
             float whoW = Ui.CapsWidth(who, 12, 0.08f) + 0.96f, w = 30.0f + whoW + Ui.CapsWidth(how, 11, 0.2f) + 2.2f;
             return new URect(col == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
         }
 
-        void Pick(int col, int fighter)
+        // menus.cpp changeField: row 1 the fighter; row 0 who plays the card (nobody, a player on `by` or a free device, the CPU).
+        void ChangeField(int col, int row, int delta, int by)
         {
-            if (fighters[col] == fighter) return;
-            fighters[col] = fighter;
-            pickAt[col] = frames;
             Audio.Play(Sfx.MenuMove, 0.6f);
+            var s = slots[col];
+            if (row == 1) { s.character = (s.character + delta + shipped + 1) % (shipped + 1); return; }
+            if (training) return;
+            bool byFree = by >= 0 && OwnedCard(by) < 0;
+            s.type = (s.type + delta + 3) % 3;
+            if (s.type == 1) AssignDevice(slots, col, byFree ? by : FreeDevice(slots, col));
+        }
+
+        void Announce(int col)
+        {
+            Audio.Play(Sfx.MenuSelect, 0.7f);
+            Audio.Voice(slots[col].character >= shipped ? "random" : ResultsScreen.VoiceKey(Roster.All()[slots[col].character].name));
+        }
+
+        // One device's cursor (menus.cpp): a keyboard without one drives the other keyboard's; the attack key (ESPACE, A) joins.
+        // shortcut: a pad that gives its card away keeps its cursor (the old game sent it back to "A to join"), fine for two cards
+        public void Steer(int d, Controls.MenuNav n)
+        {
+            if (!(n.up || n.down || n.left || n.right || n.confirm || n.prev)) return;
+            int e = !cur[d].on && !n.confirm && d <= Controls.kKeyboard2 && cur[1 - d].on ? 1 - d : d;
+            if (!cur[e].on)
+            {
+                int free = training ? 0 : Array.FindIndex(slots, 0, kCols, s => s.type != 1);
+                if (!n.confirm || free < 0 || training) return;
+                AssignDevice(slots, free, e);
+                cur[e] = (true, free, 1);
+                Audio.Play(Sfx.MenuSelect);
+                return;
+            }
+            var (_, col, row) = cur[e];
+            if (row == 1 && !Joined(col)) row = 0;
+            bool moved = n.up && row == 1 || n.down && row == 0 && Joined(col);
+            if (moved) row = 1 - row;
+            bool pick = row == 1 && CanPick(col, e);
+            int dx = (n.right ? 1 : 0) - (n.left ? 1 : 0);
+            if (dx != 0 && pick) ChangeField(col, 1, dx, e);
+            else if (dx != 0) (col, moved) = ((col + dx + kCols) % kCols, true);
+            if (moved) Audio.Play(Sfx.MenuMove, 0.6f);
+            if (n.confirm && pick) Announce(col);
+            else if (n.confirm && row == 0) ChangeField(col, 0, 1, e);
+            if (n.prev && (row == 0 || pick)) ChangeField(col, row, -1, e);
+            cur[e] = (true, col, row);
         }
 
         public Result Update(Controls.MenuNav nav)
         {
             ++frames;
-            int n = shipped + 1;
-            bool flip = !training && (Ui.Clicked(PlateRect(1, Who(1), How(1), 0)) || (!both && picking < 2 && (nav.up || nav.down)));
-            for (int col = 0; col < 2 && both && !flip; ++col)
+            for (int d = 0; d < Controls.kDeviceCount; ++d) Steer(d, Controls.ReadMenuNavFor(d));
+            // the mouse: a side picks the card the tiles go to, a click on a free side or a plate changes who plays it
+            for (int col = 0; col < kCols; ++col)
             {
-                var p = Controls.ReadMenuNavFor(col);
-                flip = (p.up || p.down) && !locked[col];
-                if (!flip) ports[col] = p;
+                if (!Ui.Hovered(col == 0 ? new URect(0, 0, 430, Rl.kScreenH) : new URect(850, 0, 430, Rl.kScreenH))) continue;
+                cssCol = col;
+                if (Ui.MousePressed && (!Joined(col) || Ui.Hovered(PlateRect(col, Who(col), How(col), 0)))) ChangeField(col, 0, 1, -1);
             }
-            if (flip) { Flip(); return Result.Stay; }
-            bool ready = Ready;
-            if (both)
+            for (int i = 0; i <= shipped; ++i)
             {
-                nav.confirm = nav.back = false;  // each one's own keys; Entrée or Start still go
-                for (int col = 0; col < 2; ++col)
-                {
-                    var p = ports[col];
-                    if (!locked[col] && (p.left || p.right)) Pick(col, (fighters[col] + (p.left ? n - 1 : 1)) % n);
-                    if (p.confirm && ready) nav.confirm = true;
-                    else if (p.confirm && !locked[col]) { locked[col] = true; Audio.Play(Sfx.MenuSelect, 0.7f); }
-                    else if (p.back && locked[col]) { locked[col] = false; Audio.Play(Sfx.MenuBack); }
-                    else nav.back |= p.back;
-                }
+                if (!Ui.Clicked(TileRect(i))) continue;
+                if (!Joined(cssCol)) AssignDevice(slots, cssCol, FreeDevice(slots, cssCol));
+                slots[cssCol].character = i;
+                Announce(cssCol);
             }
-            else if (picking < 2 && (nav.left || nav.right)) Pick(picking, (fighters[picking] + (nav.left ? n - 1 : 1)) % n);
-            // a pad's ring picks for its own port; the mouse picks for the first one still choosing
-            int own = Ui.PointerOwner, mc = !both ? picking : own is 0 or 1 ? (locked[own] ? -1 : own) : Array.IndexOf(locked, false);
-            for (int i = 0; i < n; ++i)
+            if (nav.start || Ui.Clicked(GoRect()))
             {
-                if (mc < 0 || mc >= 2 || !Ui.Hovered(TileRect(i))) continue;
-                if (Ui.MouseMoved) Pick(mc, i);
-                if (!Ui.MousePressed) continue;
-                Pick(mc, i);
-                if (!both) nav.confirm = true;
-                else { locked[mc] = true; Audio.Play(Sfx.MenuSelect, 0.7f); }
+                Audio.Play(Ready ? Sfx.MenuSelect : Sfx.MenuBack);
+                return Ready ? Result.Next : Result.Stay;
             }
-            if (nav.start || Ui.Clicked(GoRect()) || (nav.confirm && ready))
-            {
-                Audio.Play(Sfx.MenuSelect);
-                return Result.Next;
-            }
-            if (both && nav.back) { Audio.Play(Sfx.MenuBack); return Result.Back; }
-            if (both) return Result.Stay;
-            if (nav.confirm) { ++picking; Audio.Play(Sfx.MenuSelect, 0.7f); }
-            if (!nav.back) return Result.Stay;
+            if (!nav.back || nav.prev) return Result.Stay;  // K, / and pavé 2 step a field back (Steer), not out
             Audio.Play(Sfx.MenuBack);
-            if (picking == 0) return Result.Back;
-            --picking;
-            return Result.Stay;
+            return Result.Back;
         }
 
         public void Draw(float t)
@@ -156,16 +182,21 @@ namespace ClashHorizon.Game
             float Up(float delay) => Ui.Seg(sec, delay, delay + 0.4f, 0.2f, 0.8f, 0.2f);  // rising 12 px as it fades in
             Rl.DrawRectangle(0, 0, Rl.kScreenW, Rl.kScreenH, Ui.kNight);
             const FontKind kB = FontKind.Body;
-            for (int col = 0; col < 2; ++col)
+            void Ring(URect f) => Rl.DrawRectangleLinesEx(f.x - 3, f.y - 3, f.width + 6, f.height + 6, 2.0f, Ui.kBlue);  // the focus
+            bool CursorOn(int col, int row) => Array.Exists(cur, c => c.on && c.col == col && (c.row == 1 && !Joined(col) ? 0 : c.row) == row);
+            var tagAt = new Vector2[kCols, 2];  // where the cursors' tags go on each card's plate (0) and fighter (1)
+            for (int col = 0; col < kCols; ++col)
             {
-                bool L = col == 0;
+                bool L = col == 0, free = !Joined(col);
                 CharacterDef d = Def(col);
-                var (fill, deep) = d != null ? Ui.Flood(d.hero) : (Ui.kDim, new Color32(58, 68, 99, 255));
+                int seen = free ? -2 : slots[col].character;  // a fighter that changes comes in again
+                if (seen != pickSeen[col]) (pickSeen[col], pickAt[col]) = (seen, frames);
+                var (fill, deep) = free ? (Ui.kNightUp, new Color32(14, 21, 56, 255)) : d != null ? Ui.Flood(d.hero) : (Ui.kDim, new Color32(58, 68, 99, 255));
                 float since = (frames - pickAt[col]) / 60.0f, ox = (L ? -560.0f : 560.0f) * (1.0f - In(sec, 0.0f, 0.45f));
                 // his colour, his name scrolling in it tone on tone (the right one the other way, slower), cut by the blade
                 Ui.Lean(L ? -400 + ox : 1032 + ox, L ? 400 + ox : 1700 + ox, fill);
                 Ui.Lean(L ? 400 + ox : 912 + ox, L ? 520 + ox : 1032 + ox, deep);
-                string word = (d != null ? Nick(d) : "HASARD") + " ";
+                string word = (free ? $"J{col + 1}" : d != null ? Nick(d) : "HASARD") + " ";
                 float ww = Ui.BigWidth(word, 300, Ui.Face.Cond), off = (t * 3.0f * ww / (L ? 36.0f : 44.0f)) % (3.0f * ww);
                 Ui.BigClip((L ? 520.0f : 912.0f) + ox, L);
                 for (int k = 0, copies = (int)(Rl.kScreenW / ww) + 5; k < copies; ++k)
@@ -176,13 +207,29 @@ namespace ClashHorizon.Game
                 // the fighter x4 facing the other, centred in his side; he slides in again when he changes
                 float fa = MathF.Min(In(sec, 0.14f, 0.6f), In(since, 0.0f, 0.3f));
                 float fdx = (L ? -1.0f : 1.0f) * (90.0f * (1.0f - In(sec, 0.14f, 0.6f)) + 40.0f * (1.0f - In(since, 0.0f, 0.3f)));
-                if (d == null)  // drawn at random: a "?" tone on tone
+                if (d == null && !free)  // drawn at random: a "?" tone on tone
                     Ui.Big("?", (L ? 214.0f : 1066.0f) - Ui.BigWidth("?", 420, Ui.Face.Cond) * 0.5f + fdx, 150, 420, Ui.Face.Cond,
                            Rl.WithAlpha(Ui.kNight, 0.3f * fa), 0.84f, 0.0f, 0.0f, Ui.kNight);
                 else if (FighterArt.ClipInfo(d, FighterArt.kSheetIdle, out _, out float fw, out _, out _))
                     TitleScreen.Figure(d, t + col * 0.37f, (L ? 192.0f : 1032.0f) - fw * 2.0f + fdx, Rl.kScreenH, 4.0f, !L, fa);
 
-                // who plays him, on a night plate on top; a blue ring while he is choosing
+                if (free)  // nobody plays it yet: how to join
+                {
+                    float a = Up(0.3f), dy = 12.0f * (1.0f - a), cx = L ? 214.0f : 1066.0f;
+                    string who = $"J{col + 1}";
+                    Ui.BigHollow(who, cx - Ui.BigWidth(who, 160, Ui.Face.Cond) * 0.5f, 236 + dy, 160, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kSilver, 0.55f * a));
+                    float kw = Ui.PKeyWidth("ESPACE", PadButton.A, 26), lw = TextWidth("Rejoindre", 16, kB);
+                    var jr = new URect(cx - (kw + 10 + lw) * 0.5f, 404 + dy, kw + 10 + lw, 26);
+                    Ui.PKey("ESPACE", PadButton.A, jr.x, jr.y, 26, false, a);
+                    DrawText("Rejoindre", jr.x + kw + 10, jr.y + (26 - 1.21f * 16) * 0.5f, 16, Rl.WithAlpha(Ui.kSilver, a), kB);
+                    const string sub = "ou A sur une manette";
+                    DrawText(sub, cx - TextWidth(sub, 13, kB) * 0.5f, jr.y + 38, 13, Rl.WithAlpha(Ui.kMist, a), kB);
+                    if (CursorOn(col, 0) || Ui.Hovered(L ? new URect(0, 0, 430, Rl.kScreenH) : new URect(850, 0, 430, Rl.kScreenH)))
+                        Ring(new URect(jr.x - 12, jr.y - 10, jr.width + 24, 70));
+                    tagAt[col, 0] = V(jr.x - 12, jr.y - 38);
+                    continue;
+                }
+                // who plays him, on a night plate on top: his tag in his colour, his device or level
                 {
                     float a = Up(0.3f), dy = 12.0f * (1.0f - a);
                     string who = Who(col), how = How(col);
@@ -191,12 +238,8 @@ namespace ClashHorizon.Game
                     Rl.DrawRectangleRec(c.x, c.y, c.width, c.height, Rl.WithAlpha(Ui.kNight, a));
                     Ui.Caps(who, L ? c.x + 10 : c.xMax - 10 - whoW, c.y + 14, 12, 0.08f, Rl.WithAlpha(Mark(col), a));
                     Ui.Caps(how, L ? c.x + 20 + whoW : c.x + 10, c.y + 14, 11, 0.2f, Rl.WithAlpha(Ui.kSilver, a));
-                    if (Choosing(col)) Rl.DrawRectangleLinesEx(c.x - 3, c.y - 3, c.width + 6, c.height + 6, 2.0f, Ui.kBlue);
-                    if (!L && !training)  // how to flip it, under its plate
-                    {
-                        const string kFlip = "HAUT / BAS · JOUEUR OU CPU";
-                        Ui.Caps(kFlip, c.xMax - Ui.CapsWidth(kFlip, 10, 0.2f) - 2, c.yMax + 14, 10, 0.2f, Rl.WithAlpha(Ui.kSilver, (Ui.Hovered(c) ? 1.0f : 0.6f) * a));
-                    }
+                    if (CursorOn(col, 0) || Ui.Hovered(c)) Ring(c);
+                    tagAt[col, 0] = L ? V(c.xMax + 10, c.y + 5) : V(c.x - 10, c.y + 5);
                 }
                 // his number and martial art on his colour, his name on a night plate cut like the blade, his weapons
                 string nick = d != null ? Nick(d) : "ALÉATOIRE";
@@ -210,6 +253,7 @@ namespace ClashHorizon.Game
                     float lx = L ? 36.0f : Rl.kScreenW - 36.0f - lw, ly = top - 34.0f + dy;
                     Rl.DrawRectangleRec(lx, ly, lw, lh, Rl.WithAlpha(fill, a));
                     Ui.Caps(lab, lx + 9, ly + lh * 0.5f, 13, 0.3f, Rl.WithAlpha(Ui.kNight, a));
+                    tagAt[col, 1] = V(L ? 36.0f : Rl.kScreenW - 36.0f, top - 60.0f);
                 }
                 {
                     float a = MathF.Min(In(sec, 0.3f, 0.45f), In(since, 0.0f, 0.3f)), py = top + 18.0f * (1.0f - a), nw = 0.0f;
@@ -249,11 +293,6 @@ namespace ClashHorizon.Game
                 float a = Up(0.2f);
                 string head = training ? "ENTRAÎNEMENT" : "CHOIX DES COMBATTANTS";
                 Ui.Caps(head, MidX(36) - Ui.CapsWidth(head, 12, 0.3f) * 0.5f, 30 + 12.0f * (1.0f - a) + 0.534f * 12, 12, 0.3f, Rl.WithAlpha(Ui.kSilver, a));
-                bool two = both && !locked[0] && !locked[1];
-                int ch = both ? Array.IndexOf(locked, false) : picking;
-                string step = two ? "CHOISISSEZ" : ch >= 0 && ch < 2 ? Who(ch) + " CHOISIT" : "PRÊTS";
-                Ui.Caps(step, MidX(96) - Ui.CapsWidth(step, 11, 0.24f) * 0.5f, 96 + 12.0f * (1.0f - a), 11, 0.24f,
-                        Rl.WithAlpha(two ? Ui.kSilver : ch >= 0 && ch < 2 ? Mark(ch) : Ui.kBlue, a));
             }
             for (int i = 0; i <= shipped; ++i)
             {
@@ -281,14 +320,14 @@ namespace ClashHorizon.Game
                     Rl.DrawRectangleRec(rr.x, rr.y + 76, 80, 20, Rl.WithAlpha(Ui.kNight, 0.86f * a));
                     Ui.Big(Nick(d).Split(' ')[0], rr.x + 7, rr.y + 80.12f, 14, Ui.Face.Cond, Rl.WithAlpha(Ui.kSilver, a), 0.84f, 0.04f, 0.0f, Ui.kNight);
                 }
-                int first = fighters[0] == i ? 0 : fighters[1] == i ? 1 : -1;
+                int[] pickers = Array.FindAll(new[] { 0, 1 }, c => Joined(c) && slots[c].character == i);
+                int first = pickers.Length > 0 ? pickers[0] : -1;
                 if (first >= 0) Rl.DrawRectangleLinesEx(rr.x, rr.y, rr.width, rr.height, 3.0f, Rl.WithAlpha(Mark(first), a));
                 else if (Ui.Hovered(rr)) Rl.DrawRectangleLinesEx(rr.x, rr.y, rr.width, rr.height, 2.0f, Rl.WithAlpha(Ui.kSilver, a));
                 else Rl.DrawRectangleLinesEx(rr.x, rr.y, rr.width, rr.height, 1.0f, Rl.WithAlpha(new Color32(214, 226, 255, 255), (d == null ? 0.3f : 0.16f) * a));
                 float tx = rr.xMax;
-                for (int c = 0; c < 2; ++c)  // who picked it, in the corner
+                foreach (int c in pickers)  // who picked it, in the corner
                 {
-                    if (fighters[c] != i) continue;
                     string who = Who(c);
                     float tw = 12.0f + Ui.CapsWidth(who, 10, 0.08f) + 0.8f;
                     tx -= tw;
@@ -328,17 +367,17 @@ namespace ClashHorizon.Game
                 Ui.Big(sn, x + 170 - Ui.BigWidth(sn, 15, Ui.Face.Cond, 0.06f) * 0.5f, top, 15, Ui.Face.Cond, Rl.WithAlpha(Ui.kMist, a), 22.0f / 15.0f, 0.06f, 0.0f, Ui.kNight);
             }
             {
-                string tip = training ? "Vies infinies · mannequin réglable en pause" : "Tout le monde commence à mains nues.";
+                string tip = training ? "Vies infinies · mannequin réglable en pause" : !Ready ? "Il faut au moins 2 combattants." : "Tout le monde commence à mains nues.";
                 float a = Up(0.82f);
                 DrawText(tip, MidX(541) - TextWidth(tip, 12, kB) * 0.5f, 534 + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kSilver, a), kB);
             }
             {
                 float a = Up(0.9f), y = 652 + 12.0f * (1.0f - a);
-                float k1 = Ui.PKeyWidth("ENTRÉE", PadButton.A, 22), k2 = Ui.PKeyWidth("ÉCHAP", PadButton.B, 22);
-                float t1 = TextWidth("Valider", 12, kB), t2 = TextWidth("Retour", 12, kB);
+                float k1 = Ui.PKeyWidth("ESPACE", PadButton.A, 22), k2 = Ui.PKeyWidth("ÉCHAP", PadButton.B, 22);
+                float t1 = TextWidth("Choisir", 12, kB), t2 = TextWidth("Retour", 12, kB);
                 float x = MidX(663) - (k1 + t1 + k2 + t2 + 44) * 0.5f;
-                x += Ui.PKey("ENTRÉE", PadButton.A, x, y, 22, false, a) + 8;
-                DrawText("Valider", x, y + (22 - 14.52f) * 0.5f, 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                x += Ui.PKey("ESPACE", PadButton.A, x, y, 22, false, a) + 8;
+                DrawText("Choisir", x, y + (22 - 14.52f) * 0.5f, 12, Rl.WithAlpha(Ui.kMist, a), kB);
                 x += t1 + 28;
                 x += Ui.PKey("ÉCHAP", PadButton.B, x, y, 22, false, a) + 8;
                 DrawText("Retour", x, y + (22 - 14.52f) * 0.5f, 12, Rl.WithAlpha(Ui.kMist, a), kB);
@@ -348,7 +387,7 @@ namespace ClashHorizon.Game
                 URect g = GoRect();
                 g.y += 12.0f * (1.0f - a);
                 bool ready = Ready;
-                Color32 gc = Rl.WithAlpha(Ui.Hovered(g) ? Rl.WHITE : Ui.kSilver, a);
+                Color32 gc = Rl.WithAlpha(!ready ? Ui.kDim : Ui.Hovered(g) ? Rl.WHITE : Ui.kSilver, a);
                 Rl.Quad(V(g.x + 12, g.y), V(g.xMax, g.y), V(g.xMax - 12, g.yMax), V(g.x, g.yMax), gc);
                 string go = training ? "S'ENTRAÎNER !" : "COMBATTRE !";
                 float kw = Ui.PKeyWidth("ENTRÉE", PadButton.Start, 22), gs = 19.0f;
@@ -362,6 +401,18 @@ namespace ClashHorizon.Game
                     float w = 282.0f * (p < 0.55f ? Ui.Seg(p, 0.0f, 0.55f, 0.6f, 0.0f, 0.2f) : 1.0f - Ui.Seg(p, 0.56f, 1.0f, 0.6f, 0.0f, 0.2f));
                     Rl.DrawRectangleRec(p < 0.55f ? g.x + 6 : g.x + 288 - w, g.y + 52, w, 4, Ui.kBlue);
                 }
+            }
+            // whose cursor is where: a tag in the player's colour by the field (on the right side, stacked to the left)
+            var stacked = new int[kCols * 2];
+            for (int dev = 0; dev < cur.Length; ++dev)
+            {
+                if (!cur[dev].on) continue;
+                int col = cur[dev].col, row = cur[dev].row == 1 && !Joined(col) ? 0 : cur[dev].row, own = OwnedCard(dev), slot = row * kCols + col;
+                string label = own >= 0 ? $"J{own + 1}" : dev == Controls.kKeyboard1 ? "C1" : dev == Controls.kKeyboard2 ? "C2" : "M";
+                float w = 12.0f + Ui.CapsWidth(label, 10, 0.08f) + 0.8f, x = col == 0 ? tagAt[col, row].x + stacked[slot] * (w + 4) : tagAt[col, row].x - w - stacked[slot] * (w + 4);
+                ++stacked[slot];
+                Rl.DrawRectangleRec(x, tagAt[col, row].y, w, 18, own >= 0 ? Mark(own) : Ui.kBlue);
+                Ui.Caps(label, x + 6, tagAt[col, row].y + 9, 10, 0.08f, Ui.kNight);
             }
         }
 
