@@ -8,16 +8,17 @@ using URect = UnityEngine.Rect;
 
 namespace ClashHorizon.Game
 {
-    // app.h SlotSetup, one card: type 0 nobody, 1 a player on device, 2 the computer; character == shipped: the dice
-    public sealed class SlotSetup { public int type, device, character; }
+    // app.h SlotSetup, one card: type 0 nobody, 1 a player on device, 2 the computer at level; character == shipped: the dice;
+    // team -1: by its place (cards 1-2 red, 3-4 blue)
+    public sealed class SlotSetup { public int type, device, character, level = 5, team = -1; }
 
     // menus.cpp « Prestige » character select: each card's fighter in his colour on his side, cut by a blade leaning 12°, in
     // his own pixel art (x4), who plays him on a night plate; between the blades the roster, the head to head and FIGHT.
     // The last tile, the dice, draws a fighter at random when the match starts. Each keyboard and pad has its own cursor: its
     // attack key (ESPACE, A) joins a free card; on the plate it turns the card into a player, the CPU or nobody, on the
-    // fighter ← → pick him (your own card's or a CPU's).
-    // shortcut: two cards (slots 0-1), no « Règles & mode » drawer (CPU level and teams stay the settings'), no chevrons nor
-    // right click; the drawer and four cards are the next steps.
+    // fighter ← → pick him (your own card's or a CPU's). Above the roster « Règles & mode » (R, Y, or the cursor on it) opens
+    // the drawer: the mode, lives, orb, weapons, and each card's player, device or CPU level, and team.
+    // shortcut: two cards (slots 0-1), no right click; four cards are the next step.
     public sealed class CharSelectScreen
     {
         public enum Result { Stay, Next, Back }
@@ -28,8 +29,10 @@ namespace ClashHorizon.Game
         readonly int shipped;
         readonly bool training;
         int frames, cssCol;  // cssCol: the card the mouse picks for
-        readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row 0 the plate, 1 the fighter
+        readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row -1 « Règles & mode », 0 the plate, 1 the fighter
         readonly int[] pickAt = new int[kCols], pickSeen = { -3, -3 };
+        bool rulesOpen;
+        int rulesSel, rulesAnim;
 
         public CharSelectScreen(SlotSetup[] slots, bool training, int shipped)
         {
@@ -83,15 +86,26 @@ namespace ClashHorizon.Game
         }
 
         bool Joined(int col) => training || slots[col].type != 0;
-        public bool Ready => training || Array.FindAll(slots, s => s.type != 0).Length >= 2;
+        bool Teams => !training && Settings.Current.teams;
+        int SlotTeam(int col) => TeamOf(slots, col);
+        public static int TeamOf(SlotSetup[] slots, int i) => slots[i].team >= 0 ? slots[i].team & 1 : i / 2;
+        static string TeamName(int team) => team == 1 ? "BLEUE" : "ROUGE";
+        public bool Ready => training || Array.FindAll(slots, s => s.type != 0).Length >= 2 && (!Teams || BothTeams());
+        bool BothTeams()
+        {
+            var seen = new bool[2];
+            for (int i = 0; i < slots.Length; ++i) if (slots[i].type != 0) seen[SlotTeam(i)] = true;
+            return seen[0] && seen[1];
+        }
         int OwnedCard(int d) => training ? (slots[0].device == d ? 0 : -1) : Array.FindIndex(slots, 0, kCols, s => s.type == 1 && s.device == d);
         bool CanPick(int col, int d) => training ? col == 1 || slots[0].device == d : slots[col].type == 2 || (slots[col].type == 1 && slots[col].device == d);
         bool Cpu(int col) => training ? col == 1 : slots[col].type == 2;
         string Who(int col) => training ? (col == 0 ? "J1" : "CIBLE") : Cpu(col) ? "CPU" : $"J{col + 1}";
         string How(int col) => training && col == 1 ? "MANNEQUIN · RÉGLABLE EN PAUSE"
-            : Cpu(col) ? (Settings.Current.cpuLevel >= Fighter.kMaxCpuLevel ? "IA · NIVEAU 10 X2" : "IA · NIVEAU " + Settings.Current.cpuLevel)
+            : Cpu(col) ? (slots[col].level >= Fighter.kMaxCpuLevel ? "IA · NIVEAU 10 X2" : "IA · NIVEAU " + slots[col].level)
             : Controls.DeviceName(slots[col].device);
-        Color32 Mark(int col) => !training && Cpu(col) ? Ui.kCpuTag : PortColor(col);
+        Color32 Tint(int col) => Teams ? TeamColor(SlotTeam(col)) : PortColor(col);
+        Color32 Mark(int col) => !training && !Teams && Cpu(col) ? Ui.kCpuTag : Tint(col);
         CharacterDef Def(int col) => Joined(col) && slots[col].character < shipped ? Roster.All()[slots[col].character] : null;  // null: at random or free
         static URect PlateRect(int col, string who, string how, float dy)
         {
@@ -99,15 +113,35 @@ namespace ClashHorizon.Game
             return new URect(col == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
         }
 
-        // menus.cpp changeField: row 1 the fighter; row 0 who plays the card (nobody, a player on `by` or a free device, the CPU).
+        // menus.cpp changeField: row -1 the rules (col 0 lives, 1 orb, 2 weapons, 3 the mode); row 1 the fighter; row 0 who
+        // plays the card (nobody, a player on `by` or a free device, the CPU); row 2 the player's device or the CPU's level;
+        // row 3 the team.
         void ChangeField(int col, int row, int delta, int by)
         {
             Audio.Play(Sfx.MenuMove, 0.6f);
+            var st = Settings.Current;
+            if (row < 0)
+            {
+                if (col == 0) st.stocks = 1 + (st.stocks - 1 + delta + 5) % 5;
+                else if (col == 1) st.items = !st.items;
+                else if (col == 2) st.weapons = !st.weapons;
+                else if (st.teams = !st.teams) Audio.Voice("teambattle");
+                Settings.Save();
+                return;
+            }
             var s = slots[col];
+            if (row == 3) { s.team = 1 - SlotTeam(col); return; }
             if (row == 1) { s.character = (s.character + delta + shipped + 1) % (shipped + 1); return; }
-            if (training) return;
+            if (training)
+            {
+                if (row == 2 && col == 0) s.device = (s.device + delta + Controls.kDeviceCount) % Controls.kDeviceCount;
+                return;
+            }
+            if (row == 2 && s.type == 1) { AssignDevice(slots, col, (s.device + delta + Controls.kDeviceCount) % Controls.kDeviceCount); return; }
+            if (row == 2 && s.type == 2) { s.level = Math.Clamp(s.level + delta, 1, Fighter.kMaxCpuLevel); return; }
             bool byFree = by >= 0 && OwnedCard(by) < 0;
             s.type = (s.type + delta + 3) % 3;
+            if (s.type == 2) s.level = st.cpuLevel;
             if (s.type == 1) AssignDevice(slots, col, byFree ? by : FreeDevice(slots, col));
         }
 
@@ -134,23 +168,155 @@ namespace ClashHorizon.Game
             }
             var (_, col, row) = cur[e];
             if (row == 1 && !Joined(col)) row = 0;
-            bool moved = n.up && row == 1 || n.down && row == 0 && Joined(col);
-            if (moved) row = 1 - row;
+            bool moved = n.up && row >= 0 || n.down && (row < 0 || row == 0 && Joined(col));  // from the top: the button, the plate, the fighter
+            if (moved) row += n.up ? -1 : 1;
             bool pick = row == 1 && CanPick(col, e);
             int dx = (n.right ? 1 : 0) - (n.left ? 1 : 0);
             if (dx != 0 && pick) ChangeField(col, 1, dx, e);
-            else if (dx != 0) (col, moved) = ((col + dx + kCols) % kCols, true);
+            else if (dx != 0 && row >= 0) (col, moved) = ((col + dx + kCols) % kCols, true);
             if (moved) Audio.Play(Sfx.MenuMove, 0.6f);
-            if (n.confirm && pick) Announce(col);
+            cur[e] = (true, col, row);
+            if (n.confirm && row < 0) OpenRules();
+            else if (n.confirm && pick) Announce(col);
             else if (n.confirm && row == 0) ChangeField(col, 0, 1, e);
             if (n.prev && (row == 0 || pick)) ChangeField(col, row, -1, e);
-            cur[e] = (true, col, row);
+        }
+
+        // ---- « Règles & mode »: the button above the roster, the drawer from the right (menus.cpp) ----
+        const float kSheetX = 810, kSX = 840, kSW = 404;
+        static readonly Color32 kRim = new Color32(214, 226, 255, 255);
+        static readonly string[] kSegLabel = { "HUMAIN", "IA" };
+        static readonly int[] kSegType = { 1, 2, 0 };
+        static bool InSheet(Vector2 p) => p.x > kSheetX - Ui.kLean * p.y;
+        static URect CloseRect() => new URect(1204, 36, 40, 40);
+        static URect ModeRect() => new URect(kSX, 150, kSW, 48);
+        static URect ModeSeg(int k) => new URect(kSX + k * (kSW + 8) * 0.5f, 150, (kSW - 8) * 0.5f, 48);
+        static URect RuleRowRect(int i) => new URect(kSX, 238 + i * 50.0f, kSW, 48);
+        static URect ValidateRect() => new URect(kSX, 650, kSW, 52);
+        float RowsY => training ? 264 : 424;
+        URect PlayerRowRect(int col) => new URect(kSX, RowsY + col * 48.0f, kSW, 44);
+        static float SegW(int k) => k < 2 ? 20.0f + Ui.CapsWidth(kSegLabel[k], 10, 0.1f) : 34.0f;
+        float TagW => 18 + Ui.CapsWidth(training ? "CIBLE" : "J4", 12, 0.08f);
+        static URect ToggleSeg(URect f, int k)
+        {
+            float x = f.x + 1;
+            for (int j = 0; j < k; ++j) x += SegW(j);
+            return new URect(x, f.y + 1, SegW(k), f.height - 2);
+        }
+        // where a click splits a field into "less" (left) and "more": a rule's value sits on the right of its row
+        static float FieldSplit(URect r, int col, int row) => row < 0 && col < 3 ? r.xMax - 63 : r.x + r.width * 0.5f;
+        // a player row: its tag, the HUMAIN | IA | - toggle (0), the device or level (2), the team chip (3)
+        URect SheetField(int col, int row)
+        {
+            if (row < 0) return col == 3 ? ModeRect() : RuleRowRect(col);
+            URect r = PlayerRowRect(col);
+            float y = r.y + r.height * 0.5f - 17, tx = r.x + TagW + 10, tw = SegW(0) + SegW(1) + SegW(2) + 2;
+            if (row == 0) return new URect(tx, y, tw, 34);
+            if (row == 3) return new URect(r.xMax - 64, y, 64, 34);
+            return new URect(tx + tw + 10, y, r.xMax - (Teams ? 72.0f : 0.0f) - (tx + tw + 10), 34);
+        }
+        // the drawer's fields in keyboard / pad order; training: player 1's device only (the dummy is set in the pause)
+        List<(int col, int row)> SheetItems()
+        {
+            var items = new List<(int col, int row)>();
+            if (training) { items.Add((0, 2)); return items; }
+            foreach (int c in new[] { 3, 0, 1, 2 }) items.Add((c, -1));
+            for (int c = 0; c < kCols; ++c)
+            {
+                items.Add((c, 0));
+                if (slots[c].type != 0) items.Add((c, 2));
+                if (slots[c].type != 0 && Teams) items.Add((c, 3));
+            }
+            return items;
+        }
+        string RulesLine()
+        {
+            var st = Settings.Current;
+            return training ? "Entraînement · " + Controls.DeviceName(slots[0].device)
+                : (Teams ? "En équipes" : "Chacun pour soi") + " · " + st.stocks + (st.stocks > 1 ? " vies" : " vie") +
+                  (st.items ? " · Orbe" : " · Sans orbe") + (st.weapons ? " · Armes" : " · Sans armes");
+        }
+        URect RulesRect()
+        {
+            float tw = MathF.Max(Ui.CapsWidth("RÈGLES & MODE", 12, 0.14f) + 1.68f, TextWidth(RulesLine(), 11.5f, FontKind.Body));
+            float w = MathF.Max(316.0f, 51.0f + tw + 11.0f + Ui.PKeyWidth("R", PadButton.Y, 22) + 10.0f);
+            return new URect(MidX(90) - w * 0.5f, 66, w, 48);
+        }
+        string Tip()
+        {
+            var st = Settings.Current;
+            bool cpu10 = false;
+            for (int c = 0; c < kCols; ++c) cpu10 |= slots[c].type == 2 && slots[c].level >= Fighter.kMaxCpuLevel;
+            return training ? "Vies infinies · mannequin réglable en pause"
+                : !Ready ? (Array.FindAll(slots, s => s.type != 0).Length >= 2 ? "Il faut un combattant dans chaque équipe." : "Il faut au moins 2 combattants.")
+                : !st.items ? "Sans orbe, personne ne pourra lancer son ultime."
+                : cpu10 ? "Niveau 10 : l'ordinateur frappe deux fois plus fort."
+                : st.weapons ? "Tout le monde commence à mains nues." : "Sans armes : tout le combat à mains nues.";
+        }
+        public void OpenRules()
+        {
+            (rulesOpen, rulesSel) = (true, 0);
+            Audio.Play(Sfx.MenuSelect);
+        }
+
+        // Up / down a field, left / right (or the attack key, a step back) its value; R, Y, ENTRÉE, ÉCHAP or a click outside close it.
+        void UpdateRules(Controls.MenuNav nav, bool sheetKey)
+        {
+            var items = SheetItems();
+            int n = items.Count;
+            bool teams = Teams;
+            rulesSel = Math.Clamp(rulesSel, 0, n - 1);
+            if (sheetKey || nav.start || nav.back && !nav.prev || Ui.Clicked(CloseRect()) || Ui.Clicked(ValidateRect()) || Ui.MousePressed && !InSheet(Ui.MousePos))
+            {
+                rulesOpen = false;
+                Audio.Play(Sfx.MenuBack);
+                return;
+            }
+            if (nav.up || nav.down)
+            {
+                rulesSel = (rulesSel + (nav.down ? 1 : n - 1)) % n;
+                Audio.Play(Sfx.MenuMove, 0.6f);
+            }
+            var (col, row) = items[rulesSel];
+            int dx = (nav.right ? 1 : 0) - (nav.left ? 1 : 0);
+            if (row < 0 && col == 3)  // the mode: left, each for themselves; right, teams
+            {
+                if (dx < 0 && teams || dx > 0 && !teams || nav.confirm) ChangeField(3, -1, 1, nav.device);
+            }
+            else
+            {
+                if (dx != 0) ChangeField(col, row, dx, nav.device);
+                if (nav.confirm) ChangeField(col, row, 1, nav.device);
+                if (nav.prev) ChangeField(col, row, -1, nav.device);
+            }
+            for (int i = 0; i < n; ++i)  // the mouse: the field under it is focused; a click on its left half goes back (the toggle: the part clicked)
+            {
+                var (c, r) = items[i];
+                URect f = SheetField(c, r);
+                if (!Ui.Hovered(f)) continue;
+                if (Ui.MouseMoved || Ui.MousePressed) rulesSel = i;
+                if (!Ui.MousePressed) break;
+                bool leftHalf = Ui.MousePos.x < FieldSplit(f, c, r);
+                if (r < 0 && c == 3) { if (leftHalf == teams) ChangeField(3, -1, 1, -1); }
+                else if (r == 0)
+                {
+                    for (int k = 0; k < 3; ++k)
+                        if (Ui.Hovered(ToggleSeg(f, k)) && kSegType[k] != slots[c].type)
+                            ChangeField(c, 0, (kSegType[k] - slots[c].type + 3) % 3 == 1 ? 1 : -1, -1);
+                }
+                else ChangeField(c, r, leftHalf && r != 3 ? -1 : 1, -1);
+                break;
+            }
         }
 
         public Result Update(Controls.MenuNav nav)
         {
             ++frames;
-            for (int d = 0; d < Controls.kDeviceCount; ++d) Steer(d, Controls.ReadMenuNavFor(d));
+            bool sheetKey = (UnityEngine.InputSystem.Keyboard.current?.rKey.wasPressedThisFrame ?? false) || Controls.PadAnyPressed(PadButton.Y);
+            if (rulesOpen) { UpdateRules(nav, sheetKey); return Result.Stay; }  // the drawer takes every device
+            if (sheetKey || Ui.Clicked(RulesRect())) { OpenRules(); return Result.Stay; }
+            for (int d = 0; d < Controls.kDeviceCount && !rulesOpen; ++d) Steer(d, Controls.ReadMenuNavFor(d));
+            if (rulesOpen) return Result.Stay;
             // the mouse: a side picks the card the tiles go to, a click on a free side or a plate changes who plays it
             for (int col = 0; col < kCols; ++col)
             {
@@ -294,6 +460,20 @@ namespace ClashHorizon.Game
                 string head = training ? "ENTRAÎNEMENT" : "CHOIX DES COMBATTANTS";
                 Ui.Caps(head, MidX(36) - Ui.CapsWidth(head, 12, 0.3f) * 0.5f, 30 + 12.0f * (1.0f - a) + 0.534f * 12, 12, 0.3f, Rl.WithAlpha(Ui.kSilver, a));
             }
+            {  // the rules button
+                float a = Up(0.26f);
+                URect b = RulesRect();
+                b.y += 12.0f * (1.0f - a);
+                bool onIt = Array.Exists(cur, c => c.on && c.row < 0);
+                if (onIt || Ui.Hovered(b)) Rl.DrawRectangleRec(b.x, b.y, b.width, b.height, Rl.WithAlpha(Ui.kSilver, 0.08f * a));
+                Rl.DrawRectangleLinesEx(b.x, b.y, b.width, b.height, 1.0f, Rl.WithAlpha(kRim, 0.3f * a));
+                Rl.DrawRectangleRec(b.x + 6, b.y + 7, 34, 34, Rl.WithAlpha(Ui.kSilver, a));
+                Ui.DrawIcon(Icon.Sliders, V(b.x + 23, b.y + 24), 20, Rl.WithAlpha(Ui.kNight, a), 1.9f);
+                Ui.Caps("RÈGLES & MODE", b.x + 51, b.y + 15.05f, 12, 0.14f, Rl.WithAlpha(Ui.kSilver, a));
+                DrawText(RulesLine(), b.x + 51, b.y + 25.6f, 11.5f, Rl.WithAlpha(Ui.kMist, a), kB);
+                Ui.PKey("R", PadButton.Y, b.xMax - 10 - Ui.PKeyWidth("R", PadButton.Y, 22), b.y + 13, 22, false, a);
+                if (onIt) Ring(b);
+            }
             for (int i = 0; i <= shipped; ++i)
             {
                 URect rr = TileRect(i);
@@ -367,7 +547,7 @@ namespace ClashHorizon.Game
                 Ui.Big(sn, x + 170 - Ui.BigWidth(sn, 15, Ui.Face.Cond, 0.06f) * 0.5f, top, 15, Ui.Face.Cond, Rl.WithAlpha(Ui.kMist, a), 22.0f / 15.0f, 0.06f, 0.0f, Ui.kNight);
             }
             {
-                string tip = training ? "Vies infinies · mannequin réglable en pause" : !Ready ? "Il faut au moins 2 combattants." : "Tout le monde commence à mains nues.";
+                string tip = Tip();
                 float a = Up(0.82f);
                 DrawText(tip, MidX(541) - TextWidth(tip, 12, kB) * 0.5f, 534 + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kSilver, a), kB);
             }
@@ -403,17 +583,209 @@ namespace ClashHorizon.Game
                 }
             }
             // whose cursor is where: a tag in the player's colour by the field (on the right side, stacked to the left)
-            var stacked = new int[kCols * 2];
+            var stacked = new int[kCols * 2 + 1];  // the last: the rules button, its tags on its top edge going right
             for (int dev = 0; dev < cur.Length; ++dev)
             {
                 if (!cur[dev].on) continue;
-                int col = cur[dev].col, row = cur[dev].row == 1 && !Joined(col) ? 0 : cur[dev].row, own = OwnedCard(dev), slot = row * kCols + col;
+                int col = cur[dev].col, row = cur[dev].row == 1 && !Joined(col) ? 0 : cur[dev].row, own = OwnedCard(dev);
+                int slot = row < 0 ? kCols * 2 : row * kCols + col;
+                Vector2 at = row < 0 ? V(RulesRect().x, RulesRect().y - 22) : tagAt[col, row];
                 string label = own >= 0 ? $"J{own + 1}" : dev == Controls.kKeyboard1 ? "C1" : dev == Controls.kKeyboard2 ? "C2" : "M";
-                float w = 12.0f + Ui.CapsWidth(label, 10, 0.08f) + 0.8f, x = col == 0 ? tagAt[col, row].x + stacked[slot] * (w + 4) : tagAt[col, row].x - w - stacked[slot] * (w + 4);
+                float w = 12.0f + Ui.CapsWidth(label, 10, 0.08f) + 0.8f, x = col == 0 || row < 0 ? at.x + stacked[slot] * (w + 4) : at.x - w - stacked[slot] * (w + 4);
                 ++stacked[slot];
-                Rl.DrawRectangleRec(x, tagAt[col, row].y, w, 18, own >= 0 ? Mark(own) : Ui.kBlue);
-                Ui.Caps(label, x + 6, tagAt[col, row].y + 9, 10, 0.08f, Ui.kNight);
+                Rl.DrawRectangleRec(x, at.y, w, 18, own >= 0 ? Mark(own) : Ui.kBlue);
+                Ui.Caps(label, x + 6, at.y + 9, 10, 0.08f, Ui.kNight);
             }
+            if (rulesOpen) DrawRules(Ring);
+            else rulesAnim = 0;
+        }
+
+        // the drawer over the dimmed screen, in from the right (menus.cpp)
+        void DrawRules(Action<URect> ring)
+        {
+            const FontKind kB = FontKind.Body;
+            float so = ++rulesAnim / 60.0f;
+            var items = SheetItems();
+            var sel = items[Math.Clamp(rulesSel, 0, items.Count - 1)];
+            bool teams = Teams;
+            var st = Settings.Current;
+            bool Focus(int col, int row) => sel.col == col && sel.row == row || Ui.Hovered(SheetField(col, row));
+            float Rin(float delay) => Ui.Seg(so, delay, delay + 0.36f);  // each line slides in after it
+            void Label(string s, float y, float a) => Ui.Caps(s, kSX + 40.0f * (1.0f - a), y + 0.534f * 10, 10, 0.24f, Rl.WithAlpha(Ui.kMist, a));
+            Rl.DrawRectangle(0, 0, Rl.kScreenW, Rl.kScreenH, Rl.WithAlpha(Ui.kNight, 0.7f * Ui.Seg(so, 0.0f, 0.3f, 0.0f, 0.0f, 0.58f)));
+            Rl.PushMatrix(Matrix4x4.Translate(new Vector3(640.0f * (1.0f - Ui.Seg(so, 0.0f, 0.42f)), 0.0f, 0.0f)));
+            Rl.Quad(V(kSheetX, 0), V(Rl.kScreenW + 1, 0), V(Rl.kScreenW + 1, Rl.kScreenH), V(kSheetX - Ui.kLean * Rl.kScreenH, Rl.kScreenH), Ui.kNightUp);
+            Ui.Lean(kSheetX - 4, kSheetX, Ui.kSilver);
+            {
+                float a = Ui.Seg(so, 0.18f, 0.58f), b = Rin(0.2f);
+                Ui.Big("RÈGLES & MODE", kSX + 30.0f * (1.0f - a), 36, 60, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
+                DrawText(training ? "Ton clavier ou ta manette pour l'entraînement." : "Ce combat, et qui joue : un humain ou l'ordinateur.",
+                         kSX + 40.0f * (1.0f - b), 96, 13, Rl.WithAlpha(Ui.kMist, b), kB);
+                URect cl = CloseRect();
+                if (Ui.Hovered(cl)) Rl.DrawRectangleRec(cl.x, cl.y, cl.width, cl.height, Rl.WithAlpha(Ui.kSilver, 0.1f));
+                Rl.DrawRectangleLinesEx(cl.x, cl.y, cl.width, cl.height, 1.0f, Rl.WithAlpha(kRim, 0.2f));
+                Ui.DrawIcon(Icon.Close, V(cl.x + 20, cl.y + 20), 18, Ui.kSilver, 1.8f);
+            }
+            if (!training)
+            {
+                Label("MODE DE JEU", 132, Rin(0.22f));
+                float a = Rin(0.24f), dx = 40.0f * (1.0f - a);
+                for (int k = 0; k < 2; ++k)
+                {
+                    URect c = ModeSeg(k);
+                    c.x += dx;
+                    bool chosen = (k == 1) == teams;
+                    if (chosen) Rl.DrawRectangleRec(c.x, c.y, c.width, c.height, Rl.WithAlpha(Ui.kSilver, a));
+                    else
+                    {
+                        if (Ui.Hovered(c)) Rl.DrawRectangleRec(c.x, c.y, c.width, c.height, Rl.WithAlpha(Ui.kSilver, 0.06f * a));
+                        Rl.DrawRectangleLinesEx(c.x, c.y, c.width, c.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
+                    }
+                    Color32 ink = Rl.WithAlpha(chosen ? Ui.kNight : Ui.kMist, a);
+                    string lab = k == 0 ? "CHACUN POUR SOI" : "EN ÉQUIPES";
+                    float gx = c.x + (c.width - 27 - Ui.CapsWidth(lab, 11, 0.12f)) * 0.5f;
+                    Ui.DrawIcon(k == 0 ? Icon.Person : Icon.Fighters, V(gx + 9, c.y + 24), 18, ink, 1.8f);
+                    Ui.Caps(lab, gx + 27, c.y + 24, 11, 0.12f, ink);
+                }
+                URect m = ModeRect();
+                if (Focus(3, -1)) ring(new URect(m.x + dx, m.y, m.width, m.height));
+                Label("RÈGLES", 224, Rin(0.26f));
+                string[] labels = { "VIES", "CLASH ORB", "ARMES" }, helps = { "Par combattant", "La seule source des ultimes", "Elles tombent sur l'arène" };
+                for (int i = 0; i < 3; ++i)
+                {
+                    float b = Rin(0.28f + 0.03f * i);
+                    URect rr = RuleRowRect(i);
+                    rr.x += 40.0f * (1.0f - b);
+                    bool foc = Focus(i, -1);
+                    if (Ui.Hovered(rr)) Rl.DrawRectangleRec(rr.x, rr.y, rr.width, rr.height, Rl.WithAlpha(Ui.kSilver, 0.04f * b));
+                    Rl.DrawRectangleRec(rr.x, rr.yMax - 1, rr.width, 1, Rl.WithAlpha(kRim, 0.12f * b));
+                    Ui.Big(labels[i], rr.x, rr.y + 4.66f, 24, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, b), 0.84f, 0.04f, 0.0f, Ui.kNight);
+                    DrawText(helps[i], rr.x, rr.y + 28.82f, 12, Rl.WithAlpha(Ui.kMist, b), kB);
+                    float vx = rr.xMax - 126, cy = rr.y + rr.height * 0.5f;
+                    Color32 chev = Rl.WithAlpha(foc ? Ui.kSilver : Ui.kMist, b);
+                    Ui.DrawIcon(Icon.ChevronL, V(vx + 16, cy), 16, chev, 2.0f);
+                    Ui.DrawIcon(Icon.ChevronR, V(vx + 110, cy), 16, chev, 2.0f);
+                    if (i == 0) Ui.Exo(st.stocks.ToString(), vx + 63 - Ui.ExoWidth(st.stocks.ToString(), 27) * 0.5f, cy + 10.77f, 27, Rl.WithAlpha(Rl.WHITE, b));
+                    else
+                    {
+                        bool yes = i == 1 ? st.items : st.weapons;
+                        string v = yes ? "OUI" : "NON";
+                        Ui.Caps(v, vx + 63 - Ui.CapsWidth(v, 13, 0.12f) * 0.5f, cy, 13, 0.12f, Rl.WithAlpha(yes ? Ui.kSilver : Ui.kMist, b));
+                    }
+                    if (foc) ring(rr);
+                }
+            }
+            else
+            {
+                Label("ENTRAÎNEMENT", 132, Rin(0.22f));
+                float a = Rin(0.24f), y = 152;
+                foreach (string l in MatchScreen.Wrap("Vies infinies, pas de minuteur. Le mannequin se règle dans le menu pause.", kSW, 18))
+                {
+                    DrawTextOutlined(l, kSX + 40.0f * (1.0f - a), y, 18, Rl.WithAlpha(Ui.kSilver, a), Ui.kInk, 2.0f);
+                    y += 18 * 1.3f;
+                }
+            }
+
+            // who plays: a human (on which device) or the computer (at which level), in which team
+            Label("JOUEURS", RowsY - 20, Rin(0.37f));
+            if (!training)
+            {
+                float a = Rin(0.37f);
+                const string ia = "IA : niveaux 1 à 9, puis « 10 x2 »";
+                DrawText(ia, kSX + kSW - TextWidth(ia, 11, kB) + 40.0f * (1.0f - a), RowsY - 22, 11, Rl.WithAlpha(Ui.kMist, a), kB);
+            }
+            for (int c = 0; c < kCols; ++c)
+            {
+                float a = Rin(0.4f + 0.03f * c), dx = 40.0f * (1.0f - a);
+                URect rw = PlayerRowRect(c);
+                var sl = slots[c];
+                int type = training ? (c == 0 ? 1 : 2) : sl.type;
+                float cy = rw.y + rw.height * 0.5f;
+                string who = training && c == 1 ? "CIBLE" : $"J{c + 1}";
+                Rl.DrawRectangleRec(rw.x + dx, cy - 13, TagW, 26, Rl.WithAlpha(Tint(c), a));
+                Ui.Caps(who, rw.x + dx + (TagW - Ui.CapsWidth(who, 12, 0.08f)) * 0.5f, cy, 12, 0.08f, Rl.WithAlpha(Ui.kNight, a));
+                URect f0 = SheetField(c, 0), f2 = SheetField(c, 2);
+                f0.x += dx;
+                f2.x += dx;
+                Rl.DrawRectangleLinesEx(f0.x, f0.y, f0.width, f0.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
+                if (training)  // you, and the dummy: nothing to choose here
+                {
+                    string v = c == 0 ? "VOUS" : "MANNEQUIN";
+                    Ui.Caps(v, f0.x + (f0.width - Ui.CapsWidth(v, 10, 0.1f)) * 0.5f, cy, 10, 0.1f, Rl.WithAlpha(Ui.kMist, a));
+                }
+                else
+                {
+                    for (int k = 0; k < 3; ++k)  // HUMAIN, IA, nobody
+                    {
+                        URect g = ToggleSeg(f0, k);
+                        bool chosen = type != 0 && type == kSegType[k];
+                        if (chosen) Rl.DrawRectangleRec(g.x, g.y, g.width, g.height, Rl.WithAlpha(Ui.kSilver, a));
+                        else if (Ui.Hovered(g)) Rl.DrawRectangleRec(g.x, g.y, g.width, g.height, Rl.WithAlpha(Ui.kSilver, 0.08f * a));
+                        Color32 ink = Rl.WithAlpha(chosen ? Ui.kNight : Ui.kMist, a);
+                        if (k < 2) Ui.Caps(kSegLabel[k], g.x + 10, cy, 10, 0.1f, ink);
+                        else Rl.DrawRectangleRec(g.x + g.width * 0.5f - 6, cy - 1, 12, 2, ink);
+                    }
+                    if (Focus(c, 0)) ring(f0);
+                }
+                if (type == 0)  // a free card
+                {
+                    DrawText("ou A sur une manette", f2.x, cy - 1.21f * 6, 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                    continue;
+                }
+                if (training && c == 1)
+                {
+                    const string v = "RÉGLABLE EN PAUSE";
+                    Rl.DrawRectangleLinesEx(f2.x, f2.y, f2.width, f2.height, 1.0f, Rl.WithAlpha(kRim, 0.12f * a));
+                    Ui.Caps(v, f2.x + (f2.width - Ui.CapsWidth(v, 10, 0.12f)) * 0.5f, cy, 10, 0.12f, Rl.WithAlpha(Ui.kMist, a));
+                }
+                else  // its device (and which gamepad it is), or its level, between two arrows
+                {
+                    bool foc = Focus(c, 2);
+                    Rl.DrawRectangleLinesEx(f2.x, f2.y, f2.width, f2.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
+                    Color32 chev = Rl.WithAlpha(foc ? Ui.kSilver : Ui.kMist, a);
+                    Ui.DrawIcon(Icon.ChevronL, V(f2.x + 16, cy), 14, chev, 2.0f);
+                    Ui.DrawIcon(Icon.ChevronR, V(f2.xMax - 16, cy), 14, chev, 2.0f);
+                    bool plugged = type != 1 || Controls.DeviceAvailable(sl.device);
+                    string sub = type != 1 ? null : !plugged ? "non branchée" : sl.device >= Controls.kPad1 ? Controls.PadModel(sl.device - Controls.kPad1) : null;
+                    string v = type == 1 ? Controls.DeviceName(sl.device).ToUpperInvariant() : sl.level >= Fighter.kMaxCpuLevel ? "NIVEAU 10 X2" : "NIVEAU " + sl.level;
+                    float mid = f2.x + f2.width * 0.5f, room = f2.width - 64, vs = 10.0f;
+                    while (vs > 7.0f && Ui.CapsWidth(v, vs, 0.12f) > room) vs -= 0.5f;
+                    Ui.Caps(v, mid - Ui.CapsWidth(v, vs, 0.12f) * 0.5f, sub != null ? cy - 6 : cy, vs, 0.12f, Rl.WithAlpha(Ui.kSilver, a));
+                    if (sub != null)
+                    {
+                        float ss = 10.0f;
+                        while (ss > 7.0f && TextWidth(sub, ss, kB) > room) ss -= 0.5f;
+                        DrawText(sub, mid - TextWidth(sub, ss, kB) * 0.5f, cy + 1, ss, Rl.WithAlpha(plugged ? Ui.kMist : Ui.kSplitR, a), kB);
+                    }
+                    if (foc) ring(f2);
+                }
+                if (teams)
+                {
+                    URect f3 = SheetField(c, 3);
+                    f3.x += dx;
+                    Rl.DrawRectangleRec(f3.x, f3.y, f3.width, f3.height, Rl.WithAlpha(Tint(c), a));
+                    string tn = TeamName(SlotTeam(c));
+                    Ui.Caps(tn, f3.x + (f3.width - Ui.CapsWidth(tn, 10, 0.1f)) * 0.5f, cy, 10, 0.1f, Rl.WithAlpha(Ui.kNight, a));
+                    if (Focus(c, 3)) ring(f3);
+                }
+            }
+
+            // the foot: what the rules mean (or what is missing), and done
+            {
+                float a = Rin(0.48f), b = Rin(0.5f), ts = 13.0f;
+                string tip = Tip();
+                while (ts > 9.0f && TextWidth(tip, ts, kB) > kSW) ts -= 0.5f;
+                DrawText(tip, kSX + 40.0f * (1.0f - a), 624, ts, Rl.WithAlpha(Ready ? Ui.kSilver : Ui.kSplitR, a), kB);
+                URect vr = ValidateRect();
+                vr.x += 40.0f * (1.0f - b);
+                Color32 vc = Rl.WithAlpha(Ui.Hovered(vr) ? Rl.WHITE : Ui.kSilver, b);
+                Rl.Quad(V(vr.x + 11, vr.y), V(vr.xMax, vr.y), V(vr.xMax - 11, vr.yMax), V(vr.x, vr.yMax), vc);
+                float kw = Ui.PKeyWidth("ENTRÉE", PadButton.Start, 22), vw = Ui.CapsWidth("VALIDER", 16, 0.14f) + 2.24f;
+                float x = vr.x + (vr.width - kw - 12 - vw) * 0.5f;
+                InkKey("ENTRÉE", PadButton.Start, x, vr.y + 15, b);
+                Ui.Caps("VALIDER", x + kw + 12, vr.y + 26, 16, 0.14f, Rl.WithAlpha(Ui.kNight, b));
+            }
+            Rl.PopMatrix();
         }
 
         internal static Vector2 V(float x, float y) => new Vector2(x, y);

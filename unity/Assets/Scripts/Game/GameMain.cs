@@ -93,7 +93,7 @@ namespace ClashHorizon.Game
             slots = new[]
             {
                 new SlotSetup { type = 1, device = Controls.kKeyboard1, character = fighters[0] },
-                new SlotSetup { type = 2, device = Controls.kKeyboard2, character = fighters[Math.Min(1, fighters.Length - 1)] },
+                new SlotSetup { type = 2, device = Controls.kKeyboard2, character = fighters[Math.Min(1, fighters.Length - 1)], level = Settings.Current.cpuLevel },
                 new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
             };
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
@@ -108,6 +108,7 @@ namespace ClashHorizon.Game
             if (screen == "title") title = new TitleScreen();
             if (screen == "menu") main = Menu();
             if (screen == "css") OpenCss();
+            if (screen == "css" && tab == 1) css.OpenRules();  // --tab 1: « Règles & mode » open, for a shot
             if (screen == "versus") StartFight();
             if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
             if (screen == "settings") options = new SettingsScreen(tab);
@@ -296,7 +297,7 @@ namespace ClashHorizon.Game
         void NewMatch()
         {
             var cfg = picked ? SlotConfig() : DemoConfig(fighters, stage, humans);
-            (cfg.training, cfg.teams) = (training, teams && !training);
+            (cfg.training, cfg.teams) = (training, (teams || picked && Settings.Current.teams) && !training);  // --teams, or the select's mode
             match = new MatchScreen(cfg, debugFlag);
         }
         void StartFight()  // a fight shows who fights whom first
@@ -316,7 +317,8 @@ namespace ClashHorizon.Game
                 int type = training ? (i == 0 ? 1 : i == 1 ? 2 : 0) : slots[i].type;
                 int c = slots[i].character;
                 Controls.Bind(i, type == 1 ? slots[i].device : -1);
-                if (type != 0) cfg.slots[i] = new MatchConfig.Slot(true, c >= kShipped ? UnityEngine.Random.Range(0, kShipped) : c, type == 2, st.cpuLevel, i / 2);
+                if (type != 0) cfg.slots[i] = new MatchConfig.Slot(true, c >= kShipped ? UnityEngine.Random.Range(0, kShipped) : c, type == 2, training ? st.cpuLevel : slots[i].level,
+                                                                      CharSelectScreen.TeamOf(slots, i));
             }
             return cfg;
         }

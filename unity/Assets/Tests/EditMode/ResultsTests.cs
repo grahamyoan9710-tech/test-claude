@@ -37,6 +37,15 @@ namespace ClashHorizon.Tests
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // J2 to its plate
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // a player -> the CPU
             Assert.AreEqual(2, slots[1].type);
+            bool teams = Settings.Current.teams;
+            Settings.Current.teams = false;  // the drawer's last field is then the CPU's level
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // up to « Règles & mode »
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // opens the drawer
+            css.Update(new Controls.MenuNav { up = true });  // wraps to the last field
+            css.Update(new Controls.MenuNav { right = true });
+            Assert.AreEqual(System.Math.Min(Settings.Current.cpuLevel + 1, Fighter.kMaxCpuLevel), slots[1].level);
+            Assert.AreEqual(CharSelectScreen.Result.Stay, css.Update(new Controls.MenuNav { back = true }));  // closes it, no more
+            Settings.Current.teams = teams;
             Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { start = true }));
             CharSelectScreen.AssignDevice(slots, 1, Controls.kKeyboard1);  // card 1 takes card 2's old keyboard
             Assert.AreEqual((1, Controls.kKeyboard1, Controls.kKeyboard2), (slots[1].type, slots[1].device, slots[0].device));
