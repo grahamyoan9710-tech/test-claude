@@ -11,7 +11,7 @@ case "${1:-}" in
   windows) target=Windows ;;
   *) echo "usage: $0 linux|windows" >&2; exit 2 ;;
 esac
-scripts/unity_sync_assets.sh || exit 1
+scripts/unity_sync_assets.sh $([ "${2:-}" = zip ] && echo head) || exit 1
 mkdir -p unity/Logs
 log=$PWD/unity/Logs/unity_build_$1.log
 "$UNITY" -batchmode -nographics -quit -projectPath "$PWD/unity" -executeMethod "ClashHorizon.Editor.Build.$target" \
