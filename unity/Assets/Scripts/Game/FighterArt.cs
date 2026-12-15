@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ClashHorizon.Core;
 using UnityEngine;
@@ -209,7 +210,7 @@ namespace ClashHorizon.Game
         }
         public static float SheetHeight(CharacterDef d, int sheet) => Ok(d, sheet)?.fh ?? 0.0f;
 
-        // fighter_art.cpp drawClipPx: a clip's frame, its top left at (x, y) on screen, each pixel `scale` px and unsmoothed.
+        // fighter_art.cpp drawClipPx: a clip's frame, its top left at (x, y) on screen, each pixel `scale` px.
         // flip: facing left. shortcut: no tint, nothing on screen asks for one yet.
         public static void DrawClipPx(CharacterDef d, int anim, int frame, float x, float y, float scale, float alpha, bool flip = false)
         {
@@ -218,10 +219,45 @@ namespace ClashHorizon.Game
             int i = ((frame % S.frames) + S.frames) % S.frames;
             x = MathF.Round(x, MidpointRounding.AwayFromZero);  // on the frame's own pixel grid (render scale 1)
             y = MathF.Round(y, MidpointRounding.AwayFromZero);
-            Rl.SetTextureFilter(S.tex, FilterMode.Point);
-            Rl.DrawTexturePro(S.tex, flip ? new UnityEngine.Rect((i + 1) * S.fw, 0, -S.fw, S.fh) : new UnityEngine.Rect(i * S.fw, 0, S.fw, S.fh),
+            var tex = Smooth(S.tex);  // its texels are 1/4 of the sheet's
+            Rl.DrawTexturePro(tex, flip ? new UnityEngine.Rect((i + 1) * S.fw * 4, 0, -S.fw * 4, S.fh * 4) : new UnityEngine.Rect(i * S.fw * 4, 0, S.fw * 4, S.fh * 4),
                               new UnityEngine.Rect(x, y, (float)(S.fw * scale), (float)(S.fh * scale)), Rl.WithAlpha(Rl.WHITE, alpha));
-            Rl.SetTextureFilter(S.tex, FilterMode.Trilinear);
+        }
+
+        // The menus show a clip 4 times its pixels, where the old game's point sampling looked blocky (yoyo, 15/12):
+        // Scale2x twice (AdvMAME4x) rounds the stairs, the trilinear filter does the rest at any size.
+        // shortcut: made on its first draw (a hitch of a few tens of ms), bake them at load if it shows.
+        static readonly Dictionary<Texture2D, Texture2D> smooth = new Dictionary<Texture2D, Texture2D>();
+        static Texture2D Smooth(Texture2D src)
+        {
+            if (smooth.TryGetValue(src, out var t)) return t;
+            int w = src.width, h = src.height;
+            var px = FxArt.PixelsOf(src);
+            for (int k = 0; k < px.Length; ++k) if (px[k].a == 0) px[k] = default;  // one "empty" for the comparisons
+            px = Scale2x(Scale2x(px, w, h), w * 2, h * 2);
+            t = new Texture2D(w * 4, h * 4, TextureFormat.RGBA32, true, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            return smooth[src] = t;
+        }
+
+        // scale2x.it: each pixel becomes 4, a corner taking the neighbours' colour where two of them meet across it.
+        public static Color32[] Scale2x(Color32[] p, int w, int h)
+        {
+            static bool Eq(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+            var o = new Color32[w * h * 4];
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                {
+                    Color32 P = p[y * w + x], A = p[Math.Max(y - 1, 0) * w + x], D = p[Math.Min(y + 1, h - 1) * w + x];
+                    Color32 C = p[y * w + Math.Max(x - 1, 0)], B = p[y * w + Math.Min(x + 1, w - 1)];
+                    int r0 = 2 * y * 2 * w + 2 * x, r1 = r0 + 2 * w;
+                    o[r0] = Eq(C, A) && !Eq(C, D) && !Eq(A, B) ? A : P;
+                    o[r0 + 1] = Eq(A, B) && !Eq(A, C) && !Eq(B, D) ? B : P;
+                    o[r1] = Eq(D, C) && !Eq(D, B) && !Eq(C, A) ? C : P;
+                    o[r1 + 1] = Eq(B, D) && !Eq(B, A) && !Eq(D, C) ? D : P;
+                }
+            return o;
         }
 
         // The clip's frame at pose.sheetT, each blow's frame held while its hitbox is out (sheetHitA..B).

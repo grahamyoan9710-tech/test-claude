@@ -54,5 +54,14 @@ namespace ClashHorizon.Tests
             float At(int frame) { f.moveFrame = frame; return Pose.ComputePose(f, m, 0.0f).sheetFade; }
             Assert.AreEqual(new[] { 1.0f, 0.5f, 0.0f }, new[] { At(0), At(4), At(8) });
         }
+
+        // The diagonal K-K fills the corners between them: its stairs round off.
+        [Test]
+        public void Scale2xRoundsADiagonal()
+        {
+            UnityEngine.Color32 K = new UnityEngine.Color32(0, 0, 0, 255), W = new UnityEngine.Color32(255, 255, 255, 255);
+            var o = FighterArt.Scale2x(new[] { K, W, W, K }, 2, 2);
+            Assert.AreEqual(new[] { K, K, W, W, K, W, K, W }, o.Take(8).ToArray());
+        }
     }
 }

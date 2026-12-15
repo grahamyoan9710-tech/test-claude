@@ -376,7 +376,8 @@ namespace ClashHorizon.Game
             }
         }
 
-        void OnGUI() => Rl.Show(rt);
+        bool MenuFxaa => match == null && Settings.Current.antiAlias != 0;  // the fight's world has its own
+        void OnGUI() => Rl.Show(rt, MenuFxaa);
 
         void OnApplicationQuit()
         {
@@ -388,10 +389,19 @@ namespace ClashHorizon.Game
         void SaveFrame(string path)
         {
             var keep = RenderTexture.active;
-            RenderTexture.active = rt;
+            var src = rt;
+            if (MenuFxaa)  // the shot as the screen shows it
+            {
+                src = RenderTexture.GetTemporary(rt.descriptor);
+                GL.PushMatrix();
+                Graphics.Blit(rt, src, Rl.Post, 0);
+                GL.PopMatrix();
+            }
+            RenderTexture.active = src;
             var img = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
             img.ReadPixels(new UnityEngine.Rect(0, 0, rt.width, rt.height), 0, 0);
             RenderTexture.active = keep;
+            if (src != rt) RenderTexture.ReleaseTemporary(src);
             File.WriteAllBytes(path, img.EncodeToPNG());
             Destroy(img);
         }
