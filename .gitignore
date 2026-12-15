@@ -33,3 +33,4 @@ tools/pixellab/vfx/*.log
 tools/pixellab/pxa/*.log
 tools/pixellab/**/.lock
 __pycache__/
+/vfx/
