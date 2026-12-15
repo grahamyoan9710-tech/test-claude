@@ -53,7 +53,102 @@ namespace ClashHorizon.Game
             return x;
         }
 
-        static readonly Vector2[] kJolt = { new Vector2(6, -3), new Vector2(-5, 2), new Vector2(4, 1), new Vector2(-2, -1), new Vector2(0, 0) };
+        static readonly Color32 kUltEmpty = new Color32(40, 44, 58, 255), kUltPale = new Color32(200, 245, 255, 255);
+
+        static void Fan(Vector2[] q, Color32 c)
+        {
+            for (int i = 1; i + 1 < q.Length; ++i) Rl.DrawTriangle(q[0], q[i], q[i + 1], c);
+        }
+
+        // A convex polygon grown by d with mitred corners, bevelled past SVG's miter limit 4 (the board's outline and blur).
+        static Vector2[] Mitre(Vector2[] q, float d)
+        {
+            int n = q.Length;
+            float area = 0.0f;
+            for (int i = 0; i < n; ++i) area += q[i].x * q[(i + 1) % n].y - q[(i + 1) % n].x * q[i].y;
+            float s = area > 0.0f ? 1.0f : -1.0f;
+            Vector2 Normal(Vector2 e) => new Vector2(e.y, -e.x).normalized * s;
+            var o = new Vector2[n];
+            for (int i = 0; i < n; ++i)
+            {
+                Vector2 n0 = Normal(q[i] - q[(i + n - 1) % n]), n1 = Normal(q[(i + 1) % n] - q[i]);
+                Vector2 m = (n0 + n1) * (d / (1.0f + Vector2.Dot(n0, n1)));
+                o[i] = q[i] + (m.magnitude > 4.0f * d ? m.normalized * d : m);
+            }
+            return o;
+        }
+
+        // The part of a convex polygon below the line y.
+        static Vector2[] Below(Vector2[] q, float y)
+        {
+            var o = new System.Collections.Generic.List<Vector2>(6);
+            for (int i = 0; i < q.Length; ++i)
+            {
+                Vector2 p = q[i], nx = q[(i + 1) % q.Length];
+                if (p.y >= y) o.Add(p);
+                if ((p.y >= y) != (nx.y >= y)) o.Add(Vector2.Lerp(p, nx, (y - p.y) / (nx.y - p.y)));
+            }
+            return o.ToArray();
+        }
+
+        // Cut i of the ultimate meter: 13 px wide, 9 + 2i tall, leaning 30°, standing on T + 134.
+        static Vector2[] UltCut(int i, float L, float T, float dx = 0.0f)
+        {
+            float x = L + 34 + i * 21 + dx, b = T + 134, h = 9 + i * 2.0f, lean = h * 0.57735f;
+            return new[] { new Vector2(x, b), new Vector2(x + 13, b), new Vector2(x + 13 + lean, b - h + 3), new Vector2(x + lean + 3, b - h) };
+        }
+
+        // The ultimate meter (HUD board C1 « Oblique »): ten blade cuts under the name, short to tall, each filling from the
+        // bottom behind a white edge. Full, they burn white over two afterimages and one big slash cuts through them all.
+        static void UltBar(Fighter f, float L, float T, float a)
+        {
+            Color32 A(Color32 c, float k = 1.0f) => Rl.WithAlpha(c, k * a);
+            if (!f.finalSmash)
+            {
+                float n = f.ult / Fighter.kUltMax * 10.0f;
+                for (int i = 0; i < 10; ++i)
+                {
+                    var c = UltCut(i, L, T);
+                    Fan(Mitre(c, 1.5f), A(kNight));
+                    Fan(c, A(kUltEmpty));
+                    float k = Math.Clamp(n - i, 0.0f, 1.0f), h = (9 + i * 2.0f) * k, y = T + 134 - h;
+                    if (k <= 0.0f) continue;
+                    Fan(Below(c, y), A(kBlue));
+                    if (k < 1.0f) Rl.DrawLineEx(new Vector2(c[0].x + h * 0.57735f, y), new Vector2(c[0].x + 13 + h * 0.57735f, y), 2.2f, A(Rl.WHITE));
+                }
+                return;
+            }
+            Vector2 P(float x, float y) => new Vector2(L + x, T + y);
+            var blade = new[] { P(14, 150), P(24, 146), P(272, 92), P(264, 97) };
+            for (int g = 0; g < 2; ++g)
+                for (int i = 0; i < 10; ++i) Fan(UltCut(i, L, T, g == 0 ? -26 : -14), A(kBlue, g == 0 ? 0.16f : 0.32f));
+            var was = Rl.CurrentBlend;  // the board's 3.2 px blur: grown copies added on
+            Rl.BeginBlendMode(Rl.Blend.Additive);
+            for (int i = 0; i <= 10; ++i)
+                for (int r = 1; r <= 3; ++r) Fan(Mitre(i < 10 ? UltCut(i, L, T) : blade, 2.5f * r), A(kBlue, 0.14f));
+            Rl.BeginBlendMode(was);
+            Color32 Burn(float y)
+            {
+                float t = Math.Clamp((y - T - 104) / 30.0f, 0.0f, 1.0f);
+                return A(t < 0.5f ? Color32.Lerp(Rl.WHITE, kUltPale, t * 2) : Color32.Lerp(kUltPale, kBlue, t * 2 - 1));
+            }
+            for (int i = 0; i < 10; ++i)
+            {
+                var c = UltCut(i, L, T);
+                Fan(Mitre(c, 1.5f), A(kNight));
+                Rl.Quad4(c[0], c[1], c[2], c[3], Burn(c[0].y), Burn(c[1].y), Burn(c[2].y), Burn(c[3].y));
+            }
+            Fan(Mitre(blade, 1.5f), A(kNight));
+            Fan(blade, A(kBlue));
+            Rl.DrawLineEx(P(22, 147.5f), P(268, 94), 1.8f, A(Rl.WHITE));
+            Vector2 sc = P(270, 93);
+            float sr = 13.0f, q = sr * 0.2f;
+            Vector2[] st = { sc + new Vector2(0, -sr), sc + new Vector2(q, -q), sc + new Vector2(sr, 0), sc + new Vector2(q, q),
+                             sc + new Vector2(0, sr), sc + new Vector2(-q, q), sc + new Vector2(-sr, 0), sc + new Vector2(-q, -q) };
+            for (int i = 0; i < 8; ++i) Rl.DrawTriangle(sc, st[i], st[(i + 1) % 8], A(Rl.WHITE));
+        }
+
+        static readonly Vector2[] kJolt ={ new Vector2(6, -3), new Vector2(-5, 2), new Vector2(4, 1), new Vector2(-2, -1), new Vector2(0, 0) };
         static readonly float[] kBand1 = { 14, -6, 8 }, kBand2 = { -10, 9, -4 };
 
         // One card, 260 x 112 from (L, T), `a` its entrance. The square leans 12° about its middle (46, 60): its lower half
@@ -163,6 +258,7 @@ namespace ClashHorizon.Game
             float em = 15.0f;
             while (em > 10.0f && CondWidth(nick, em, 0.06f) > 144.0f) em -= 0.5f;
             Cond(nick, L + 98, T + 98 - 0.42f * em, em, 0.06f, Rl.WithAlpha(dead ? kDim : kSilver, a));
+            if (!dead) UltBar(f, L, T, a);
 
             // The weapons taken, top right (the one in hand first, rimmed); its special's cooldown over it
             float wx = L + 248;
@@ -215,7 +311,7 @@ namespace ClashHorizon.Game
             {
                 // They rise as GO lands, one after the other
                 float e = Seg((m.frame - 215.0f - 6.0f * i++) / 60.0f, 0.0f, 0.5f);
-                if (e > 0.0f) FighterCard(m, f, x, 586.0f + 40.0f * (1.0f - e), e, hitAge[f.id & 3], time);
+                if (e > 0.0f) FighterCard(m, f, x, 578.0f /* 8 px up: room for the ult meter */ + 40.0f * (1.0f - e), e, hitAge[f.id & 3], time);
                 x += 260.0f + gap;
             }
         }
