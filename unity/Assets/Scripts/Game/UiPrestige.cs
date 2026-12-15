@@ -78,22 +78,6 @@ namespace ClashHorizon.Game
             }
         }
 
-        static readonly float[] kHorizonStops = { 0.0f, 0.18f, 0.5f, 0.82f, 1.0f };
-
-        // The cream line that fades out at both ends.
-        public static void HorizonLine(float x0, float x1, float y, float thick, float a = 1.0f)
-        {
-            if (x1 <= x0) return;
-            Color32 C(float k) => Rl.WithAlpha(kCream, k);
-            var cols = new[] { C(0.0f), C(0.8f * a), C(a), C(0.8f * a), C(0.0f) };
-            float y0 = y - thick * 0.5f, y1 = y + thick * 0.5f;
-            for (int i = 0; i < 4; ++i)
-            {
-                float l = x0 + (x1 - x0) * kHorizonStops[i], r = x0 + (x1 - x0) * kHorizonStops[i + 1];
-                Rl.Quad4(new Vector2(l, y0), new Vector2(r, y0), new Vector2(r, y1), new Vector2(l, y1), cols[i], cols[i + 1], cols[i + 1], cols[i]);
-            }
-        }
-
         // The four-pointed star: points of r, waists of r·waist.
         public static void Spark(Vector2 c, float r, float rot, Color32 col, float waist = 0.2f)
         {

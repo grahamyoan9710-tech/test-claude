@@ -28,7 +28,7 @@ namespace ClashHorizon.Game
         static Color32 Heat(float p) => p < 30 ? Rl.WHITE : p < 60 ? new Color32(255, 233, 168, 255) : p < 100 ? new Color32(255, 179, 107, 255)
                                       : p < 150 ? new Color32(255, 107, 74, 255) : new Color32(229, 35, 58, 255);
 
-        // The Clash Orb's banner, top centre, while it is in play: the orb, when it leaves, its life in ten bars.
+        // The Clash Orb's banner, top centre, while it is in play: the orb, when it leaves (its life is the Couronne round it).
         static void OrbBanner(Match m, float time)
         {
             var o = m.orb;
@@ -37,12 +37,9 @@ namespace ClashHorizon.Game
             float x = (Rl.kScreenW - w) * 0.5f;
             Rl.DrawRectangleRec(x, y, w, h, Rl.WithAlpha(kNight, 0.82f));
             DrawClashOrb(new Vector2(x + 27, y + h * 0.5f), 9.5f, time, 1);
-            float tx = x + 54, lw = Caps("CLASH ORB", tx, y + 17, 11, 0.3f, kSilver);
+            Caps("CLASH ORB", x + 54, y + 14, 11, 0.2f, kSilver);
             int left = Math.Max(1, (o.life + 59) / 60);
-            Common.DrawText($"part dans {left} s", tx + lw + 10, Common.CapsY(y + 17, 13, FontKind.Body), 13, kMist, FontKind.Body);
-            int lit = (int)MathF.Ceiling(MathF.Max(0.0f, o.hp) / 4.0f);  // 40 PV: 4 a bar
-            for (int i = 0; i < 10; ++i)
-                Rl.DrawRectangleRec(tx + i * 15.2f, y + 30, 13.2f, 5, i < lit ? (o.flash > 0 ? Rl.WHITE : kBlue) : Rl.WithAlpha(kSilver, 0.16f));
+            Common.DrawText($"part dans {left} s", x + 54, Common.CapsY(y + 31, 13, FontKind.Body), 13, kMist, FontKind.Body);
         }
 
         // "ULTIME PRÊT": Éclat with night capitals, a rim breathing out of it; returns its left edge.
