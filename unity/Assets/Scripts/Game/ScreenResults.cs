@@ -247,7 +247,7 @@ namespace ClashHorizon.Game
 
             u = Slide(0.74f); dx = 48 * (1 - u);
             float baseY = RowsEnd(n);
-            Ui.Caps("REVANCHE ?", 660 + dx, baseY + 22 + 0.534f * 11, 11, 0.2f, Rl.WithAlpha(Ui.kMist, u));
+            Ui.Caps("REVANCHE ?", 660 + dx, baseY + 22 + 0.534f * 11, 11, 0.2f, Rl.WithAlpha(Ui.kSilver, u));
             int humans = 0, readyCount = 0;
             for (int i = 0; i < n; ++i)
             {
@@ -275,6 +275,12 @@ namespace ClashHorizon.Game
                     else Ui.Keycap(dev == Controls.kKeyboard2 ? "." : "ESPACE", lx, ccy - 9, 18);
                 }
             }
+            if (s >= 1.2f)  // an Éclat sweep under REVANCHE
+            {
+                float p = (s - 1.2f) % 1.4f / 1.4f, w = 276 * (p < 0.55f ? Ui.Seg(p, 0, 0.55f, 0.6f, 0, 0.2f) : 1 - Ui.Seg(p, 0.56f, 1, 0.6f, 0, 0.2f));
+                var b0 = ButtonRect(0, n);
+                Rl.DrawRectangleRec(p < 0.55f ? b0.x : b0.x + 276 - w, b0.y + 60, w, 4, Ui.kBlue);
+            }
             for (int b = 0; b < 4; ++b)
             {
                 u = Slide(0.8f + 0.04f * b);
@@ -284,19 +290,20 @@ namespace ClashHorizon.Game
                 Color32 tc;
                 if (b == 0)
                 {
-                    Rl.Quad(new Vector2(x + 12, y), new Vector2(x + 288, y), new Vector2(x + 276, y + 56), new Vector2(x, y + 56), Rl.WithAlpha(hot ? Rl.WHITE : Ui.kSilver, u));
+                    Rl.Quad(new Vector2(x + 12, y), new Vector2(x + 288, y), new Vector2(x + 276, y + 56), new Vector2(x, y + 56), Rl.WithAlpha(Ui.kSilver, u));
                     tc = Rl.WithAlpha(Ui.kNight, u);
-                    string sub = goTimer >= 0 ? $"Départ dans {(goTimer + 59) / 60} s" : humans > 0 ? $"{readyCount} / {humans} prêts" : "";
-                    if (sub != "") DrawText(sub, x + 272 - TextWidth(sub, 12, FontKind.Body), y + 21, 12, tc, FontKind.Body);
+                    string sub = goTimer >= 0 ? $"Départ dans {Math.Max(1, (goTimer + 59) / 60)} s" : $"{readyCount + n - humans} / {n} prêts";  // the CPUs count as ready
+                    DrawText(sub, x + 272 - TextWidth(sub, 12, FontKind.Body), CapsY(y + 28, 12, FontKind.Body), 12, tc, FontKind.Body);
                 }
                 else
                 {
-                    if (hot) Rl.DrawRectangleRec(x, y, 288, 56, Rl.WithAlpha(Ui.kSilver, 0.08f * u));
-                    Rl.DrawRectangleLinesEx(x, y, 288, 56, 1, hot ? Rl.WithAlpha(Ui.kSilver, u) : Rl.WithAlpha(kRim, 0.2f * u));
-                    tc = Rl.WithAlpha(hot ? Rl.WHITE : Ui.kSilver, u);
+                    if (hot || Ui.Hovered(r)) Rl.DrawRectangleRec(x, y, 288, 56, Rl.WithAlpha(Ui.kSilver, 0.08f * u));
+                    Rl.DrawRectangleLinesEx(x, y, 288, 56, 1, hot ? Rl.WithAlpha(Ui.kSilver, 0.6f * u) : Rl.WithAlpha(kRim, 0.24f * u));
+                    tc = Rl.WithAlpha(Ui.kSilver, u);
                 }
-                Ui.DrawIcon(kIcons[b], new Vector2(x + 18 + 10, y + 28), 20, tc, 1.8f);
-                Ui.Caps(kButtons[b], x + 48 + 10, y + 28, 12, 0.12f, tc);
+                float ix = x + (b == 0 ? 20 : 10);
+                Ui.DrawIcon(kIcons[b], new Vector2(ix + 18, y + 28), 20, tc, 1.8f);
+                Ui.Caps(kButtons[b], ix + 48, y + 28, 12, 0.12f, tc);
             }
         }
     }
