@@ -1,4 +1,16 @@
-# Hakuen jab 2 + jab 3, PixelLab round 3: defect table
+# Hakuen jab 2 + jab 3, PixelLab round 4: defect table
+
+Round 4 (poses kept, clean-up only)
+- One clean blade on every moving frame (j2 f1-f10, j3 f1-f10): drawn pixel by pixel from the base katana's shape and curve. One continuous 1px dark outline, one white cutting-edge line, the same four red marks at the same places, dark habaki. No rotation noise.
+- j2 f1: blade angled up (-148 deg), tip now about 6 px above the floor. Coat edge redrawn where the old blade was.
+- j2 f8: one hilt, clean gloved fist (grip taken from f7, rotated to f8).
+- j3 f1: orange blotch at the back elbow removed.
+- j3 f10: black spike under the blade removed, old blade root cleaned.
+- Small holes at the hilt filled; no pixel below the floor line (y 243) on any frame.
+
+Round 3 table below (poses unchanged).
+
+# Round 3
 
 Checked by eye at 4x, every frame. Katana measured by script against the base sprite (length 85.7 px, width 8 px).
 Pass: length within 2 px, width within 1 px. 12 frames each, impact on f3, 15 fps. Not in the game.
