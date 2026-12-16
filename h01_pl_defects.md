@@ -72,3 +72,11 @@ Round 8 (16 Dec)
 - In game (local build only): needs one line in Roster.cs clips list: (Jab,"jab"), (Jab2,"jab2"), (Jab3,"jab3"). Not in the game yet.
 - Tried: holding the trail during hitlag. It hid the crimson arc, so it was dropped.
 - Not checked: weapon B jabs would pick up the old pfx_h01_b_jab* trails through the same list.
+
+## Round 9
+- GIF times now match the game (60 fps capture): real 1.42 s, half 2.83 s, quarter 5.67 s (close-up). No frame under 20 ms.
+- Trails (weapon A only): grow on the swing, peak on the hit, hold in hitstop, fade over 5 frames, gone before the next wind-up.
+- Jab 3 trail: flipbook 1.25x and moved back, so the arc reads from above-behind the head down to the front after the spark.
+- Jab 3 f1/f2: base katana redrawn (width checked, 8-10 px). f2 is the coil peak: blade 131° vs 106°, body lower. Face stays clear.
+- Weapon B: no jab trail (only its own approved spark).
+- Files: fx_pfx_h01_a_jab*.png + fx_lines_r9.txt, h01_r9_w0_jab3.png, h01_r9_*.gif. Not in the game yet: waits for yoyo's OK.
