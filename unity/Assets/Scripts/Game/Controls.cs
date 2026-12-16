@@ -1,0 +1,450 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using ClashHorizon.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+
+namespace ClashHorizon.Game
+{
+    // controls.cpp readDevice with the bindings of Paramètres > Commandes: each port plays with the device the select screen gave it
+    // (Bind); without one, port 0 plays on keyboard 1 or the first pad, port 1 on keyboard 2 (numpad too) or the second pad.
+    // Keys are physical US positions like the old game's, so AZERTY gets ZQSD.
+    // Each port remembers the device it played with last (the pause's keys and the move list's prompts show it).
+    // shortcut: no trigger hysteresis and no L3, R3 or d-pad binding; add them if players ask.
+    public static class Controls
+    {
+        public const int kKeyboard1 = 0, kKeyboard2 = 1, kPad1 = 2, kDeviceCount = 6;
+        public enum Action { Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon }  // Settings.keys' order
+        public enum PadButton { None, A, B, X, Y, LB, RB, LT, RT, Back, Start }
+        public enum PadFamily { Xbox, PlayStation, Nintendo }
+        // prev: K, / or pavé 2, X on a pad (a step back on the select screen); device: the one that confirmed or started,
+        // -1 none (the readers set it; a hand-made MenuNav says keyboard 1)
+        public struct MenuNav { public bool up, down, left, right, confirm, back, start, prev; public int device; }
+
+        // keyboard 2's numpad, for Jump to Weapon
+        static readonly Key[] numpad = { Key.Numpad0, Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad5, Key.Numpad4, Key.Numpad6, Key.Numpad7 };
+        static readonly int[] lastDevice = { kKeyboard1, kKeyboard2, kPad1 + 2, kPad1 + 3 };  // the device each port played with last
+        static bool padMode;
+        static PadFamily promptFamily;
+        static int padCount;
+        static readonly float[] stickLen = new float[8];
+        static readonly int[] menuHeld = new int[4];
+        static readonly bool[] navDir = new bool[4];
+        static readonly bool[,] menuStick = new bool[8, 4];
+        static readonly bool[] forDir = new bool[4];
+        static readonly int[,] deviceHeld = new int[kDeviceCount, 4];
+        static readonly int[] bound = { -1, -1, -1, -1 };  // the device each port plays with, -1: its keyboard or pad
+
+        public static Vec2 Deadzone(float x, float y, float inner, float outer = 0.92f)
+        {
+            float m = MathF.Sqrt((float)((float)(x * x) + (float)(y * y)));
+            if (m <= inner) return new Vec2(0.0f, 0.0f);
+            float k = (float)(MathF.Min(1.0f, (float)((float)(m - inner) / (float)(outer - inner))) / m);
+            return new Vec2((float)(x * k), (float)(y * k));
+        }
+
+        // app.cpp startMatch's devices: port plays with device only (-1: its own keyboard or pad)
+        public static void Bind(int port, int device)
+        {
+            bound[port & 3] = device;
+            if (device >= 0) lastDevice[port & 3] = device;
+        }
+
+        public static InputState Read(int port)
+        {
+            int d = bound[port & 3];
+            if (d >= 0)
+            {
+                if (d < kPad1) return ReadKeys(d);
+                return d - kPad1 < Gamepad.all.Count ? ReadPad(Gamepad.all[d - kPad1]) : new InputState();  // unplugged: still
+            }
+            InputState s = ReadKeys(port);
+            var pads = Gamepad.all;
+            if (Any(s))
+            {
+                lastDevice[port & 3] = port == 1 ? kKeyboard2 : kKeyboard1;
+                return s;
+            }
+            if (port >= pads.Count) return s;
+            s = ReadPad(pads[port]);
+            if (Any(s)) lastDevice[port & 3] = kPad1 + port;
+            return s;
+        }
+
+        static bool Any(InputState s) => s.stick.x != 0 || s.stick.y != 0 || s.cstick.x != 0 || s.cstick.y != 0 || s.jump || s.attack
+            || s.special || s.shield || s.grab || s.smash || s.ultimate || s.weapon;
+
+        public static int PortDevice(int port) => lastDevice[port & 3];
+        public static string DeviceName(int d) => d switch
+        {
+            0 => "CLAVIER 1", 1 => "CLAVIER 2", 2 => "MANETTE 1", 3 => "MANETTE 2", 4 => "MANETTE 3", 5 => "MANETTE 4", _ => "?",
+        };
+        public static bool DeviceAvailable(int d) => d >= 0 && (d < kPad1 || d - kPad1 < Gamepad.all.Count);
+
+        static ButtonControl PadControl(Gamepad g, PadButton b) => b switch
+        {
+            PadButton.A => g.buttonSouth, PadButton.B => g.buttonEast, PadButton.X => g.buttonWest, PadButton.Y => g.buttonNorth,
+            PadButton.LB => g.leftShoulder, PadButton.RB => g.rightShoulder, PadButton.LT => g.leftTrigger, PadButton.RT => g.rightTrigger,
+            PadButton.Back => g.selectButton, PadButton.Start => g.startButton, _ => null,
+        };
+        public static bool PadPressed(int pad, PadButton b)
+        {
+            var pads = Gamepad.all;
+            return pad >= 0 && pad < pads.Count && PadControl(pads[pad], b) is ButtonControl c && c.wasPressedThisFrame;
+        }
+        // controls.cpp readMenuNavFor(device).confirm: that device's own confirm key or A (the results screen's ready chips)
+        public static bool DeviceConfirm(int device)
+        {
+            var kb = Keyboard.current;
+            if (device == kKeyboard1) return kb != null && (kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame);
+            if (device == kKeyboard2) return kb != null && (kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame);
+            return PadPressed(device - kPad1, PadButton.A);
+        }
+        public static bool PadAnyPressed(PadButton b)
+        {
+            for (int i = 0; i < Gamepad.all.Count; ++i)
+                if (PadPressed(i, b)) return true;
+            return false;
+        }
+        // controls.cpp devicePausePressed: Esc or P on either keyboard, Start on a pad
+        public static bool PortPausePressed(int port)
+        {
+            var kb = Keyboard.current;
+            bool keys = kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame);
+            int d = bound[port & 3];
+            if (d >= 0) return d < kPad1 ? keys : PadPressed(d - kPad1, PadButton.Start);
+            return (port <= 1 && keys) || PadPressed(port, PadButton.Start);
+        }
+        public static bool AnyPausePressed()
+        {
+            var kb = Keyboard.current;
+            return (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) || PadAnyPressed(PadButton.Start);
+        }
+
+        // ui.cpp readMenuNav: arrows or WASD, any pad's stick or d-pad; a held direction repeats after 18 frames, every 6. Call it once a frame.
+        public static MenuNav ReadMenuNav()
+        {
+            var nav = new MenuNav { device = -1 };
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                navDir[0] = kb.upArrowKey.isPressed || kb.wKey.isPressed;
+                navDir[1] = kb.downArrowKey.isPressed || kb.sKey.isPressed;
+                navDir[2] = kb.leftArrowKey.isPressed || kb.aKey.isPressed;
+                navDir[3] = kb.rightArrowKey.isPressed || kb.dKey.isPressed;
+                bool kb1 = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame;
+                bool kb2 = kb.numpadEnterKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame;
+                nav.confirm = kb1 || kb2;
+                nav.back = kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
+                    || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
+                nav.start = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+                nav.prev = kb.kKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
+                if (nav.confirm) nav.device = kb1 ? kKeyboard1 : kKeyboard2;
+            }
+            else Array.Clear(navDir, 0, 4);
+            var pads = Gamepad.all;
+            for (int i = 0; i < pads.Count && i < 8; ++i) PadNav(pads[i], i, navDir, ref nav);
+            bool Step(int k)
+            {
+                menuHeld[k] = navDir[k] ? menuHeld[k] + 1 : 0;
+                return menuHeld[k] == 1 || (menuHeld[k] > 18 && menuHeld[k] % 6 == 0);
+            }
+            nav.up = Step(0);
+            nav.down = Step(1);
+            nav.left = Step(2);
+            nav.right = Step(3);
+            return nav;
+        }
+
+        // pad i's stick (with some hysteresis) or d-pad into dir, A / B / Start into nav
+        static void PadNav(Gamepad g, int i, bool[] dir, ref MenuNav nav)
+        {
+            bool ring = Ui.RingOn(i);  // the stick moves pad i's cursor ring and A clicks at it (Ui.NewFrame)
+            Vector2 l = ring ? Vector2.zero : g.leftStick.ReadUnprocessedValue();
+            Vec2 st = Deadzone(l.x, -l.y, 0.22f);
+            bool horizontal = MathF.Abs(st.x) > MathF.Abs(st.y);
+            for (int k = 0; k < 4; ++k)
+            {
+                float v = k == 0 ? -st.y : k == 1 ? st.y : k == 2 ? -st.x : st.x;
+                ButtonControl d = k == 0 ? g.dpad.up : k == 1 ? g.dpad.down : k == 2 ? g.dpad.left : g.dpad.right;
+                menuStick[i, k] = (k >= 2) == horizontal && v > (menuStick[i, k] ? 0.35f : 0.55f);
+                dir[k] |= menuStick[i, k] || d.isPressed;
+            }
+            bool a = !ring && g.buttonSouth.wasPressedThisFrame, start = g.startButton.wasPressedThisFrame;
+            nav.confirm |= a;
+            nav.back |= g.buttonEast.wasPressedThisFrame;
+            nav.start |= start;
+            nav.prev |= g.buttonWest.wasPressedThisFrame;
+            if ((a || start) && nav.device < 0) nav.device = kPad1 + i;
+        }
+
+        // controls.cpp readMenuNavFor: one device's own keys or pad, each player's cursor on the select screen (no back). Keyboard 1:
+        // WASD, Espace / J, K, Entrée; keyboard 2: the arrows, . / pavé 1, / or pavé 2, pavé Entrée; a pad: its stick or d-pad, A,
+        // X, Start. Call it once a frame per device, after ReadMenuNav (it keeps the pads' stick hysteresis).
+        public static MenuNav ReadMenuNavFor(int d)
+        {
+            var nav = new MenuNav { device = -1 };
+            if (d < 0 || d >= kDeviceCount) return nav;
+            Array.Clear(forDir, 0, 4);
+            if (d < kPad1)
+            {
+                if (Keyboard.current is Keyboard kb)
+                {
+                    bool one = d == kKeyboard1;
+                    forDir[0] = one ? kb.wKey.isPressed : kb.upArrowKey.isPressed;
+                    forDir[1] = one ? kb.sKey.isPressed : kb.downArrowKey.isPressed;
+                    forDir[2] = one ? kb.aKey.isPressed : kb.leftArrowKey.isPressed;
+                    forDir[3] = one ? kb.dKey.isPressed : kb.rightArrowKey.isPressed;
+                    nav.confirm = one ? kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame
+                                      : kb.periodKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame;
+                    nav.prev = one ? kb.kKey.wasPressedThisFrame : kb.slashKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame;
+                    nav.start = one ? kb.enterKey.wasPressedThisFrame : kb.numpadEnterKey.wasPressedThisFrame;
+                }
+            }
+            else if (d - kPad1 < Gamepad.all.Count)
+            {
+                int i = d - kPad1;
+                Gamepad g = Gamepad.all[i];
+                for (int k = 0; k < 4; ++k)
+                    forDir[k] = menuStick[i, k] || (k == 0 ? g.dpad.up : k == 1 ? g.dpad.down : k == 2 ? g.dpad.left : g.dpad.right).isPressed;
+                nav.confirm = !Ui.RingOn(i) && g.buttonSouth.wasPressedThisFrame;  // A clicks at pad i's ring when it shows
+                nav.prev = g.buttonWest.wasPressedThisFrame;
+                nav.start = g.startButton.wasPressedThisFrame;
+            }
+            bool Step(int k)
+            {
+                deviceHeld[d, k] = forDir[k] ? deviceHeld[d, k] + 1 : 0;
+                return deviceHeld[d, k] == 1 || (deviceHeld[d, k] > 18 && deviceHeld[d, k] % 6 == 0);
+            }
+            (nav.up, nav.down, nav.left, nav.right) = (Step(0), Step(1), Step(2), Step(3));
+            if (nav.confirm || nav.start) nav.device = d;
+            return nav;
+        }
+
+        public static Key KeyFor(int dev, Action a) => Settings.Current.keys[dev == kKeyboard2 ? 1 : 0][(int)a];
+
+        // controls.cpp keyName: French names for the special keys, the layout's own letter for the others
+        public static string KeyName(Key k)
+        {
+            if (k >= Key.Numpad0 && k <= Key.Numpad9) return "PAVÉ " + (k - Key.Numpad0);
+            if (k >= Key.F1 && k <= Key.F12) return "F" + (k - Key.F1 + 1);
+            switch (k)
+            {
+                case Key.Space: return "ESPACE";
+                case Key.Enter: return "ENTRÉE";
+                case Key.Tab: return "TAB";
+                case Key.Backspace: return "RET. ARR.";
+                case Key.Escape: return "ÉCHAP";
+                case Key.LeftArrow: return "FLÈCHE G";
+                case Key.RightArrow: return "FLÈCHE D";
+                case Key.UpArrow: return "FLÈCHE H";
+                case Key.DownArrow: return "FLÈCHE B";
+                case Key.LeftShift: return "MAJ G";
+                case Key.RightShift: return "MAJ D";
+                case Key.LeftCtrl: return "CTRL G";
+                case Key.RightCtrl: return "CTRL D";
+                case Key.LeftAlt: return "ALT";
+                case Key.RightAlt: return "ALT GR";
+                case Key.CapsLock: return "VERR MAJ";
+                case Key.Insert: return "INSER";
+                case Key.Delete: return "SUPPR";
+                case Key.Home: return "DÉBUT";
+                case Key.End: return "FIN";
+                case Key.PageUp: return "PG HAUT";
+                case Key.PageDown: return "PG BAS";
+                case Key.NumpadPeriod: return "PAVÉ .";
+                case Key.NumpadDivide: return "PAVÉ /";
+                case Key.NumpadMultiply: return "PAVÉ *";
+                case Key.NumpadMinus: return "PAVÉ -";
+                case Key.NumpadPlus: return "PAVÉ +";
+                case Key.NumpadEnter: return "PAVÉ ENTRÉE";
+            }
+            string s = XKeyName(k) ?? Keyboard.current?[k].displayName;
+            return (string.IsNullOrEmpty(s) ? k.ToString() : s).ToUpperInvariant();
+        }
+
+        // Linux: the Input System names a key by its US place (A for AZERTY's Q); X11 gives the layout's own letter, like the old game.
+        // shortcut: reads the first layout once, a layout switched while the game runs shows after a restart.
+        [DllImport("libX11.so.6")] static extern IntPtr XOpenDisplay(IntPtr name);
+        [DllImport("libX11.so.6")] static extern ulong XkbKeycodeToKeysym(IntPtr dpy, byte keycode, int group, int level);
+        static IntPtr xDpy;
+        static bool xTried;
+        static readonly Dictionary<Key, string> xNames = new Dictionary<Key, string>();
+
+        static string XKeyName(Key k)
+        {
+            if (Application.platform != RuntimePlatform.LinuxPlayer) return null;
+            if (xNames.TryGetValue(k, out string n)) return n;
+            int sc = EvdevCode(k);
+            if (!xTried)
+            {
+                xTried = true;
+                try { xDpy = XOpenDisplay(IntPtr.Zero); } catch (Exception) { }  // no libX11: the Input System's name
+            }
+            if (sc > 0 && xDpy != IntPtr.Zero)
+            {
+                ulong ks = XkbKeycodeToKeysym(xDpy, (byte)(sc + 8), 0, 0);
+                int cp = ks >= 0x21 && ks <= 0xff ? (int)ks : (ks & 0xff000000) == 0x01000000 ? (int)(ks & 0xffffff) : 0;  // Latin-1, or Unicode
+                if (cp > 0) n = char.ConvertFromUtf32(cp);
+            }
+            xNames[k] = n;
+            return n;
+        }
+
+        // the Linux key code of a printing key's US place
+        static int EvdevCode(Key k)
+        {
+            if (k >= Key.A && k <= Key.Z)
+            {
+                char c = (char)('A' + (k - Key.A));
+                int i;
+                if ((i = "QWERTYUIOP".IndexOf(c)) >= 0) return 16 + i;
+                if ((i = "ASDFGHJKL".IndexOf(c)) >= 0) return 30 + i;
+                return 44 + "ZXCVBNM".IndexOf(c);
+            }
+            if (k >= Key.Digit1 && k <= Key.Digit0) return 2 + (k - Key.Digit1);
+            switch (k)
+            {
+                case Key.Backquote: return 41;
+                case Key.Minus: return 12;
+                case Key.Equals: return 13;
+                case Key.LeftBracket: return 26;
+                case Key.RightBracket: return 27;
+                case Key.Backslash: return 43;
+                case Key.Semicolon: return 39;
+                case Key.Quote: return 40;
+                case Key.Comma: return 51;
+                case Key.Period: return 52;
+                case Key.Slash: return 53;
+                default: return 0;
+            }
+        }
+
+        // the action's first button (its prompt)
+        public static PadButton PadButtonFor(Action a) => Settings.Current.pad[(int)a, 0];
+
+        // controls.cpp pollPads: the prompts follow the last device used, a key back to the keyboard's, a pad's press or new pad to its own.
+        // Call it once a frame.
+        public static void UpdatePads()
+        {
+            if (forced) return;
+            var kb = Keyboard.current;
+            if (kb != null && kb.anyKey.wasPressedThisFrame) padMode = false;
+            var pads = Gamepad.all;
+            if (pads.Count > padCount)  // shortcut: no « MANETTE n connectée » notice until P4
+            {
+                padMode = true;
+                promptFamily = FamilyOf(pads[pads.Count - 1]);
+            }
+            padCount = pads.Count;
+            for (int i = 0; i < pads.Count && i < 8; ++i)
+            {
+                Gamepad g = pads[i];
+                Vector2 l = g.leftStick.ReadUnprocessedValue();
+                float len = Deadzone(l.x, -l.y, 0.22f).Len();
+                bool used = len > 0.5f && stickLen[i] <= 0.5f;
+                stickLen[i] = len;
+                used |= g.dpad.up.wasPressedThisFrame || g.dpad.down.wasPressedThisFrame || g.dpad.left.wasPressedThisFrame || g.dpad.right.wasPressedThisFrame;
+                for (var b = PadButton.A; b <= PadButton.Start && !used; ++b) used = PadControl(g, b).wasPressedThisFrame;
+                if (used)
+                {
+                    padMode = true;
+                    promptFamily = FamilyOf(g);
+                }
+            }
+        }
+
+        // shortcut: names only, no USB vendor id
+        static PadFamily FamilyOf(Gamepad g)
+        {
+            string n = (g.layout + " " + g.description.product + " " + g.description.manufacturer).ToLowerInvariant();
+            bool Has(params string[] w) { foreach (var s in w) if (n.Contains(s)) return true; return false; }
+            if (Has("xbox", "x-box", "xinput")) return PadFamily.Xbox;
+            if (Has("sony", "playstation", "ps3", "ps4", "ps5", "dualshock", "dualsense", "wireless controller")) return PadFamily.PlayStation;
+            if (Has("nintendo", "switch", "pro controller", "joy-con", "joycon")) return PadFamily.Nintendo;
+            return PadFamily.Xbox;
+        }
+
+        // controls.cpp padModel: the pad's model under its name on the select screen's player rows ("" when unplugged).
+        // shortcut: names only, no USB product id
+        public static string PadModel(int pad)
+        {
+            if (pad < 0 || pad >= Gamepad.all.Count) return "";
+            var g = Gamepad.all[pad];
+            string product = (g.description.product ?? "").Trim(), n = (g.layout + " " + product).ToLowerInvariant();
+            bool Has(params string[] w) { foreach (var s in w) if (n.Contains(s)) return true; return false; }
+            PadFamily f = FamilyOf(g);
+            if (Has("dualsense edge")) return "DualSense Edge";
+            if (Has("dualsense", "ps5")) return "DualSense";
+            if (Has("dualshock 4", "dualshock4", "ps4")) return "DualShock 4";
+            if (Has("dualshock 3", "ps3", "playstation(r)3")) return "DualShock 3";
+            if (Has("360")) return "Manette Xbox 360";
+            if (Has("xbox one")) return "Manette Xbox One";
+            if (Has("xbox series")) return "Manette Xbox Series";
+            if (Has("joy-con", "joycon")) return "Joy-Con";
+            if (Has("pro controller", "switchprocontroller")) return "Manette Pro Switch";
+            if (Has("8bitdo")) return "Manette 8BitDo";
+            if (f == PadFamily.PlayStation && Has("wireless controller")) return "DualShock 4";
+            if (Has("xbox", "xinput")) return "Manette Xbox";
+            if (product.Length > 0 && product.Length <= 24) return product;
+            return f == PadFamily.PlayStation ? "Manette PlayStation" : f == PadFamily.Nintendo ? "Manette Nintendo" : "Manette";
+        }
+
+        public static bool PadPrompts() => padMode;
+        static bool forced;
+        public static void ForcePrompts(PadFamily f) => (forced, padMode, promptFamily) = (true, true, f);  // --pad-glyphs (no gamepad needed)
+        // Paramètres > Commandes can force the buttons shown (a pad seen through Steam Input looks like an Xbox one).
+        static PadFamily Forced(PadFamily f) => forced ? promptFamily : Settings.Current.padStyle == 0 ? f : Settings.Current.padStyle == 1 ? PadFamily.Xbox : PadFamily.PlayStation;
+        public static PadFamily PromptFamily() => Forced(promptFamily);
+        public static PadFamily DeviceFamily(int dev) => Forced(dev >= kPad1 && dev - kPad1 < Gamepad.all.Count ? FamilyOf(Gamepad.all[dev - kPad1]) : promptFamily);
+
+        static InputState ReadKeys(int port)
+        {
+            var s = new InputState { tapJump = Settings.Current.tapJump, digital = true };  // the Up key jumps too (Paramètres > Jeu)
+            var kb = Keyboard.current;
+            if (kb == null || port > 1) return s;
+            Key[] k = Settings.Current.keys[port];
+            bool Down(int action) => kb[k[action]].isPressed || (port == 1 && action >= 4 && kb[numpad[action - 4]].isPressed);
+            s.stick = new Vec2((Down(1) ? 1.0f : 0.0f) - (Down(0) ? 1.0f : 0.0f), (Down(3) ? 1.0f : 0.0f) - (Down(2) ? 1.0f : 0.0f));
+            s.jump = Down(4);
+            s.attack = Down(5);
+            s.special = Down(6);
+            s.shield = Down(7);
+            s.grab = Down(8);
+            s.smash = Down(9);
+            s.ultimate = Down(10);
+            s.weapon = Down(11);
+            return s;
+        }
+
+        // An action is held when either of its two buttons is (a trigger past 0.35); the right stick smashes too.
+        // Raw stick values: the old deadzone replaces the Input System's.
+        static InputState ReadPad(Gamepad g)
+        {
+            Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
+            var p = Settings.Current.pad;
+            bool Held(Action a) => PadControl(g, p[(int)a, 0])?.ReadValue() > 0.35f || PadControl(g, p[(int)a, 1])?.ReadValue() > 0.35f;
+            var s = new InputState
+            {
+                stick = Deadzone(l.x, -l.y, 0.22f),  // the game's +y is down
+                cstick = Deadzone(r.x, -r.y, 0.3f),
+                jump = Held(Action.Jump),
+                attack = Held(Action.Attack),
+                special = Held(Action.Special),
+                shield = Held(Action.Shield),
+                grab = Held(Action.Grab),
+                smash = Held(Action.Smash),
+                ultimate = Held(Action.Ultimate),
+                weapon = Held(Action.Weapon),
+                tapJump = Settings.Current.tapJump && !g.dpad.up.isPressed,  // the stick jumps, the d-pad does not
+            };
+            if (g.dpad.left.isPressed) s.stick.x = -1.0f;
+            if (g.dpad.right.isPressed) s.stick.x = 1.0f;
+            if (g.dpad.up.isPressed) s.stick.y = -1.0f;
+            if (g.dpad.down.isPressed) s.stick.y = 1.0f;
+            return s;
+        }
+    }
+}

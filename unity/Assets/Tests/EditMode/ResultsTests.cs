@@ -1,0 +1,146 @@
+using ClashHorizon.Core;
+using ClashHorizon.Game;
+using NUnit.Framework;
+using UnityEngine.InputSystem;
+
+namespace ClashHorizon.Tests
+{
+    public class ResultsTests
+    {
+        [Test]
+        public void ResultsRowsFollowTheRankingAfterAFullFight()
+        {
+            var ms = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1));
+            for (int k = 0; k < 216000 && ms.Update(false) != MatchScreen.Result.Finished; ++k) { }
+            var rank = ms.Match.Ranking();
+            var res = new ResultsScreen(ms);
+            Assert.AreEqual(rank.Count, res.rows.Count);
+            for (int i = 0; i < rank.Count; ++i) Assert.AreEqual(rank[i], res.rows[i].id);
+            Assert.Greater(ms.FightFrames, 0);
+            Assert.GreaterOrEqual(res.rows[0].bestHit, 0.0f);
+            Assert.AreEqual(-1, res.Update(new Controls.MenuNav { confirm = true }));  // input waits 40 frames
+        }
+
+        [Test]
+        public void Selects_CardsJoinAndPickThenTheArena()
+        {
+            var slots = new[]
+            {
+                new SlotSetup { type = 1, device = Controls.kKeyboard1 }, new SlotSetup { type = 2, device = Controls.kKeyboard2, character = 1 },
+                new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
+            };
+            var css = new CharSelectScreen(slots, false, 2);
+            css.Steer(Controls.kKeyboard1, new Controls.MenuNav { right = true });  // J1's fighter: 0 -> 1
+            Assert.AreEqual(1, slots[0].character);
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // the other keyboard joins: the CPU's card
+            Assert.AreEqual((1, Controls.kKeyboard2), (slots[1].type, slots[1].device));
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // J2 to its plate
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // a player -> the CPU
+            Assert.AreEqual(2, slots[1].type);
+            bool teams = Settings.Current.teams;
+            Settings.Current.teams = false;  // J2's last field is then the CPU's level
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // up to « Règles & mode »
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // opens the drawer
+            for (int k = 0; k < 3; ++k) css.Update(new Controls.MenuNav { up = true });  // wraps past the free cards 4 and 3 to J2's last field
+            css.Update(new Controls.MenuNav { right = true });
+            Assert.AreEqual(System.Math.Min(Settings.Current.cpuLevel + 1, Fighter.kMaxCpuLevel), slots[1].level);
+            Assert.AreEqual(CharSelectScreen.Result.Stay, css.Update(new Controls.MenuNav { back = true }));  // closes it, no more
+            Settings.Current.teams = teams;
+            Assert.AreEqual(CharSelectScreen.Result.Next, css.Update(new Controls.MenuNav { start = true }));
+            CharSelectScreen.AssignDevice(slots, 1, Controls.kKeyboard1);  // card 1 takes card 2's old keyboard
+            Assert.AreEqual((1, Controls.kKeyboard1, Controls.kKeyboard2), (slots[1].type, slots[1].device, slots[0].device));
+            slots[1].type = 0;
+            Assert.AreEqual(CharSelectScreen.Result.Stay, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { start = true }));
+            Assert.AreEqual(CharSelectScreen.Result.Back, new CharSelectScreen(slots, false, 2).Update(new Controls.MenuNav { back = true }));
+            var four = new[]
+            {
+                new SlotSetup { type = 1, device = Controls.kKeyboard1 }, new SlotSetup { type = 1, device = Controls.kKeyboard2 },
+                new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
+            };
+            var css4 = new CharSelectScreen(four, false, 2);
+            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { confirm = true });  // a pad joins the first free card: the third, four cards
+            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { right = true });  // its fighter: 0 -> 1
+            Assert.AreEqual((1, Controls.kPad1 + 1, 1), (four[2].type, four[2].device, four[2].character));
+
+            var pick = new StageSelectScreen(Stage.List().Count - 1, false);
+            pick.Update(new Controls.MenuNav { right = true });  // the last arena -> "?"
+            Assert.IsTrue(pick.random);
+            pick.Update(new Controls.MenuNav { right = true });  // wraps to the first
+            Assert.AreEqual((false, 0), (pick.random, pick.stage));
+            Assert.AreEqual(StageSelectScreen.Result.Go, pick.Update(new Controls.MenuNav { confirm = true }));
+            Assert.AreEqual(0, pick.Chosen());
+            foreach (var d in Roster.All()) Assert.That(CharSelectScreen.StatBars(d), Has.Length.EqualTo(5).And.All.InRange(1, 10));
+        }
+
+        [Test]
+        public void Versus_SkipsOnlyAfter24FramesElseEndsOnItsOwn()
+        {
+            var m = new MatchScreen(GameMain.DemoConfig(new[] { 0, 1 }, 1)).Match;
+            var vs = new VersusScreen(m);
+            Assert.IsFalse(vs.Update(new Controls.MenuNav { confirm = true }));  // frame 1: too soon
+            for (int f = 2; f < 25; ++f) Assert.IsFalse(vs.Update(default));
+            Assert.IsTrue(vs.Update(new Controls.MenuNav { confirm = true }));  // frame 25
+            var idle = new VersusScreen(m);
+            for (int f = 1; f < VersusScreen.kFrames; ++f) Assert.IsFalse(idle.Update(default));
+            Assert.IsTrue(idle.Update(default));
+        }
+
+        [Test]
+        public void Settings_RoundTripAndClampBadLines()
+        {
+            var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3,
+                                  highQuality = false, upscale = 2, antiAlias = 2, sharpness = 80 };
+            s.keys[1][3] = Key.B;
+            s.pad[4, 1] = Controls.PadButton.Y;
+            var back = Settings.FromText(s.ToText());
+            Assert.AreEqual(s.ToText(), back.ToText());
+            Assert.AreEqual(Key.B, back.keys[1][3]);
+            Assert.AreEqual(Controls.PadButton.Y, back.pad[4, 1]);
+            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb2.jump=99999\ncpu_level=x\nshow_fps = 1\npad.jump=40\n");
+            Assert.AreEqual(Key.Comma, bad.keys[1][4]);  // no such key: the default
+            Assert.AreEqual(Controls.PadButton.Back, bad.pad[4, 0]);  // clamped
+            Assert.AreEqual(5, bad.stocks);
+            Assert.AreEqual(0, bad.musicVolume);
+            Assert.AreEqual(5, bad.cpuLevel);  // unreadable: the default
+            Assert.IsTrue(bad.showFps);
+        }
+
+        [Test]
+        public void Loading_CyclesTipsLoadsAllThenHolds()
+        {
+            var l = new LoadingScreen(2, 6);
+            Assert.Greater(l.Count, 3);
+            Assert.IsFalse(l.Update(true));
+            Assert.AreEqual(0, l.tip);
+            int f = 1;
+            while (!l.Update(false)) Assert.Less(++f, 5000);
+            Assert.AreEqual(l.Count, l.next);
+            Assert.GreaterOrEqual(f, 30);  // « PRÊT » holds before the title
+        }
+
+        [Test]
+        public void Gallery_WrapsBothWaysAndGoesBack()
+        {
+            var g = new GalleryScreen(2);
+            Assert.IsFalse(g.Update(new Controls.MenuNav { up = true }));
+            Assert.AreEqual(1, g.sel);
+            g.Update(new Controls.MenuNav { down = true });
+            Assert.AreEqual(0, g.sel);
+            Assert.IsTrue(g.Update(new Controls.MenuNav { back = true }));
+        }
+
+        [Test]
+        public void MainMenu_WalksToTrainingAndSkipsWhatIsNotReady()
+        {
+            Assert.AreEqual(TitleScreen.Result.Menu, new TitleScreen().Update(new Controls.MenuNav { confirm = true }));
+            var main = new MainMenuScreen();
+            main.Update(new Controls.MenuNav { down = true });
+            main.Update(new Controls.MenuNav { down = true });
+            Assert.AreEqual(MainMenuScreen.kTraining, main.Update(new Controls.MenuNav { confirm = true }));
+            main.Update(new Controls.MenuNav { down = true });  // EN LIGNE says « not yet »
+            Assert.AreEqual(-1, main.Update(new Controls.MenuNav { confirm = true }));
+            main.Update(new Controls.MenuNav { back = true });
+            Assert.AreEqual(MainMenuScreen.kQuit, main.sel);
+        }
+    }
+}
