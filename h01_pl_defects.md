@@ -106,3 +106,10 @@ Round 8 (16 Dec)
 - f3: both fists now sit on the handle line (the handle runs through them), with a gold pommel cap past the far fist.
 - f1/f2: the far forearm is one shade darker, with an outline and a gold cuff by the hand, so it separates from the hair.
 - Known limit: the fists are still the same base fist used twice, so they read rounder than real fingers.
+
+## Round 10e (one fist, like f4)
+- f1/f2/f3: one near fist on the handle behind the tsuba; the second ball is gone. The far hand is hidden behind it, like the approved f4.
+- The handle runs through the fist, with the wrap and gold pommel showing past it.
+- f1/f2: the blade and grip moved down onto the raised arm's own fist, so the sleeve ends in the grip.
+- f2 differs from f1: blade swung 10° further back, upper body 2 px lower (hips down). The old source blade that showed after the swing was erased.
+- Hand crops (f1, f2, f3) are rebuilt from the new frames.
