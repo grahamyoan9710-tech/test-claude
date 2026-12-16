@@ -455,26 +455,24 @@ namespace ClashHorizon.Game
         struct PadLabel { public int id, action, slot, spot, spot2; public bool right; public float y; public Rect chip; }
         readonly List<PadLabel> labels = new List<PadLabel>();
         const int kSmash = 9;
-        const float kPadK = 1.18f, kPadX = 682.0f + 12.0f * kPadK, kPadY = 250.0f, kLE = 668.0f, kRE = 1104.0f;
+        const float kPadK = 1.18f, kPadX = 646.0f + 12.0f * kPadK, kPadY = 250.0f, kLE = 632.0f, kRE = 1068.0f;  // left of centre: the caps names need room on the right
         static readonly string[] kPadPic = { "ui_pad_xbox", "ui_pad_ps4", "ui_pad_ps5" };
         // On the 344×240 picture: centre and radius. Spots LT LB RT RB, LS DP RS, BACK START, Y X B A.
+        // shortcut: the pictures are cleaned Sony / Microsoft manual art (yoyo's references), redraw our own before Steam
         static readonly Vector3[][] kSpot =
         {
-            new[] { new Vector3(87, 22, 9), new Vector3(84, 40, 8), new Vector3(233, 22, 9), new Vector3(236, 40, 8), new Vector3(88, 86, 22),
-                    new Vector3(132, 122, 18), new Vector3(198, 128, 22), new Vector3(139, 87, 6), new Vector3(181, 87, 6), new Vector3(234, 70, 9),
-                    new Vector3(216, 88, 9), new Vector3(252, 88, 9), new Vector3(234, 106, 9) },
-            new[] { new Vector3(79, 22, 9), new Vector3(78, 38, 8), new Vector3(241, 22, 9), new Vector3(242, 38, 8), new Vector3(116, 132, 21),
-                    new Vector3(68, 90, 18), new Vector3(204, 132, 21), new Vector3(101, 61, 7), new Vector3(219, 61, 7), new Vector3(258, 70, 10),
-                    new Vector3(238, 90, 10), new Vector3(278, 90, 10), new Vector3(258, 110, 10) },
-            new[] { new Vector3(79, 24, 9), new Vector3(78, 42, 8), new Vector3(241, 24, 9), new Vector3(242, 42, 8), new Vector3(128, 130, 20),
-                    new Vector3(64, 92, 18), new Vector3(192, 130, 20), new Vector3(94, 61, 7), new Vector3(226, 61, 7), new Vector3(260, 72, 10),
-                    new Vector3(240, 92, 10), new Vector3(280, 92, 10), new Vector3(260, 112, 10) },
+            new[] { new Vector3(75.4f, 19.8f, 5.5f), new Vector3(92.6f, 32.3f, 4.7f), new Vector3(249.1f, 19.8f, 5.5f), new Vector3(231.9f, 32.3f, 4.7f), new Vector3(83.2f, 83.2f, 18),
+                    new Vector3(121.5f, 130.1f, 23.5f), new Vector3(206, 136.4f, 18), new Vector3(140.3f, 81.6f, 6.3f), new Vector3(185.7f, 81.6f, 6.3f), new Vector3(242.8f, 61.2f, 9.4f),
+                    new Vector3(220.9f, 81.6f, 9.4f), new Vector3(264.7f, 81.6f, 9.4f), new Vector3(242.8f, 102.7f, 9.4f) },
+            new[] { new Vector3(63.6f, 20, 5.4f), new Vector3(54.2f, 33.5f, 4.1f), new Vector3(255.4f, 20, 5.4f), new Vector3(264.9f, 33.5f, 4.1f), new Vector3(108.1f, 142.9f, 17.6f),
+                    new Vector3(62.3f, 100.4f, 20.3f), new Vector3(210.9f, 142.9f, 17.6f), new Vector3(94, 65.6f, 4.7f), new Vector3(225.2f, 65.6f, 4.7f), new Vector3(259.1f, 74.6f, 8.8f),
+                    new Vector3(236, 97.9f, 8.8f), new Vector3(282.4f, 97.9f, 8.8f), new Vector3(259.1f, 121.2f, 8.8f) },
+            new[] { new Vector3(46.2f, 28.7f, 5), new Vector3(57, 36.2f, 5), new Vector3(252, 28.7f, 5), new Vector3(241.2f, 36.2f, 5), new Vector3(102.6f, 117.9f, 18.3f),
+                    new Vector3(58.6f, 80.1f, 21.6f), new Vector3(196, 117.5f, 18.3f), new Vector3(83.5f, 49.4f, 5), new Vector3(216.3f, 48.6f, 5), new Vector3(238.7f, 59.4f, 8.7f),
+                    new Vector3(218.8f, 80.1f, 8.7f), new Vector3(259.4f, 80.1f, 8.7f), new Vector3(238.7f, 101.7f, 8.7f) },
         };
         static readonly int[] kSpotOf = { -1, 12, 11, 10, 9, 1, 3, 0, 2, 7, 8 };  // by PadButton: None A B X Y LB RB LT RT Back Start
-        // The chip's bar by group: move, attack, defence, special, system (Saut to Arme, then the stick and START)
-        static readonly Color32 kMove = new Color32(143, 184, 255, 255), kAtk = new Color32(255, 138, 91, 255), kDef = new Color32(79, 224, 166, 255),
-            kSpec = new Color32(255, 209, 92, 255), kSys = new Color32(163, 174, 203, 255);
-        static readonly Color32[] kGroup = { kMove, kAtk, kAtk, kDef, kDef, kAtk, kSpec, kSpec };
+        static readonly Color32 kSys = new Color32(163, 174, 203, 255);
         static readonly (string key, Controls.PadButton b, string text)[] kHints =
             { ("ENTRÉE", Controls.PadButton.A, "Changer"), ("INSER", Controls.PadButton.Y, "Ajouter un bouton"), ("SUPPR", Controls.PadButton.X, "Effacer") };
 
@@ -488,6 +486,80 @@ namespace ClashHorizon.Game
         {
             var p = kSpot[art][i];
             return new Vector3(kPadX + p.x * kPadK, kPadY + p.y * kPadK, p.z * kPadK);
+        }
+        // Wires like the pad manuals: level and 45° runs, x never turning back. Each picks the shape that crosses the fewest other
+        // buttons, then the fewest other wires, then the fewest elbows. Routed once a frame in label order, then again against them all.
+        static readonly Vector2[] wireP = new Vector2[32 * 6], tryWire = new Vector2[6];
+        static readonly int[] wireN = new int[32], wireL = new int[32], wireS = new int[32];
+        static int wires;
+        void RouteAll(int art)
+        {
+            wires = 0;
+            for (int li = 0; li < labels.Count && wires < 30; ++li)
+                for (int k = 0; k < 2; ++k)
+                {
+                    int sp = k == 0 ? labels[li].spot : labels[li].spot2;
+                    if (sp < 0) continue;
+                    wireL[wires] = li; wireS[wires] = sp;
+                    Route(art, wires, wires); ++wires;
+                }
+            for (int w = 0; w < wires; ++w) Route(art, w, wires);
+        }
+        void Route(int art, int at, int others)
+        {
+            int sp = wireS[at], li = wireL[at];
+            bool right = labels[li].right;
+            float ly = labels[li].y;
+            var b = Spot(art, sp);
+            float s = right ? 1 : -1, ex = right ? kRE : kLE, dy = MathF.Abs(ly - b.y), o = b.z + 4, v = MathF.Min(o, dy), sy = MathF.Sign(ly - b.y);
+            int best = int.MaxValue, n = 0;
+            void Add(float x, float y) { if (n == 0 || (new Vector2(x, y) - tryWire[n - 1]).sqrMagnitude > 0.01f) tryWire[n++] = new Vector2(x, y); }
+            for (int c = 0; c < 13; ++c)
+            {
+                n = 0;
+                Add(b.x, b.y);
+                if (c == 0) Add(b.x + s * dy, ly);  // 45°, then level
+                else if (c == 1) { Add(b.x + s * o, b.y); Add(b.x + s * (o + dy), ly); }  // a step out, then 45°
+                else if (c == 2) { Add(b.x, b.y + sy * v); Add(b.x + s * (dy - v), ly); }  // a step down or up, then 45°
+                else if (c == 3) Add(b.x, ly);  // square
+                else if (c == 4) { Add(ex - s * (dy + 12), b.y); Add(ex - s * 12, ly); }  // level, 45° by the label
+                else  // over or under a button in the way: 45° to a lane 12-48 off the label's height, level, 45° back by the label
+                {
+                    float lane = ly + (c < 9 ? -12 : 12) * (1 + (c - 5) % 4), d = MathF.Abs(ly - lane);
+                    Add(b.x + s * MathF.Abs(lane - b.y), lane); Add(ex - s * (d + 12), lane); Add(ex - s * 12, ly);
+                }
+                Add(ex, ly);
+                bool ok = true;
+                for (int i = 1; i < n; ++i) ok &= (tryWire[i].x - tryWire[i - 1].x) * s > -0.01f;
+                if (!ok) continue;
+                int cost = n;
+                for (int q = 0; q < kSpot[art].Length; ++q)
+                {
+                    var p = Spot(art, q);
+                    for (int i = 1; i < n && q != sp; ++i)
+                        if (SegDist(new Vector2(p.x, p.y), tryWire[i - 1], tryWire[i]) < p.z + 1.5f) { cost += 1000; break; }
+                }
+                for (int w = 0; w < others; ++w)
+                {
+                    if (wireL[w] == li) continue;  // the stick and the cross meet at their one label
+                    bool hit = false;
+                    for (int i = 1; i < n && !hit; ++i)
+                        for (int j = 1; j < wireN[w] && !hit; ++j)
+                            hit = SegSeg(tryWire[i - 1], tryWire[i], wireP[w * 6 + j - 1], wireP[w * 6 + j]) < 3.0f;
+                    if (hit) cost += 30;
+                }
+                if (cost < best) { best = cost; wireN[at] = n; Array.Copy(tryWire, 0, wireP, at * 6, n); }
+            }
+        }
+        static float Cross(Vector2 o, Vector2 a, Vector2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        static float SegSeg(Vector2 a, Vector2 b, Vector2 c, Vector2 d) =>
+            Cross(a, b, c) * Cross(a, b, d) < 0 && Cross(c, d, a) * Cross(c, d, b) < 0 ? 0
+            : MathF.Min(MathF.Min(SegDist(a, c, d), SegDist(b, c, d)), MathF.Min(SegDist(c, a, b), SegDist(d, a, b)));
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float t = ab.sqrMagnitude < 1e-4f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + t * ab);
         }
         static int FreeSlot(int a)
         {
@@ -533,12 +605,12 @@ namespace ClashHorizon.Game
                 var l = labels[i];
                 if (i > 0 && l.right != labels[i - 1].right) y = -1e9f;
                 l.y = y = MathF.Max(l.y, y + 38);
-                float w = 30 + 8 + TextWidth(LabelName(l), 14, B) + LabelGlyphs(l, 0, 0, fam, false);
+                float w = 30 + 8 + TextWidth(LabelName(l), 13, B) + LabelGlyphs(l, 0, 0, fam, false);
                 l.chip = new Rect(l.right ? kRE : kLE - w, l.y - 16, w, 32);
                 labels[i] = l;
             }
         }
-        string LabelName(in PadLabel l) => l.id == 100 ? "Déplacement" : l.id == 103 ? "Pause" : kActions[l.action];
+        string LabelName(in PadLabel l) => (l.id == 100 ? "Déplacement" : l.id == 103 ? "Pause" : kActions[l.action]).ToUpperInvariant();  // caps like the pad manuals
 
         // The glyphs, 24 tall: the button's own, or the stick and the cross (no PadButton for them)
         static float LabelGlyphs(in PadLabel l, float x, float y, Controls.PadFamily fam, bool draw)
@@ -561,7 +633,6 @@ namespace ClashHorizon.Game
         {
             var c = new Vector2(x + h * 0.5f, y + h * 0.5f);
             float r = h * 0.5f - 1.0f;
-            Rl.DrawCircleV(c, r, new Color32(11, 16, 34, 255));
             Rl.DrawRing(c, r - 1.4f, r, 0, 360, 32, Ui.kSilver);
             if (what != "+") Ui.Centred(what, c, h * 0.48f, Ui.kSilver);
             else
@@ -988,7 +1059,7 @@ namespace ClashHorizon.Game
                          kX, CapsY(617, 13, B), 13, Rl.WithAlpha(Ui.kMist, a), B);
         }
 
-        // The pad picture, the wires from each chip to its spot (the chosen one in Éclat, its button lit), then the chips
+        // The pad picture, the wires from each label to its spot (the chosen one in Éclat, its button lit), then the chips
         void DrawPad(Controls.PadFamily fam, float a)
         {
             BuildLabels();
@@ -997,57 +1068,36 @@ namespace ClashHorizon.Game
             if (tex != null)
                 Rl.DrawTexturePro(tex, new Rect(0, 0, tex.width, tex.height), new Rect(kPadX - 12 * kPadK, kPadY, 344 * kPadK, 240 * kPadK), Rl.WithAlpha(Rl.WHITE, a));
             bool On(in PadLabel l) => listen >= 0 ? l.action == listen && l.slot == listenSlot : row == 2 && l.id == padFocus;
+            RouteAll(art);
             for (int pass = 0; pass < 2; ++pass)  // the chosen wire over the others
-                foreach (var l in labels)
+                for (int w = 0; w < wires; ++w)
                 {
-                    if (On(l) != (pass == 1)) continue;
-                    for (int k = 0; k < 2; ++k)
-                    {
-                        int sp = k == 0 ? l.spot : l.spot2;
-                        if (sp < 0) continue;
-                        var b = Spot(art, sp);
-                        float ex = l.right ? kRE : kLE, edge = l.right ? b.x + b.z : b.x - b.z;
-                        Color32 col = pass == 1 ? Rl.WithAlpha(Ui.kBlue, a) : Rl.WithAlpha(kSys, 0.55f * a);
-                        float t = pass == 1 ? 2.0f : 1.0f;
-                        if (MathF.Abs(b.y - l.y) < 1.0f) Rl.DrawLineEx(new Vector2(ex, l.y), new Vector2(edge, l.y), t, col);
-                        else
-                        {
-                            float vy = b.y > l.y ? b.y - b.z : b.y + b.z;
-                            Rl.DrawLineEx(new Vector2(ex, l.y), new Vector2(b.x + (l.right ? -t : t) * 0.5f, l.y), t, col);
-                            Rl.DrawLineEx(new Vector2(b.x, l.y), new Vector2(b.x, vy), t, col);
-                        }
-                        Rl.DrawCircleV(new Vector2(b.x, b.y), 2.4f, col);
-                        if (pass == 0) continue;
-                        var c = new Vector2(b.x, b.y);  // lit: an Éclat halo and ring, a white ring on it
-                        Ui.Glow(c, b.z + 16, Rl.WithAlpha(Ui.kBlue, 0.5f * a));
-                        Rl.DrawCircleV(c, b.z + 9, Rl.WithAlpha(Ui.kBlue, 0.22f * a));
-                        Rl.DrawRing(c, b.z + 3.5f, b.z + 6.5f, 0, 360, 40, Rl.WithAlpha(Ui.kBlue, a));
-                        Rl.DrawRing(c, b.z + 4.4f, b.z + 5.6f, 0, 360, 40, Rl.WithAlpha(Rl.WHITE, a));
-                    }
+                    if (On(labels[wireL[w]]) != (pass == 1)) continue;
+                    var b = Spot(art, wireS[w]);
+                    Color32 col = pass == 1 ? Rl.WithAlpha(Ui.kBlue, a) : Rl.WithAlpha(kSys, 0.8f * a);
+                    float t = pass == 1 ? 2.0f : 1.0f;
+                    int n = wireN[w], o = w * 6;
+                    var d = wireP[o + 1] - wireP[o];
+                    var rim = wireP[o] + d.normalized * MathF.Min(b.z, d.magnitude);  // from the button's rim
+                    for (int i = 1; i < n; ++i) Rl.DrawLineEx(i == 1 ? rim : wireP[o + i - 1], wireP[o + i], t, col);
+                    for (int i = 1; i < n - 1; ++i) Rl.DrawCircleV(wireP[o + i], t * 0.5f, col);  // round elbows
+                    Rl.DrawCircleV(rim, 2.4f, col);
+                    if (pass == 0) continue;
+                    var c = new Vector2(b.x, b.y);  // lit: an Éclat halo and ring, a white ring on it
+                    Ui.Glow(c, b.z + 16, Rl.WithAlpha(Ui.kBlue, 0.5f * a));
+                    Rl.DrawCircleV(c, b.z + 9, Rl.WithAlpha(Ui.kBlue, 0.22f * a));
+                    Rl.DrawRing(c, b.z + 3.5f, b.z + 6.5f, 0, 360, 40, Rl.WithAlpha(Ui.kBlue, a));
+                    Rl.DrawRing(c, b.z + 4.4f, b.z + 5.6f, 0, 360, 40, Rl.WithAlpha(Rl.WHITE, a));
                 }
-            foreach (var l in labels)  // slanted chips, the group's bar on the side facing the pad
+            foreach (var l in labels)  // no chip, like the pad manuals: the glyph and the name in caps, the chosen one in Éclat and underlined
             {
                 var r = l.chip;
                 bool on = On(l);
-                Vector2 P(float x, float y) => new Vector2(x, y);
-                void Slant(float x0, float x1, float grow, Color32 col) =>
-                    Rl.Quad(P(x0 + 7 - grow, r.y - grow), P(x1 + grow, r.y - grow), P(x1 - 7 + grow, r.yMax + grow), P(x0 - grow, r.yMax + grow), col);
-                if (on)
-                {
-                    for (int g = 3; g >= 1; --g) Slant(r.x, r.xMax, g * 3, Rl.WithAlpha(Ui.kBlue, 0.12f * a));
-                    Slant(r.x, r.xMax, 0, Rl.WithAlpha(Ui.kSilver, a));
-                }
-                else
-                {
-                    Slant(r.x, r.xMax, 0, Rl.WithAlpha(Ui.kSilver, 0.07f * a));
-                    var g = l.action >= 4 ? kGroup[l.action - 4] : l.id == 100 ? kMove : kSys;
-                    if (l.right) Slant(r.x, r.x + 4, 0, Rl.WithAlpha(g, a));
-                    else Slant(r.xMax - 4, r.xMax, 0, Rl.WithAlpha(g, a));
-                }
                 string name = LabelName(l);
                 float gw = LabelGlyphs(l, 0, 0, fam, false), tx = l.right ? r.x + 16 + gw + 8 : r.x + 14, gx = l.right ? r.x + 16 : r.xMax - 16 - gw;
-                DrawText(name, tx, CapsY(l.y, 14, B), 14, Rl.WithAlpha(on ? Ui.kNight : Ui.kSilver, a), B);
+                DrawText(name, tx, CapsY(l.y, 13, B), 13, Rl.WithAlpha(on ? Ui.kBlue : Ui.kSilver, a), B);
                 LabelGlyphs(l, gx, l.y - 12, fam, true);
+                if (on) Rl.DrawRectangleRec(r.x + 12, l.y + 15, r.width - 24, 2, Rl.WithAlpha(Ui.kBlue, a));
             }
         }
     }
