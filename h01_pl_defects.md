@@ -65,3 +65,10 @@ What changed since round 2
 
 Known weak spots
 - j2 follow-through: the back heel does not lift; PixelLab keeps both feet flat.
+
+Round 8 (16 Dec)
+- Jab 3 f1-f10 redone in PixelLab with a real two-hand grip (both hands on the tsuba end, kesagiri path). Strip: h01_w0_jab3_v8.png.
+- Trails restored on jab 1, 2 and 3: Blender arc meshes traced from the new blade tip/hilt keys (slash_hit_r8.py, mode jab/jab2/jab3), white-hot core, crimson rim, baked bloom, fast fade. Flipbooks fx_pfx_h01_a_jab*.png, lines in h01_r8_trail_fx_lines.txt.
+- In game (local build only): needs one line in Roster.cs clips list: (Jab,"jab"), (Jab2,"jab2"), (Jab3,"jab3"). Not in the game yet.
+- Tried: holding the trail during hitlag. It hid the crimson arc, so it was dropped.
+- Not checked: weapon B jabs would pick up the old pfx_h01_b_jab* trails through the same list.
