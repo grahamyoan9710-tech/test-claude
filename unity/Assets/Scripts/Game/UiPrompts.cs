@@ -8,8 +8,6 @@ namespace ClashHorizon.Game
     public static partial class Ui
     {
         public static readonly Color32 kNightUp = new Color32(7, 11, 34, 255), kDanger = new Color32(255, 154, 122, 255);
-        static readonly Color32 kPlastic = new Color32(40, 48, 52, 255), kRim = new Color32(140, 158, 154, 255),
-            kLight = new Color32(234, 230, 218, 255);
 
         public static void Fill(Rect r, Color32 c) => Rl.DrawRectangleRec(r.x, r.y, r.width, r.height, c);
 
@@ -207,65 +205,55 @@ namespace ClashHorizon.Game
             return w;
         }
 
-        static void DarkDisc(Vector2 c, float r) => DarkDisc(c, r, kPlastic);
-        static void DarkDisc(Vector2 c, float r, Color32 body)
+        // Pad glyphs are outline only, with no colour of their own (yoyo, 16 Dec): a cream line over whatever is behind.
+        static void OutlineBox(Rect r, float rad, float t, Color32 c)
         {
-            Rl.DrawCircleV(new Vector2(c.x, c.y + r * 0.16f), r, Shade(body, 0.45f));
-            Rl.DrawCircleV(c, r, kRim);
-            Rl.DrawCircleV(c, r - MathF.Max(1.2f, r * 0.1f), body);
+            rad = MathF.Min(rad, MathF.Min(r.width, r.height) * 0.5f);
+            float inner = MathF.Max(0.0f, rad - t);
+            Fill(new Rect(r.x + rad, r.y, r.width - 2.0f * rad, t), c);
+            Fill(new Rect(r.x + rad, r.yMax - t, r.width - 2.0f * rad, t), c);
+            Fill(new Rect(r.x, r.y + rad, t, r.height - 2.0f * rad), c);
+            Fill(new Rect(r.xMax - t, r.y + rad, t, r.height - 2.0f * rad), c);
+            Rl.DrawRing(new Vector2(r.x + rad, r.y + rad), inner, rad, 180.0f, 270.0f, 8, c);
+            Rl.DrawRing(new Vector2(r.xMax - rad, r.y + rad), inner, rad, 270.0f, 360.0f, 8, c);
+            Rl.DrawRing(new Vector2(r.xMax - rad, r.yMax - rad), inner, rad, 0.0f, 90.0f, 8, c);
+            Rl.DrawRing(new Vector2(r.x + rad, r.yMax - rad), inner, rad, 90.0f, 180.0f, 8, c);
         }
-
-        static readonly Color32[] kXboxFace = { new Color32(82, 178, 60, 255), new Color32(228, 60, 56, 255), new Color32(46, 122, 232, 255),
-                                                new Color32(240, 182, 28, 255) };
 
         // A face button where it sits on the pad: 0 bottom, 1 right, 2 left, 3 top.
         static void FaceButton(int pos, Vector2 c, float r, Controls.PadFamily f)
         {
-            if (f == Controls.PadFamily.Xbox)
+            Rl.DrawRing(c, r - MathF.Max(1.4f, r * 0.12f), r, 0.0f, 360.0f, 40, kCream);
+            if (f != Controls.PadFamily.PlayStation)
             {
-                Color32 col = kXboxFace[pos];
-                string letter = pos switch { 0 => "A", 1 => "B", 2 => "X", _ => "Y" };
-                Rl.DrawCircleV(new Vector2(c.x, c.y + r * 0.16f), r, Shade(col, 0.45f));
-                Rl.DrawCircleV(c, r, Shade(col, 0.8f));
-                Rl.DrawCircleV(new Vector2(c.x, c.y - r * 0.07f), r * 0.9f, col);
-                float size = r * 1.75f;
-                Common.DrawTextOutlined(letter, c.x - Common.TextWidth(letter, size) * 0.5f, c.y + r * 0.02f - size * 0.5f, size, Rl.WHITE,
-                                        Shade(col, 0.4f), MathF.Max(1.0f, r * 0.08f));
+                string letter = f == Controls.PadFamily.Xbox ? pos switch { 0 => "A", 1 => "B", 2 => "X", _ => "Y" }
+                                                             : pos switch { 0 => "B", 1 => "A", 2 => "Y", _ => "X" };
+                Centred(letter, new Vector2(c.x, c.y + r * 0.02f), r * 1.45f, kCream);
                 return;
             }
-            if (f == Controls.PadFamily.Nintendo)
-            {
-                DarkDisc(c, r, new Color32(56, 64, 68, 255));
-                Centred(pos switch { 0 => "B", 1 => "A", 2 => "Y", _ => "X" }, new Vector2(c.x, c.y + r * 0.02f), r * 1.7f, kCream);
-                return;
-            }
-            DarkDisc(c, r);
-            float t = MathF.Max(1.6f, r * 0.17f);
+            float t = MathF.Max(1.5f, r * 0.14f);
             if (pos == 0)
             {
-                var col = new Color32(124, 178, 242, 255);
                 float s = r * 0.4f;
-                RoundLine(new Vector2(c.x - s, c.y - s), new Vector2(c.x + s, c.y + s), t, col);
-                RoundLine(new Vector2(c.x - s, c.y + s), new Vector2(c.x + s, c.y - s), t, col);
+                RoundLine(new Vector2(c.x - s, c.y - s), new Vector2(c.x + s, c.y + s), t, kCream);
+                RoundLine(new Vector2(c.x - s, c.y + s), new Vector2(c.x + s, c.y - s), t, kCream);
             }
-            else if (pos == 1) Rl.DrawRing(c, r * 0.44f - t * 0.5f, r * 0.44f + t * 0.5f, 0.0f, 360.0f, 40, new Color32(255, 98, 106, 255));
+            else if (pos == 1) Rl.DrawRing(c, r * 0.44f - t * 0.5f, r * 0.44f + t * 0.5f, 0.0f, 360.0f, 40, kCream);
             else if (pos == 2)
             {
-                var col = new Color32(242, 130, 210, 255);
                 float s = r * 0.38f;
                 Vector2 a = new Vector2(c.x - s, c.y - s), b = new Vector2(c.x + s, c.y - s), d = new Vector2(c.x + s, c.y + s), e = new Vector2(c.x - s, c.y + s);
-                RoundLine(a, b, t, col);
-                RoundLine(b, d, t, col);
-                RoundLine(d, e, t, col);
-                RoundLine(e, a, t, col);
+                RoundLine(a, b, t, kCream);
+                RoundLine(b, d, t, kCream);
+                RoundLine(d, e, t, kCream);
+                RoundLine(e, a, t, kCream);
             }
             else
             {
-                var col = new Color32(66, 218, 178, 255);
                 Vector2 a = new Vector2(c.x, c.y - r * 0.48f), b = new Vector2(c.x + r * 0.47f, c.y + r * 0.33f), d = new Vector2(c.x - r * 0.47f, c.y + r * 0.33f);
-                RoundLine(a, b, t, col);
-                RoundLine(b, d, t, col);
-                RoundLine(d, a, t, col);
+                RoundLine(a, b, t, kCream);
+                RoundLine(b, d, t, kCream);
+                RoundLine(d, a, t, kCream);
             }
         }
 
@@ -274,44 +262,25 @@ namespace ClashHorizon.Game
         static float ShoulderWidth(Controls.PadButton b, float h, Controls.PadFamily f) =>
             MathF.Max(h * 1.45f, Common.TextWidth(ShoulderText(b, f), h * 0.52f) + h * 0.7f);
 
+        // A trigger is the taller, rounder box; a bumper the flatter one.
         static void Shoulder(Controls.PadButton b, float x, float y, float h, Controls.PadFamily f)
         {
-            float w = ShoulderWidth(b, h, f);
+            float w = ShoulderWidth(b, h, f), t = MathF.Max(1.4f, h * 0.06f);
             bool trigger = b == Controls.PadButton.LT || b == Controls.PadButton.RT;
-            Color32 shadow = Shade(kLight, 0.5f);
-            if (trigger)
-            {
-                Rounded(new Rect(x, y + 3.0f, w, h * 0.7f), 1.0f, shadow);
-                Rounded(new Rect(x, y + h * 0.3f + 3.0f, w, h * 0.7f), 0.3f, shadow);
-                Rounded(new Rect(x, y, w, h * 0.7f), 1.0f, kLight);
-                Rounded(new Rect(x, y + h * 0.3f, w, h * 0.7f), 0.3f, kLight);
-                Rounded(new Rect(x + w * 0.2f, y + h * 0.1f, w * 0.6f, h * 0.12f), 1.0f, Rl.WithAlpha(Rl.WHITE, 0.7f));
-            }
-            else
-            {
-                float top = y + h * 0.12f, hh = h * 0.76f;
-                Rounded(new Rect(x, top + 3.0f, w, hh), 0.6f, shadow);
-                Rounded(new Rect(x, top, w, hh), 0.6f, kLight);
-                Rounded(new Rect(x + 3.0f, top + hh * 0.62f, w - 6.0f, hh * 0.3f), 1.0f, Shade(kLight, 0.86f));
-            }
-            Centred(ShoulderText(b, f), new Vector2(x + w * 0.5f, y + h * (trigger ? 0.56f : 0.47f)), h * 0.52f, kInk);
+            if (trigger) OutlineBox(new Rect(x, y, w, h), h * 0.45f, t, kCream);
+            else OutlineBox(new Rect(x, y + h * 0.12f, w, h * 0.76f), h * 0.22f, t, kCream);
+            Centred(ShoulderText(b, f), new Vector2(x + w * 0.5f, y + h * (trigger ? 0.53f : 0.49f)), h * 0.5f, kCream);
         }
 
-        // Start (or Back): a small capsule on a PlayStation pad, a dark disc on the others.
+        // Start (or Back): a small capsule on a PlayStation pad, a ring on the others.
         static void StartGlyph(float x, float y, float h, Controls.PadFamily f, bool back = false)
         {
             float cy = y + h * 0.5f;
             bool ps = f == Controls.PadFamily.PlayStation, nintendo = f == Controls.PadFamily.Nintendo;
-            if (ps)
-            {
-                var r = new Rect(x, cy - h * 0.3f, h * 1.1f, h * 0.6f);
-                Rounded(new Rect(r.x, r.y + 3.0f, r.width, r.height), 1.0f, Shade(kPlastic, 0.45f));
-                Rounded(r, 1.0f, kRim);
-                Rounded(Grow(r, -MathF.Max(1.2f, h * 0.05f)), 1.0f, kPlastic);
-            }
-            else DarkDisc(new Vector2(x + h * 0.45f, cy), h * 0.42f);
-            var c = new Vector2(x + (ps ? h * 0.55f : h * 0.45f), cy);
             float t = MathF.Max(1.5f, h * 0.075f);
+            if (ps) OutlineBox(new Rect(x, cy - h * 0.3f, h * 1.1f, h * 0.6f), h * 0.3f, MathF.Max(1.4f, h * 0.06f), kCream);
+            else Rl.DrawRing(new Vector2(x + h * 0.45f, cy), h * 0.42f - MathF.Max(1.4f, h * 0.05f), h * 0.42f, 0.0f, 360.0f, 40, kCream);
+            var c = new Vector2(x + (ps ? h * 0.55f : h * 0.45f), cy);
             if (nintendo)
             {
                 RoundLine(new Vector2(c.x - h * 0.17f, c.y), new Vector2(c.x + h * 0.17f, c.y), t * 1.3f, kCream);
