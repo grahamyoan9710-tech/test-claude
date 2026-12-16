@@ -88,3 +88,9 @@ Round 8 (16 Dec)
 - Katana redrawn as clean geometry: 1px dark outline, white body, bright edge line, kissaki tip, width 8 like the base (script-checked), length 86 (base 86).
 - QC: 0 stray islands, holes below f0's, feet on the same baseline (y 243), f3 stance 90-168 flows into f4 86-169.
 - Files: h01_r10_jab3_f1_4x.png, h01_r10_jab3_f3_4x.png, h01_r10_jab3_keys_4x.png (f0-f4 on white), plus _dark/_magenta.
+
+## Round 10b (key-pose gate, after review of 10)
+- Katana: the base sprite's own blade again (curve, shading, streaks). Lossless mirror first, then RotSprite only for the leftover angle (8, 1 and 16 degrees). Width 8 and length 85-86, same as the base.
+- f1/f2: new PixelLab coil: wide stance, knees bent, hips lower, both gloves on the handle above the head (the far glove is pasted from another seed of the same batch), face clear. f2 is the peak: blade level behind the head.
+- f3: new hit (seed n10_15): two clean gloves on the handle, torso more three-quarter, no brown smear.
+- QC: 0 islands, holes below f0, feet on y 243, stance f1-f3 87-167 into f4 86-169.
