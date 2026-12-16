@@ -100,3 +100,9 @@ Round 8 (16 Dec)
 - f1/f2: far forearm added (darker coat shade) from the far glove back behind the head, so the far hand has an arm. Face stays clear.
 - f3: two gloves on the handle in front of the near sleeve, the far one darker.
 - QC: 0 islands, holes below f0, feet on y 243, stance 87-167 into f4. Hand close-ups at 2x and 1x: h01_r10c_jab3_f1_hands_2x.png, h01_r10c_jab3_f3_hands_2x.png.
+
+## Round 10d (hands, after review of 10c)
+- f4 only shows ONE fist (the far hand is hidden behind it), so there is no two-fist unit to cut from it. I kept the base-fist grip instead.
+- f3: both fists now sit on the handle line (the handle runs through them), with a gold pommel cap past the far fist.
+- f1/f2: the far forearm is one shade darker, with an outline and a gold cuff by the hand, so it separates from the hair.
+- Known limit: the fists are still the same base fist used twice, so they read rounder than real fingers.
