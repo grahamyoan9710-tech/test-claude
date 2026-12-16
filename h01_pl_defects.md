@@ -94,3 +94,9 @@ Round 8 (16 Dec)
 - f1/f2: new PixelLab coil: wide stance, knees bent, hips lower, both gloves on the handle above the head (the far glove is pasted from another seed of the same batch), face clear. f2 is the peak: blade level behind the head.
 - f3: new hit (seed n10_15): two clean gloves on the handle, torso more three-quarter, no brown smear.
 - QC: 0 islands, holes below f0, feet on y 243, stance f1-f3 87-167 into f4 86-169.
+
+## Round 10c (hands, after review of 10b)
+- Grip unit built from the base sprite: the base's own fist used twice along the handle (near glove, then the far glove one shade darker), a 1-2 px strip of handle wrap between them, and a dark outline so the two hands read apart. Oriented with the same mirror + small RotSprite as the blade.
+- f1/f2: far forearm added (darker coat shade) from the far glove back behind the head, so the far hand has an arm. Face stays clear.
+- f3: two gloves on the handle in front of the near sleeve, the far one darker.
+- QC: 0 islands, holes below f0, feet on y 243, stance 87-167 into f4. Hand close-ups at 2x and 1x: h01_r10c_jab3_f1_hands_2x.png, h01_r10c_jab3_f3_hands_2x.png.
