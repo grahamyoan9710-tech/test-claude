@@ -113,3 +113,6 @@ Round 8 (16 Dec)
 - f1/f2: the blade and grip moved down onto the raised arm's own fist, so the sleeve ends in the grip.
 - f2 differs from f1: blade swung 10° further back, upper body 2 px lower (hips down). The old source blade that showed after the swing was erased.
 - Hand crops (f1, f2, f3) are rebuilt from the new frames.
+
+## Round 10f
+Edge fix: f1-f3 rebuilt with rotation-only blade variants. Edge (convex side) faces forward in f1/f2, down in f3. Sword arm still on the back shoulder (next step).
