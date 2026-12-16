@@ -80,3 +80,11 @@ Round 8 (16 Dec)
 - Jab 3 f1/f2: base katana redrawn (width checked, 8-10 px). f2 is the coil peak: blade 131° vs 106°, body lower. Face stays clear.
 - Weapon B: no jab trail (only its own approved spark).
 - Files: fx_pfx_h01_a_jab*.png + fx_lines_r9.txt, h01_r9_w0_jab3.png, h01_r9_*.gif. Not in the game yet: waits for yoyo's OK.
+
+## Round 10 (key-pose gate: jab 3 f1-f3 only)
+- f1/f2: new PixelLab skeleton pose, hands stacked on the handle above the head, blade up and back, face visible.
+  Far forearm is hidden behind the head in this angle (every pose that showed it covered the face).
+- f3: both arms reach forward, both hands on the handle in front of the chest, blade level.
+- Katana redrawn as clean geometry: 1px dark outline, white body, bright edge line, kissaki tip, width 8 like the base (script-checked), length 86 (base 86).
+- QC: 0 stray islands, holes below f0's, feet on the same baseline (y 243), f3 stance 90-168 flows into f4 86-169.
+- Files: h01_r10_jab3_f1_4x.png, h01_r10_jab3_f3_4x.png, h01_r10_jab3_keys_4x.png (f0-f4 on white), plus _dark/_magenta.
