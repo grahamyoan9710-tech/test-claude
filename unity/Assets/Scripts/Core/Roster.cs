@@ -459,12 +459,13 @@ namespace ClashHorizon.Core
             var clips = new (int id, string clip)[]
             {
                 (FTilt, "ftilt"), (UTilt, "utilt"), (DTilt, "dtilt"), (NAir, "nair"), (FAir, "fair"), (FThrow, "fthrow"),
-                (UThrow, "uthrow"), (LedgeAttack, "ledgeattack"), (GetupAttack, "getupattack")
+                (UThrow, "uthrow"), (LedgeAttack, "ledgeattack"), (GetupAttack, "getupattack"),
+                (Jab, "jab"), (Jab2, "jab2"), (Jab3, "jab3")  // crimson trails: weapon A only (yoyo, 16 Dec 2026)
             };
             foreach (int slot in new[] { 0, 1 })
                 foreach (var (id, m) in c.weapons[slot].moves)
                     foreach (var (cid, clip) in clips)
-                        if (id == cid && m.castFx == null && m.hitboxes.Count > 0)
+                        if (id == cid && m.castFx == null && m.hitboxes.Count > 0 && (slot == 0 || (cid != Jab && cid != Jab2 && cid != Jab3)))
                         {
                             m.castFx = k.Pfx((slot != 0 ? "b_" : "a_") + clip);
                             m.castFxFrame = m.hitboxes[0].start;
