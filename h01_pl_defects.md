@@ -1,3 +1,8 @@
+# Round 6 (two smudges)
+- j2 f2: the left end of the scabbard is repainted from f1's scabbard (moved 5px down to match), with the gold pattern back; the blade is laid back on top.
+- j3 f1: the dark-red blob under the raised hands is gone; that area is clean hair now (taken from j3 f2, aligned).
+- 4x scan of all 24 frames: no other old-blade leftovers found.
+
 # Round 5 (base katana everywhere)
 - The drawn blade from round 4 is gone. Every moving frame now uses the base f0 katana itself: same curve, shading, white edge and red streaks.
 - Method: cut from base f0, fresh 1px outline, real RotSprite (Scale2x x3, nearest rotate at 8x, mode downscale), only base blade colours.
