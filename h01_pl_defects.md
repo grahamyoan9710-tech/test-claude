@@ -1,3 +1,10 @@
+# Round 5 (base katana everywhere)
+- The drawn blade from round 4 is gone. Every moving frame now uses the base f0 katana itself: same curve, shading, white edge and red streaks.
+- Method: cut from base f0, fresh 1px outline, real RotSprite (Scale2x x3, nearest rotate at 8x, mode downscale), only base blade colours.
+- Edge leads the cut: j2 f1-f7 mirrored (edge up on the rising cut), j2 f8-f10 and all of j3 not mirrored (edge down, as f0/f11).
+- j3 f3-f8 use the base katana too (not the old PixelLab blade), so the blade is one object across the whole clip.
+- Old-tip crumbs removed; nothing below the floor (y=243).
+
 # Hakuen jab 2 + jab 3, PixelLab round 4: defect table
 
 Round 4 (poses kept, clean-up only)
