@@ -1,0 +1,30 @@
+diff --git a/unity/Assets/Scripts/Game/RenderFighter.cs b/unity/Assets/Scripts/Game/RenderFighter.cs
+index 633ce337..1a52b0d2 100644
+--- a/unity/Assets/Scripts/Game/RenderFighter.cs
++++ b/unity/Assets/Scripts/Game/RenderFighter.cs
+@@ -10,7 +10,7 @@ namespace ClashHorizon.Game
+     public static partial class Render
+     {
+         // render_fighter.cpp Anim, the fields a clip uses. The clock stops in hit-stop and in another's final smash freeze.
+-        public sealed class Anim { public int frame = -1, move = -1; public FState state; public float clock; public Pose pose; }
++        public sealed class Anim { public int frame = -1, move = -1, moveFrame = -1; public FState state; public float clock; public Pose pose; }
+         static readonly Anim[] anims = { new Anim(), new Anim(), new Anim(), new Anim() };
+         static Match animMatch;
+ 
+@@ -31,7 +31,7 @@ namespace ClashHorizon.Game
+             else if (m.frame > a.frame)
+             {
+                 bool frozen = f.hitlag > 0 || (m.freezeTimer > 0 && m.freezeOwner != f.id);
+-                bool changed = f.state != a.state || f.move != a.move;
++                bool changed = f.state != a.state || f.move != a.move || f.moveFrame != a.moveFrame;  // the tick a hit lands: its own pose, then held
+                 if (frozen && !changed)  // hit-stop: hold the pose
+                 {
+                     a.frame = m.frame;
+@@ -44,6 +44,7 @@ namespace ClashHorizon.Game
+             a.frame = m.frame;
+             a.state = f.state;
+             a.move = f.move;
++            a.moveFrame = f.moveFrame;
+             return a;
+         }
+ 

@@ -1,3 +1,9 @@
+# Round 7 (hit before the swing)
+- Cause: engine, not art. On the tick a hit lands, the renderer saw "hit-stop" and kept the pose from the tick before (the wind-up), so the impact frame was never drawn. Sheet data was right (impact = frame 3).
+- Fix: h01_hitstop_pose.patch (RenderFighter.cs, 3 lines): the hit tick gets its own pose, then that pose is held. Render only; hit timing unchanged. Local build only, not committed to the game.
+- It applies to every clip: jab 1 had the same bug (the hold showed f_02).
+- j3 f2: the thin orange lines between the arms are removed.
+
 # Round 6 (two smudges)
 - j2 f2: the left end of the scabbard is repainted from f1's scabbard (moved 5px down to match), with the gold pattern back; the blade is laid back on top.
 - j3 f1: the dark-red blob under the raised hands is gone; that area is clean hair now (taken from j3 f2, aligned).
