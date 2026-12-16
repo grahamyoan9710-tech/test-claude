@@ -498,23 +498,38 @@ namespace ClashHorizon.Game
             }
         }
 
-        static int FontSize(GameFont f, float size) => Math.Clamp((int)MathF.Round(size * f.emPerSize), 4, 400);
+        // The glyphs are rasterised at the size they land at in the target (a 1280 × 720 raster stretched to the window was soft and
+        // blocky): sy is the target's pixels per frame unit, the model's scale included.
+        static int FontSize(GameFont f, float size, float sy) => Math.Clamp((int)MathF.Round(size * f.emPerSize * sy), 4, 400);
+        static Vector2 TargetPx()
+        {
+            var t = RenderTexture.active;
+            return new Vector2((t != null ? t.width : Screen.width) / (float)kScreenW * Math.Abs(model.m00),
+                               (t != null ? t.height : Screen.height) / (float)kScreenH * Math.Abs(model.m11));
+        }
         static Vector2 Flip(Vector2 uv) => new Vector2(uv.x, 1.0f - uv.y);  // TexQuad flips it back
 
         public static void DrawTextEx(GameFont f, string s, Vector2 pos, float size, float spacing, Color32 tint)
         {
             if (tint.a == 0 || string.IsNullOrEmpty(s)) return;
-            int u = FontSize(f, size);
+            Vector2 px = TargetPx();
+            int u = FontSize(f, size, px.y);
             f.font.RequestCharactersInTexture(s, u);
             dirty = true;  // the request may have rebuilt the atlas
             Texture tex = f.font.material.mainTexture;
             float k = size * f.emPerSize / u, x = pos.x, bl = pos.y + size * f.ascPerSize;
+            // Each glyph one texel to one target pixel, on whole pixels: a half-pixel offset would blur it by bilinear.
+            float Snap(float v, float m, float o, float p) { float t = (v * m + o) * p; return v + (MathF.Round(t) - t) / (p * m); }
+            float pxx = px.x / Math.Abs(model.m00), pxy = px.y / Math.Abs(model.m11);
             foreach (char ch in s)
             {
                 if (!f.font.GetCharacterInfo(ch, out CharacterInfo ci, u)) continue;
                 if (ch != ' ' && ch != '\t')
-                    TexRect(tex, x + ci.minX * k, bl - ci.maxY * k, x + ci.maxX * k, bl - ci.minY * k,
+                {
+                    float gx = Snap(x + ci.minX * k, model.m00, model.m03, pxx), gy = Snap(bl - ci.maxY * k, model.m11, model.m13, pxy);
+                    TexRect(tex, gx, gy, gx + (ci.maxX - ci.minX) / px.x, gy + (ci.maxY - ci.minY) / px.y,
                             Flip(ci.uvTopLeft), Flip(ci.uvBottomLeft), Flip(ci.uvBottomRight), Flip(ci.uvTopRight), tint, true);
+                }
                 x += ci.advance * k + spacing;
             }
         }
@@ -522,7 +537,7 @@ namespace ClashHorizon.Game
         public static Vector2 MeasureTextEx(GameFont f, string s, float size, float spacing)
         {
             if (string.IsNullOrEmpty(s)) return Vector2.zero;
-            int u = FontSize(f, size);
+            int u = FontSize(f, size, TargetPx().y);
             f.font.RequestCharactersInTexture(s, u);
             float k = size * f.emPerSize / u, w = 0.0f;
             foreach (char ch in s)
