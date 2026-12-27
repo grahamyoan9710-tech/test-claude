@@ -136,9 +136,9 @@ namespace ClashHorizon.Game
             {
                 var f = m.fighters[0];
                 inputs[f.port] = new InputState();
-                if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, from its place
+                if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, the dummy within the blade's reach
                 {
-                    if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(130.0f, 0.0f));
+                    if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-80.0f, 0.0f));
                     inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
                 }
                 else if (m.frame > 260 && m.frame % 150 == 0 && f.grounded && f.state != FState.Attack)
