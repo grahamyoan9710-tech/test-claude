@@ -229,6 +229,13 @@ namespace ClashHorizon.Game
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
                         bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_hit") != null;
                         float hh = Has(e.b) ? F[e.b].Height() : Has(e.a) ? F[e.a].Height() : 150.0f;
+                        if (h01 && Has(e.b))  // a swing reports its first touch (above the head on a down cut): the star stays on the body
+                        {
+                            Vec2 c = F[e.b].Center();
+                            float w = F[e.b].def.width * 0.5f;
+                            pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.2f, c.y + hh * 0.2f));
+                            if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // jab 1 stops with the blade at the legs
+                        }
                         if (h01) H01Hit(pos, e.dir, big, lethal, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
