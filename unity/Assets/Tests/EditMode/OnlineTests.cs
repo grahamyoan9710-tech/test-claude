@@ -157,6 +157,17 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(OnlineFight.Status.Lost, host.State);
 
             net = new BadNet(1, 2, 0.0f);
+            (host, guest) = Connect(net, 3);
+            for (int i = 0; i < 900; ++i, ++net.now)  // the guest's versus screen takes 15 s
+            {
+                host.Update(default);
+                if (i % 6 == 0) guest.Listen();
+            }
+            for (int i = 0; i < 400; ++i, ++net.now) { host.Update(default); guest.Update(default); }
+            Assert.AreEqual((OnlineFight.Status.Playing, OnlineFight.Status.Playing), (host.State, guest.State));
+            Assert.Greater(guest.Frame, 200);
+
+            net = new BadNet(1, 2, 0.0f);
             host = OnlineFight.Host(net.a, Rules(1), 0, "16.7");
             guest = OnlineFight.Join(net.b, 1, "16.8");
             for (int i = 0; i < 30; ++i, ++net.now) { host.Update(default); guest.Update(default); }

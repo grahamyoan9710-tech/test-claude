@@ -27,6 +27,7 @@ namespace ClashHorizon.Game
             await SignIn(profile);
             var room = await RelayService.Instance.CreateAllocationAsync(1);
             string code = await RelayService.Instance.GetJoinCodeAsync(room.AllocationId);
+            UnityEngine.Debug.Log("online: relay in " + room.Region);
             var link = new RelayLink(Driver(room.ToRelayServerData(RelayProtocol.DTLS))) { Code = code };
             if (link.driver.Bind(NetworkEndpoint.AnyIpv4) == 0 && link.driver.Listen() == 0) return link;
             link.Dispose();

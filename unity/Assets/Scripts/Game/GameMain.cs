@@ -173,6 +173,7 @@ namespace ClashHorizon.Game
             Action drawFrom = Screens();
             bool blocked = wipeAt >= 0;
             if (blocked && ++wipeAt >= Ui.WipeFrames(wipe)) wipeAt = -1;
+            if (blocked || vs != null) online?.Listen();
             if (blocked) { }
             else if (loading != null)
             {

@@ -96,9 +96,8 @@ namespace ClashHorizon.Core
         // Call 60 times a second. True when the fight moved: draw it, its events are the ones not shown yet.
         public bool Update(InputState local)
         {
-            ++updates;
             ++silent;
-            for (int n = 0, len; n < 64 && (len = link.Receive(packet)) > 0; ++n) Read(len);
+            Receive();
             if (State == Status.Room && Port == 0 && Ready && OtherReady)
             {
                 if (id != 0) Rules.seed = Math.Max(1u, Rules.seed * 1664525u + 1013904223u);  // a rematch
@@ -127,6 +126,20 @@ namespace ClashHorizon.Core
             Match.events.Clear();
             Match.events.AddRange(fresh);
             return moved;
+        }
+
+        // Instead of Update while no fight frame plays (a wipe, the versus screen): the other player still hears from this machine,
+        // however long its frames take. Unity Relay drops a player silent for 10 s.
+        public void Listen()
+        {
+            Receive();
+            if (updates % 10 == 1 && (State == Status.Connecting || State == Status.Room || State == Status.Playing)) Send(State == Status.Playing ? kInputs : kRoom);
+        }
+
+        void Receive()
+        {
+            ++updates;
+            for (int n = 0, len; n < 64 && (len = link.Receive(packet)) > 0; ++n) Read(len);
         }
 
         public void Leave()
@@ -260,7 +273,7 @@ namespace ClashHorizon.Core
                 if (State == Status.Connecting) { link.Accept(); State = Status.Room; }
                 int now = (int)clock.ElapsedMilliseconds;
                 (Other, OtherReady, heard, heardAt, silent) = (theirs, ready, sent, now, 0);
-                if (echo > 0) Ping = Ping == 0 ? now - echo : (Ping * 3 + now - echo) / 4;
+                if (echo > 0) Ping = Ping == 0 ? now - echo : Math.Min(now - echo, Ping + 4);  // the network's: a slow frame at either end does not count
                 if (Port == 0) return;
                 Rules = rules;
                 if (kind == kRoom) return;

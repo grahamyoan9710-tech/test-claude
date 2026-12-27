@@ -141,6 +141,7 @@ namespace ClashHorizon.Game
                 if (now == OnlineFight.Status.OtherVersion) Fail(Page.Join, "Ton ami n'a pas la même version du jeu. Prenez tous les deux la dernière.");
                 else if (now == OnlineFight.Status.Connecting && ++waited > 900) Fail(Page.Join, "Ton ami ne répond pas. Demande-lui de créer un nouveau combat.");
                 else if (now == OnlineFight.Status.Room) Open(Page.Room);
+                else if (Gone(now)) Open(Page.Over);
             }
             else if (Gone(now)) Open(Page.Over);
         }

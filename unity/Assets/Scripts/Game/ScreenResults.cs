@@ -291,7 +291,7 @@ namespace ClashHorizon.Game
                     DrawText(Here ? "…" : "Parti", lx, CapsY(ccy, 11, FontKind.Body), 11, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
                 else if (u >= 0.95f)  // the key that makes it ready: no fade, it comes once the line has landed
                 {
-                    int dev = Controls.PortDevice(r.port);
+                    int dev = online == null ? Controls.PortDevice(r.port) : Controls.PadPrompts() ? Controls.kPad1 : Controls.kKeyboard1;  // online, any device
                     if (dev >= Controls.kPad1) Ui.PadGlyph(Controls.PadButton.A, lx, ccy - 9, 18, Controls.PromptFamily());
                     else Ui.Keycap(dev == Controls.kKeyboard2 ? "." : "ESPACE", lx, ccy - 9, 18);
                 }

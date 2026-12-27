@@ -162,15 +162,15 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
-        public void MainMenu_WalksToTrainingAndSkipsWhatIsNotReady()
+        public void MainMenu_WalksToTrainingThenOnline()
         {
             Assert.AreEqual(TitleScreen.Result.Menu, new TitleScreen().Update(new Controls.MenuNav { confirm = true }));
             var main = new MainMenuScreen();
             main.Update(new Controls.MenuNav { down = true });
             main.Update(new Controls.MenuNav { down = true });
             Assert.AreEqual(MainMenuScreen.kTraining, main.Update(new Controls.MenuNav { confirm = true }));
-            main.Update(new Controls.MenuNav { down = true });  // EN LIGNE says « not yet »
-            Assert.AreEqual(-1, main.Update(new Controls.MenuNav { confirm = true }));
+            main.Update(new Controls.MenuNav { down = true });
+            Assert.AreEqual(MainMenuScreen.kOnline, main.Update(new Controls.MenuNav { confirm = true }));
             main.Update(new Controls.MenuNav { back = true });
             Assert.AreEqual(MainMenuScreen.kQuit, main.sel);
         }
