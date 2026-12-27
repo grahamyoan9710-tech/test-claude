@@ -1,0 +1,68 @@
+"""Skeletons of a real human walk for `pxcli.py skel`: python3 walkguide.py SKELETON.json OUT.json [--folded]
+
+Eight poses of one gait cycle (contact, down, passing, up, for each leg), fitted to the bones of SKELETON.json (what
+estimate_skeleton gives for the source picture). Joint angles are those of normal adult gait: straight knee when the
+heel lands, knee at 60 degrees in the swing, back heel lifting before the other foot lands, arms against the legs.
+--folded keeps the hands of the source picture, for a walk with the hands in the sleeves.
+"""
+import json
+import sys
+
+import numpy as np
+
+HIP = [28, 21, 8, -7, -18, -5, 20, 31]       # flexion of the thigh, from heel strike of that leg
+KNEE = [3, 18, 12, 6, 22, 52, 62, 28]
+ANKLE = [2, -4, 6, 11, 2, -18, -4, 2]        # toes up is positive
+LEG_VIEW, SIZE, FLOOR = np.cos(np.radians(32)), 256, 243
+THIGH, SHANK, UPPER, FORE = 30, 24.5, 20, 18
+HEEL, BALL = (-4, -11.5), (9, -11.5)         # from the ankle, foot flat
+
+
+def swung(a, v):                             # v = (forward, up), swung forward by a degrees
+    a = np.radians(a)
+    return np.array([v[0] * np.cos(a) - v[1] * np.sin(a), v[0] * np.sin(a) + v[1] * np.cos(a)])
+
+
+def walk(src, folded):
+    P = {j["label"]: np.array([j["x"], j["y"]]) * SIZE for j in src}
+    mid = (P["RIGHT HIP"] + P["LEFT HIP"]) / 2
+    frames = []
+    for f in range(8):
+        t = f / 8
+        q, soles = {}, []                    # (right, up) on screen, from the middle of the hips
+        cyc = np.cos(2 * np.pi * t)          # 1 when the near (right) heel lands
+        for s, z, k in (("RIGHT", -1, f), ("LEFT", 1, (f + 4) % 8)):
+            shin = HIP[k] - KNEE[k]
+            hip = np.array([8 * z - 2 * z * cyc, .8 * z * np.sin(2 * np.pi * t)])  # the hips turn and drop a little
+            q[f"{s} HIP"] = hip
+            q[f"{s} KNEE"] = knee = hip + swung(HIP[k], (0, -THIGH)) * [LEG_VIEW, 1]
+            q[f"{s} LEG"] = ankle = knee + swung(shin, (0, -SHANK)) * [LEG_VIEW, 1]
+            soles += [ankle[1] + swung(shin + ANKLE[k], v)[1] for v in (HEEL, BALL)]
+        rise = FLOOR + min(soles)            # the lowest sole stands on the floor
+        lean = np.array([1.5, 0])
+        for n in ("NECK", "NOSE", "RIGHT EYE", "LEFT EYE", "RIGHT EAR", "LEFT EAR"):
+            q[n] = (P[n] - mid) * [1, -1] + lean
+        for s, z in (("RIGHT", -1), ("LEFT", 1)):
+            side = cyc * z                   # 1 when this arm is in front
+            q[f"{s} SHOULDER"] = sh = (P[f"{s} SHOULDER"] - mid) * [1, -1] + lean + [2.5 * side, 0]
+            if folded:
+                for n in ("ELBOW", "ARM"):
+                    q[f"{s} {n}"] = (P[f"{s} {n}"] - mid) * [1, -1] + lean + [1.2 * side, 0]
+                continue
+            lag = np.cos(2 * np.pi * (t - .04)) * z
+            up, bend = 3 + 27 * lag, 24 + 16 * lag
+            q[f"{s} ELBOW"] = el = sh + swung(up, (0, -UPPER)) + [2.5 * z, 0]
+            q[f"{s} ARM"] = el + swung(up + bend, (0, -FORE))
+        frames.append([{"label": j["label"], "x": round(float((mid[0] + q[j["label"]][0]) / SIZE), 4),
+                        "y": round(float((rise - q[j["label"]][1]) / SIZE), 4), "z_index": j["z_index"]} for j in src])
+    return frames
+
+
+if __name__ == "__main__":
+    src = json.load(open(sys.argv[1]))
+    frames = walk(src, "--folded" in sys.argv)
+    assert all(0 < j["x"] < 1 and 0 < j["y"] < 1 for f in frames for j in f)
+    json.dump({"first": src, "frames": frames}, open(sys.argv[2], "w"))
+    for i, f in enumerate(frames):
+        p = {j["label"]: (j["x"] * SIZE, j["y"] * SIZE) for j in f}
+        print(i, *(f"{n.lower()} {p[n][0]:.0f},{p[n][1]:.0f} |" for n in ("RIGHT HIP", "RIGHT LEG", "LEFT LEG", "RIGHT ARM", "LEFT ARM")))
