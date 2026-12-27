@@ -117,7 +117,9 @@ namespace ClashHorizon.Game
                 endTimer = 0;
                 Audio.SetMusic(2);
             }
-            return AfterStep();
+            var r = AfterStep();
+            if (r == Result.Finished) Debug.Log($"online: finished at frame {online.Frame}, winner {m.winner}, {online.Rollbacks} rollbacks, longest {online.LongestRollback}");
+            return r;
         }
 
         void StepFight()
