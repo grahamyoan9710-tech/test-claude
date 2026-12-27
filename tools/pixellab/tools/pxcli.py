@@ -9,6 +9,7 @@ crashed or repeated command never pays twice.
   pxcli.py upload FILE.png                      -> prints the upload ref (upload:<id>, valid 3 days)
   pxcli.py anim OUT --src FILE|REF --desc TEXT [--frames 8] [--engine mm|classic] [--last FILE|REF]
                     [--subject TEXT] [--pose TEXT] [--direction east] [--seed N]
+  pxcli.py skel OUT --src FILE|REF --desc TEXT --keys KEYS.json [--action walk] [--direction east] [--view side] [--seed N]
   pxcli.py image OUT --desc TEXT --w 128 --h 64 [--direction east] [--view side] [--init FILE --strength 300]
   pxcli.py wait OUT [--timeout 900]             -> waits for OUT/job.json, downloads frames to OUT/f_NN.png
   pxcli.py jobs                                 -> running jobs
@@ -16,6 +17,8 @@ crashed or repeated command never pays twice.
 engine mm = animate_image_pixminimax (1-2 generations, 4-40 frames, multiple of 4); classic = animate_image
 (frames x 1 generation at 256x256, 4-8 frames, even). Frames come back as OUT/f_00.png (the input, unchanged)
 then f_01.. the generated ones; OUT/result.json keeps the reply.
+skel = animate_with_skeleton_v3 (4-14 frames = 3 generations): one drawn frame per skeleton of KEYS.json, which is
+{"first": [18 joints of the pose of --src], "frames": [[18 joints], ...]}. The input is not returned: f_00 is the first pose.
 """
 import argparse, base64, fcntl, json, os, ssl, subprocess, sys, time, urllib.error, urllib.request
 
@@ -305,6 +308,24 @@ def submitted(out):
     return os.path.exists(jf) and json.load(open(jf)).get('status') != 'rejected'
 
 
+JOINTS = {'NOSE', 'NECK'} | {f'{s} {j}' for s in ('RIGHT', 'LEFT')
+                             for j in ('SHOULDER', 'ELBOW', 'ARM', 'HIP', 'KNEE', 'LEG', 'EYE', 'EAR')}
+
+
+def read_keys(path):
+    """KEYS.json, checked before anything is paid; returns (first, frames)."""
+    k = json.load(open(path))
+    first, frames = k['first'], k['frames']
+    if not 3 <= len(frames) <= 15:
+        sys.exit(f'{path}: {len(frames)} frames, 3 to 15 expected')
+    for name, joints in [('first', first)] + [(f'frame {i}', f) for i, f in enumerate(frames)]:
+        if len(joints) != 18 or {j['label'] for j in joints} != JOINTS:
+            sys.exit(f'{path}: {name} needs each of the 18 joints once')
+        if any(not (0 <= j['x'] <= 1 and 0 <= j['y'] <= 1) for j in joints):
+            sys.exit(f'{path}: {name} has a joint outside the picture (x and y are fractions 0-1)')
+    return first, frames
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -315,6 +336,9 @@ def main():
     a.add_argument('--frames', type=int, default=8); a.add_argument('--engine', default='mm', choices=['mm', 'classic'])
     a.add_argument('--last'); a.add_argument('--subject'); a.add_argument('--pose'); a.add_argument('--direction', default='east')
     a.add_argument('--seed', type=int); a.add_argument('--no-wait', action='store_true')
+    s = sub.add_parser('skel'); s.add_argument('out'); s.add_argument('--src', required=True); s.add_argument('--desc', required=True)
+    s.add_argument('--keys', required=True); s.add_argument('--action', default='walk'); s.add_argument('--direction', default='east')
+    s.add_argument('--view', default='side'); s.add_argument('--seed', type=int); s.add_argument('--no-wait', action='store_true')
     i = sub.add_parser('image'); i.add_argument('out'); i.add_argument('--desc', required=True)
     i.add_argument('--w', type=int, default=128); i.add_argument('--h', type=int, default=64)
     i.add_argument('--direction'); i.add_argument('--view', default='side'); i.add_argument('--init'); i.add_argument('--strength', type=int, default=300)
@@ -349,6 +373,18 @@ def main():
                 tool = 'animate_image'
                 args.update({'action': a_.desc, 'frame_count': a_.frames})
             submit(a_.out, tool, args, {'src': a_.src, 'last': a_.last})
+        if not a_.no_wait:
+            sys.exit(0 if wait(a_.out) else 1)
+    elif a_.cmd == 'skel':
+        if submitted(a_.out):
+            print('already submitted, waiting')
+        else:
+            first, frames = read_keys(a_.keys)
+            args = {'first_frame_url': ref_of(a_.src), 'description': a_.desc, 'action': a_.action, 'direction': a_.direction,
+                    'view': a_.view, 'first_frame_keypoints': first, 'keypoints': frames, 'no_background': True}
+            if a_.seed is not None:
+                args['seed'] = a_.seed
+            submit(a_.out, 'animate_with_skeleton_v3', args, {'src': a_.src, 'keys': a_.keys})
         if not a_.no_wait:
             sys.exit(0 if wait(a_.out) else 1)
     elif a_.cmd == 'image':
