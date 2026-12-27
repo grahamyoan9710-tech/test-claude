@@ -25,7 +25,10 @@ TOKEN = open(TOKEN_FILE).read().strip() if os.path.exists(TOKEN_FILE) else os.en
 SESSION = os.path.join(BASE, 'px', 'session_cli')
 LOCK = os.path.join(BASE, 'px', 'session_cli.lock')
 URL = 'https://api.pixellab.ai/mcp'
-CTX = ssl.create_default_context(cafile='/root/.ccr/ca-bundle.crt')
+CA = '/root/.ccr/ca-bundle.crt'  # only in the cloud environment; elsewhere the system certificates are used
+CA = CA if os.path.exists(CA) else None
+CACERT = ['--cacert', CA] if CA else []
+CTX = ssl.create_default_context(cafile=CA)
 OPENER = urllib.request.build_opener(urllib.request.HTTPSHandler(context=CTX), urllib.request.ProxyHandler())
 
 
@@ -95,7 +98,7 @@ def upload(path):
     for attempt in range(6):  # an upload is free: a TLS reset (curl 35) just asks for a new URL and another try
         text, sc, _ = call('get_upload_url', {})
         url = sc.get('upload_url') or next(w for w in text.split() if w.startswith('https://api.pixellab.ai/v2/uploads/'))
-        r = subprocess.run(['curl', '-sS', '--cacert', '/root/.ccr/ca-bundle.crt', '-F', f'file=@{path}', url],
+        r = subprocess.run(['curl', '-sS', *CACERT, '-F', f'file=@{path}', url],
                            capture_output=True, text=True)
         if r.returncode == 0:
             try:
@@ -272,7 +275,7 @@ def wait(out, timeout=1200):
                 if u is None:
                     continue  # already written from the gallery
                 for attempt in range(8):  # TLS hiccups through the proxy: try again
-                    r = subprocess.run(['curl', '-sS', '--retry', '4', '--cacert', '/root/.ccr/ca-bundle.crt', '-o',
+                    r = subprocess.run(['curl', '-sS', '--retry', '4', *CACERT, '-o',
                                         os.path.join(out, f'f_{i:02d}.png'), u])
                     if r.returncode == 0:
                         break
