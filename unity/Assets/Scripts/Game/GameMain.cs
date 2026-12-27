@@ -17,7 +17,7 @@ namespace ClashHorizon.Game
         string recDir;
         char skillShow;
         bool uncapped, teams;  // --uncapped, --teams (this run only, never saved)
-        OnlineFight online;  // --host [PORT], --join ADDRESS[:PORT]: an online test fight, until its menu exists
+        OnlineFight online;  // --host [PORT], --join ADDRESS[:PORT], --relay: an online test fight, until its menu exists
         bool demo;
         double benchTime;  // --uncapped: the fight's real frame rate and game speed, printed at the end
         int benchFrames, benchSteps;
@@ -62,7 +62,8 @@ namespace ClashHorizon.Game
                 SetFullscreen(true);  // a stretched window size saved by 16.4
             var args = Environment.GetCommandLineArgs();
             int host = 0;
-            string join = null;
+            string join = null, profile = null;
+            bool relay = false;
             for (int i = 1; i < args.Length; ++i)
             {
                 string a = args[i];
@@ -73,6 +74,8 @@ namespace ClashHorizon.Game
                 else if (a == "--demo") (screen, demo) = ("match", true);
                 else if (a == "--host") host = i + 1 < args.Length && Int(args[i + 1]) > 0 ? Int(args[++i]) : UdpLink.kPort;
                 else if (a == "--join" && i + 1 < args.Length) join = args[++i];
+                else if (a == "--relay") relay = true;  // through Unity: --host logs its code, --join takes it
+                else if (a == "--profile" && i + 1 < args.Length) profile = args[++i];  // a second copy on the same PC
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
@@ -106,7 +109,8 @@ namespace ClashHorizon.Game
             for (int i = 2; i < fighters.Length && i < 4; ++i)  // --fighters 0,1,0: CPUs on the third and fourth cards too
                 (slots[i].type, slots[i].character, slots[i].level) = (2, fighters[i], Settings.Current.cpuLevel);
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
-            if (host > 0) online = OnlineFight.Host(UdpLink.Host(host), OnlineRules(), fighters[0], Application.version);
+            if (relay && screen == "online") OpenRelay(join, profile);
+            else if (host > 0) online = OnlineFight.Host(UdpLink.Host(host), OnlineRules(), fighters[0], Application.version);
             else if (join != null)
             {
                 var to = join.Split(':');
@@ -347,6 +351,17 @@ namespace ClashHorizon.Game
                                                                       CharSelectScreen.TeamOf(slots, i));
             }
             return cfg;
+        }
+
+        async void OpenRelay(string join, string profile)
+        {
+            try
+            {
+                var link = await (join == null ? RelayLink.Host(profile) : RelayLink.Join(join, profile));
+                Debug.Log("online: relay ready, code " + (link.Code ?? join));
+                online = join == null ? OnlineFight.Host(link, OnlineRules(), fighters[0], Application.version) : OnlineFight.Join(link, fighters[0], Application.version);
+            }
+            catch (Exception e) { Debug.LogException(e); }
         }
 
         MatchConfig OnlineRules()  // the host's settings and arena, and a new seed

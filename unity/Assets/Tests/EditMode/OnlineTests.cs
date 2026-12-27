@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using ClashHorizon.Core;
+using ClashHorizon.Game;
+using Unity.Networking.Transport;
 
 namespace ClashHorizon.Tests
 {
@@ -183,8 +185,23 @@ namespace ClashHorizon.Tests
         public void Udp_PlaysOnOneMachine()
         {
             var a = UdpLink.Host(0);
+            PlaysOnOneMachine(a, UdpLink.Join("127.0.0.1", a.LocalPort));
+        }
+
+        // The relay's link without the relay: Unity's transport straight to the same machine.
+        [Test]
+        public void Transport_PlaysOnOneMachine()
+        {
+            var a = NetworkDriver.Create();
+            Assert.AreEqual((0, 0), (a.Bind(NetworkEndpoint.LoopbackIpv4), a.Listen()));
+            var b = NetworkDriver.Create();
+            PlaysOnOneMachine(new RelayLink(a), new RelayLink(b, b.Connect(a.GetLocalEndpoint())));
+        }
+
+        static void PlaysOnOneMachine(ILink a, ILink b)
+        {
             var host = OnlineFight.Host(a, Rules(6), 0, "t");
-            var guest = OnlineFight.Join(UdpLink.Join("127.0.0.1", a.LocalPort), 1, "t");
+            var guest = OnlineFight.Join(b, 1, "t");
             for (int i = 0; i < 2000 && guest.Frame < 200; ++i)
             {
                 host.Update(default);
@@ -194,6 +211,12 @@ namespace ClashHorizon.Tests
             Assert.GreaterOrEqual(guest.Frame, 200);
             Assert.Greater(guest.Checked.frame, 0);
             host.Leave();
+            for (int i = 0; i < 500 && guest.State == OnlineFight.Status.Playing; ++i)
+            {
+                guest.Update(default);
+                System.Threading.Thread.Sleep(1);
+            }
+            Assert.AreEqual(OnlineFight.Status.Left, guest.State);  // the goodbye got through
             guest.Leave();
         }
 

@@ -4,7 +4,7 @@ using System.IO;
 
 namespace ClashHorizon.Core
 {
-    // Carries packets between two players; they can get lost, late, doubled or swapped. UdpLink today, a relay service later.
+    // Carries packets between two players; they can get lost, late, doubled or swapped. UdpLink, or RelayLink through Unity.
     public interface ILink : IDisposable
     {
         void Send(byte[] data, int length);
