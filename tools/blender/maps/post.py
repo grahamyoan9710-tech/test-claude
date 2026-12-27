@@ -24,7 +24,7 @@ LOOK = {  # exposure, light band size (stops), outline depth limit, palette size
     "sakura": dict(expo=1.0, step=0.55, oline=34, colors=112),
     "falls": dict(expo=1.1, step=0.55, oline=30, colors=112),
     "bloodmoon": dict(expo=1.6, step=0.6, oline=40, colors=96),
-    "lunaire": dict(expo=1.1, step=0.5, oline=34, colors=160, crease=False),
+    "lunaire": dict(expo=1.25, step=0.5, oline=34, colors=192, crease=False),
 }[NAME.split("_")[0]]
 F = 1920 // W  # upscale to 1920 px wide
 
@@ -139,6 +139,16 @@ if "sun" in meta:  # big low sun with a soft halo, behind everything
         sky[sea] = sky[sea] * 0.88 + hx("#cd96d3") * 0.1
 a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
 col = col * a + sky * (1 - a)
+
+if NAME.startswith("lunaire"):  # floating glowing motes, Minecraft Dungeons style
+    for n in range(110):
+        x, y = rng.randrange(2, W - 2), rng.randrange(int(H * 0.12), H - 2)
+        c = np.array(rng.choice([(1.0, 0.66, 0.94), (0.8, 0.64, 1.0), (1.0, 0.8, 0.55)]))
+        col[y, x] = c
+        hot[y, x] = 1.2
+        if n % 6 == 0:
+            col[y, x + 1] = col[y + 1, x] = c * 0.8
+            hot[y, x + 1] = hot[y + 1, x] = 0.8
 
 # 5. pixel bloom from lamps, glowing seams, the moon
 glow = np.clip(hot, 0, 3)[..., None] * np.clip(col, 0, 1)

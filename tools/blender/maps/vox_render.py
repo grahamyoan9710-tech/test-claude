@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import voxset
 
 args = sys.argv[sys.argv.index("--") + 1:]
-OUT, SAMPLES, CAMS = args[0], int(args[1]), [tuple(map(float, a.split(","))) for a in args[2:]] or [(0.0, 16.5)]
+OUT, SAMPLES, CAMS = args[0], int(args[1]), [tuple(map(float, a.split(","))) for a in args[2:]] or [(0.0, 18.0)]
 W = int(os.environ.get("VOX_W", 960))
 H, TILT, LENS = W * 9 // 16, math.radians(7.0), 35.0
 SKY = dict(top="#26124c", mid="#452374", horizon="#9a68c0", below="#2a0e3c", fog="#8a5cb8", fogk=140, d0=30,
@@ -33,33 +33,33 @@ def image(name, arr):
     return im
 
 
-PALLIN = np.array([lin(h) + (1.0,) for h, _ in voxset.PAL], np.float32)
-GLOW = np.array([g for _, g in voxset.PAL], np.float32)
+col_img, glow_img = voxset.atlas()
+ATL, GLW = image("atlas", col_img), image("glow", glow_img)
+AH, AW = col_img.shape[:2]
 m = bpy.data.materials.new("blocks")
 m.use_nodes = True
 nt = m.node_tree
 bsdf = nt.nodes["Principled BSDF"]
 bsdf.inputs["Roughness"].default_value = 1.0
 bsdf.inputs["Specular IOR Level"].default_value = 0.0   # no sheen: grazing floors went grey
-ca, ga, mul = nt.nodes.new("ShaderNodeAttribute"), nt.nodes.new("ShaderNodeAttribute"), nt.nodes.new("ShaderNodeMath")
-ca.attribute_name, ga.attribute_name, mul.operation = "col", "glow", "MULTIPLY"
-mul.inputs[1].default_value = 3.0
-nt.links.new(ca.outputs["Color"], bsdf.inputs["Base Color"])
-nt.links.new(ca.outputs["Color"], bsdf.inputs["Emission Color"])
-nt.links.new(ga.outputs["Fac"], mul.inputs[0])
-nt.links.new(mul.outputs["Value"], bsdf.inputs["Emission Strength"])
+for img, sock in ((ATL, "Base Color"), (GLW, "Emission Color")):
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image, t.interpolation = img, "Closest"
+    nt.links.new(t.outputs["Color"], bsdf.inputs[sock])
+bsdf.inputs["Emission Strength"].default_value = 3.0
 
-# face: normal, right, up (right x up = normal, so the quad is counter-clockwise from outside)
-FACES = [((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, -1, 0), (0, 0, 1)), ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
-         ((0, -1, 0), (1, 0, 0), (0, 0, 1)), ((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0))]
+# face: normal, right, up (right x up = normal, so the quad is counter-clockwise from outside), atlas face (top/side/bottom)
+FACES = [((1, 0, 0), (0, 1, 0), (0, 0, 1), 1), ((-1, 0, 0), (0, -1, 0), (0, 0, 1), 1), ((0, 1, 0), (-1, 0, 0), (0, 0, 1), 1),
+         ((0, -1, 0), (1, 0, 0), (0, 0, 1), 1), ((0, 0, 1), (1, 0, 0), (0, 1, 0), 0), ((0, 0, -1), (-1, 0, 0), (0, 1, 0), 2)]
 
 
 def mesh(name, grp, index):
-    """One quad per exposed block face, coloured per face from the palette (what Unity will do too)."""
+    """One textured quad per exposed block face: atlas row = material, column = variant x face (what Unity will do)."""
     c, b, lo = grp["c"], grp["b"], np.array(grp["lo"])
+    gi = np.round(lo / b).astype(np.int64)  # global block index offset: variants line up across groups of one size
     solid = c > 0
-    verts, cols = [], []
-    for n, r, u in FACES:
+    verts, uvs = [], []
+    for n, r, u, face in FACES:
         ax = [i for i in range(3) if n[i]][0]
         here, there = [slice(None)] * 3, [slice(None)] * 3
         here[ax], there[ax] = (slice(0, -1), slice(1, None)) if n[ax] > 0 else (slice(1, None), slice(0, -1))
@@ -69,9 +69,16 @@ def mesh(name, grp, index):
         cen = lo + (idx + 0.5 + 0.5 * np.array(n)) * b
         R, U = np.array(r) * b / 2, np.array(u) * b / 2
         verts.append(np.stack([cen - R - U, cen + R - U, cen + R + U, cen - R + U], 1).reshape(-1, 3))
-        cols.append(c[open_])
-    V, C = np.concatenate(verts).astype(np.float32), np.concatenate(cols)
-    F = len(C)
+        mat = c[open_].astype(np.float64)
+        var = voxset.variant(idx[:, 0] + gi[0], idx[:, 1] + gi[1], idx[:, 2] + gi[2])
+        e = 0.02  # stay inside the tile
+        u0 = ((var * 3 + face) * voxset.TEX + e) / AW
+        u1 = ((var * 3 + face + 1) * voxset.TEX - e) / AW
+        v1 = 1 - (mat * voxset.TEX + e) / AH
+        v0 = 1 - ((mat + 1) * voxset.TEX - e) / AH
+        uvs.append(np.stack([np.stack([u0, v0], 1), np.stack([u1, v0], 1), np.stack([u1, v1], 1), np.stack([u0, v1], 1)], 1).reshape(-1, 2))
+    V, UV = np.concatenate(verts).astype(np.float32), np.concatenate(uvs).astype(np.float32)
+    F = len(V) // 4
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(V))
     me.vertices.foreach_set("co", V.ravel())
@@ -80,8 +87,7 @@ def mesh(name, grp, index):
     me.polygons.add(F)
     me.polygons.foreach_set("loop_start", np.arange(0, 4 * F, 4, dtype=np.int32))
     me.update(calc_edges=True)
-    me.attributes.new("col", "FLOAT_COLOR", "FACE").data.foreach_set("color", PALLIN[C].ravel())
-    me.attributes.new("glow", "FLOAT", "FACE").data.foreach_set("value", GLOW[C])
+    me.uv_layers.new().data.foreach_set("uv", UV.ravel())
     me.materials.append(m)
     o = bpy.data.objects.new(name, me)
     scn.collection.objects.link(o)
@@ -90,16 +96,22 @@ def mesh(name, grp, index):
 
 
 groups = voxset.build_lunaire()
+for (p, c, watts) in groups.pop("lights"):  # lanterns: warm pools of light, Minecraft Dungeons style
+    ld = bpy.data.lights.new("lamp", "POINT")
+    ld.energy, ld.color, ld.shadow_soft_size = watts, lin(c), 0.08
+    o = bpy.data.objects.new("lamp", ld)
+    scn.collection.objects.link(o)
+    o.location = p
 for idx, (gname, grp) in enumerate(groups.items(), 1):
     print(gname, mesh(gname, grp, idx), "faces", flush=True)
 
 w = bpy.data.worlds.new("w")
 w.use_nodes = True
 w.node_tree.nodes["Background"].inputs["Color"].default_value = lin("#4a2a78") + (1,)
-w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
 scn.world = w
-for d, c, e in (((-0.35, -0.55, -0.75), "#f0dcff", 5.0), ((0.4, 0.7, -0.45), "#9a70d8", 2.0),
-                ((0.1, 0.3, 0.95), "#c070d0", 2.0)):  # moon key, cool fill, bounce from the clouds below
+for d, c, e in (((-0.45, 0.35, -0.82), "#ece0ff", 4.0), ((-0.3, -0.75, -0.55), "#c8a0ff", 2.5),
+                ((0.1, 0.3, 0.95), "#c070d0", 1.5)):  # key from the front right, moon rim from behind, bounce from below  # moon key, cool fill, bounce from the clouds below
     ld = bpy.data.lights.new("sun", "SUN")
     ld.energy, ld.color, ld.angle = e, lin(c), math.radians(3)
     o = bpy.data.objects.new("sun", ld)
@@ -147,7 +159,7 @@ for n, (cx, dist) in enumerate(CAMS):
     bpy.context.view_layer.update()
     tag = "lunaire_%02d" % n
     meta = dict(SKY, horizon_y=px(cam.location + Vector((0, 1000, 0)))[1],
-                fighters=[{"foot": px((x, 0, 0)), "head": px((x, 0, 1.56))} for x in (-2.0, 2.0)])
+                fighters=[{"foot": px((x, 0, z)), "head": px((x, 0, z + 1.56))} for x, z in ((-2.85, 1.7), (2.2, 0.0))])
     json.dump(meta, open(os.path.join(OUT, tag + ".json"), "w"))
     scn.render.filepath = os.path.join(OUT, tag + ".exr")
     bpy.ops.render.render(write_still=True)

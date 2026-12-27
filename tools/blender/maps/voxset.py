@@ -1,41 +1,48 @@
-# Block sets for the maps: small voxels, so one block reads as one pixel of pixel art. No bpy here: Unity meshes the same data.
-# build_lunaire() -> {group: {"b": block size (BU), "lo": grid corner (BU), "c": uint8 grid of colour indices (0 = air)}}
-# PAL[i] = (sRGB hex, glow strength). Axes: x right, y away from the camera, z up; 1 BU = 100 game units; floor top z = 0.
-# Far groups use bigger blocks so a block stays about one pixel on screen at its distance.
+# Block sets for the maps, Minecraft-Dungeons-like: textured blocks (6x6 texels each, original procedural textures),
+# small enough that a texel reads as one pixel of pixel art. No bpy here: Unity meshes the same data.
+# build_lunaire() -> {group: {"b": block size (BU), "lo": grid corner (BU), "c": uint8 grid of material indices (0 = air)},
+#                     "lights": [((x, y, z), "#rrggbb", watts)]}
+# MATS[i] = (type, shade); atlas() -> (colour, glow) images: row i = material i, columns = VAR variants x (top, side, bottom).
+# The mesher picks a block's variant with variant(i, j, k). Axes: x right, y away from the camera, z up; 1 BU = 100 game
+# units; the main floor's top is z = 0. Far groups use bigger blocks so a texel stays about one screen pixel.
 import math, random
 import numpy as np
 
-N = 6                    # blocks per old (28-wide) block
-B = 8.8 / 28 / N         # near block: the stage (-440..440) is 168 blocks wide
+B = 0.104       # near block: the main stage (-520..520 in game units) is 100 blocks wide
+TEX, VAR = 6, 4  # texels per block side, texture variants per material
 
-RAMPS = {  # dark -> light, sRGB, sampled from the painted Abime Lunaire; glow strength
-    "tile":  (["#4f2961", "#5a2f6a", "#653675", "#6f3c7e", "#7a4387", "#86498f"], 0),
-    "rim":   (["#723e81", "#86498f", "#925198", "#a65fa8"], 0),
-    "carve": (["#b25fa8", "#c46bb6", "#d688c8"], 0.15),
-    "seam":  (["#311340", "#3a1a4a"], 0),
-    "band":  (["#260d3a", "#2c1040", "#321444", "#3a1b4b"], 0),
-    "bline": (["#6a3878", "#794184", "#8a4c92"], 0.2),
-    "rock":  (["#1b0a30", "#200a2c", "#250d3d", "#2c1246", "#34163f", "#3e1a4a", "#4a2154"], 0),
-    "rtop":  (["#4a2154", "#5a2765", "#6e3378", "#89549c"], 0),
-    "root":  (["#3a0f2e", "#4a1640", "#5a2048", "#6c2a50"], 0),
-    "wood":  (["#3a0627", "#44072a", "#54102f", "#661a3a", "#7a2446"], 0),
-    "dark":  (["#1a0614", "#24091e", "#2e0f28", "#3a1532"], 0),
-    "rope":  (["#7a5a70", "#9a7a8a", "#bb9ca8"], 0),
-    "paper": (["#cdb6d6", "#eadaf0"], 0.15),
-    "stone": (["#2c1e3e", "#382a4c", "#46365c", "#56446c", "#68547e"], 0),
-    "roof":  (["#1a0c24", "#22102c", "#2c1636", "#381e42"], 0),
-    "shoji": (["#9a5866", "#b8707a"], 0.45),
-    "lamp":  (["#ffc27a", "#ffdca8"], 1.6),
-    "cloth": (["#4a0c2c", "#5e1238", "#741c46"], 0),
-    "cloud": (["#2e0e3a", "#3a145a", "#451764", "#511c6e", "#5d247c", "#6a2a88", "#773494", "#82409e",
-               "#9056b0", "#9e68bf", "#ae7cc9", "#c08ed0", "#d6a4da"], 0.2),  # partly self-lit, like painted clouds
+# type: (pattern, base colour per shade dark -> light, glow strength). Colours: Abime Lunaire's purples, pushed brighter and
+# more saturated like Minecraft Dungeons, with its accents: lacquer red, warm lanterns, glowing runes and crystals.
+TYPES = {
+    "tile":    ("tile",   ["#9c84c8", "#ae96d8", "#c0aae6"], 0),
+    "inlay":   ("inlay",  ["#c858d0", "#e070e4"], 1.4),
+    "brick":   ("brick",  ["#55427a", "#634e8a", "#725c9a"], 0),
+    "rune":    ("rune",   ["#4a3868"], 1.6),
+    "trim":    ("trim",   ["#3a2a58", "#4a3868"], 0),
+    "rock":    ("rock",   ["#2c1c40", "#38244e", "#45305e", "#533a6e", "#62467e"], 0),
+    "moss":    ("moss",   ["#2a8272", "#329884", "#3eac94"], 0),
+    "vine":    ("vine",   ["#1e5a58", "#28706a"], 0.8),
+    "crystal": ("crystal", ["#8a3ad8", "#b058f8"], 1.0),
+    "wood":    ("wood",   ["#a01e34", "#bc2a40", "#d43a50"], 0),
+    "dark":    ("rock",   ["#1e1226", "#2a1a34"], 0),
+    "rope":    ("rope",   ["#c8b28e", "#e0ccaa"], 0),
+    "paper":   ("paper",  ["#f2e2f6"], 0.5),
+    "stone":   ("stone",  ["#6a5c8a", "#7c6e9c", "#8e80ae"], 0),
+    "roof":    ("roof",   ["#2e2248", "#3a2c58"], 0),
+    "shoji":   ("paper",  ["#ffb870"], 0.9),
+    "lamp":    ("lamp",   ["#ff8a30"], 0.55),
+    "plank":   ("plank",  ["#5a3a6a", "#6a4a7a"], 0),
+    "cloth":   ("cloth",  ["#a01e3a"], 0),
+    "gold":    ("trim",   ["#d8a040"], 0.4),
+    "cloud":   ("cloud",  ["#3e1a6a", "#4c2078", "#5c2a88", "#6c3498", "#7e42a8", "#9052b8", "#a466c6", "#b87cd2",
+                           "#cc94dc", "#e0aee6", "#f0c8ee"], 0.2),
 }
-PAL = [("#000000", 0.0)]
-IDX = {}
-for _n, (_cols, _g) in RAMPS.items():
-    IDX[_n] = np.arange(len(PAL), len(PAL) + len(_cols))
-    PAL += [(c, _g) for c in _cols]
-assert len(PAL) < 255
+MATS, IDX, GLOW = [("air", 0)], {}, [0.0]
+for _n, (_p, _cols, _g) in TYPES.items():
+    IDX[_n] = np.arange(len(MATS), len(MATS) + len(_cols))
+    MATS += [(_n, s) for s in range(len(_cols))]
+    GLOW += [_g] * len(_cols)
+assert len(MATS) < 255
 
 
 # ------------------------------------------------------------------ noise (deterministic, numpy only)
@@ -43,6 +50,11 @@ def _hash(i, j, k, seed):
     h = (i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ (seed * 2654435761 % 4294967291)
     h = (h ^ (h >> 13)) * 1274126177
     return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
+def variant(i, j, k):
+    """Texture variant of block (i, j, k) of a grid (Unity must use the same formula)."""
+    return (_hash(np.asarray(i, np.int64), np.asarray(j, np.int64), np.asarray(k, np.int64), 77) * VAR).astype(int) % VAR
 
 
 def vnoise(X, Y, Z, s, seed):
@@ -74,10 +86,10 @@ def cellrand(X, Y, Z, seed):
     return _hash(np.round(X * 1e4).astype(np.int64), np.round(Y * 1e4).astype(np.int64), np.round(Z * 1e4).astype(np.int64), seed)
 
 
-def tex(X, Y, Z, seed, s=0.35, grain=0.35):
-    """Clustered shading value 0..1: soft patches plus per-block grain, contrast pushed like hand-placed pixels."""
+def tex(X, Y, Z, seed, s=0.5, grain=0.15):
+    """Shade value 0..1 across a surface: soft patches and a little per-block grain (the texture does the detail)."""
     t = (1 - grain) * fbm(X, Y, Z, s, seed) + grain * cellrand(X, Y, Z, seed)
-    return np.clip((t - 0.5) * 1.7 + 0.5, 0, 0.999)
+    return np.clip((t - 0.5) * 1.6 + 0.5, 0, 0.999)
 
 
 def pick(t, name):
@@ -85,15 +97,122 @@ def pick(t, name):
     return r[np.clip((np.asarray(t) * len(r)).astype(int), 0, len(r) - 1)]
 
 
+# ------------------------------------------------------------------ textures (6x6, sRGB 0..1)
+def _hx(s):
+    return np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], np.float64) / 255
+
+
+GLYPHS = [["X..X", ".XX.", ".XX.", "X..X"], [".XX.", "X..X", ".XX.", ".X.."],
+          ["XXX.", "..X.", ".XXX", ".X.."], ["X.X.", "XXX.", "..X.", "..XX"]]
+
+
+def _tile(pat, col, face, v, seed):
+    """One face texture: face 0 top, 1 side, 2 bottom; v = variant. Returns colour (6, 6, 3) and glow mask (6, 6)."""
+    r = np.random.default_rng(seed)
+    c = _hx(col)
+    t = np.ones((TEX, TEX, 1)) * c * (1 + (r.random((TEX, TEX, 1)) - 0.5) * 0.12)
+    y, x = np.mgrid[0:TEX, 0:TEX]
+    g = np.zeros((TEX, TEX))
+    lit, dim = 1.18, 0.74
+    if pat in ("tile", "inlay"):
+        t[(y == 0) | (x == 0)] *= lit
+        t[(y == 5) | (x == 5)] *= dim
+        if pat == "inlay":
+            g[:] = 0.6; g[(y == 0) | (x == 0) | (y == 5) | (x == 5)] = 0.2
+        elif v == 1:
+            t[2 + r.integers(0, 2), 1:4] *= 0.9  # a faint scratch
+    elif pat in ("brick", "rune", "stone"):
+        if face == 1:
+            mort = (y == 2) | (y == 5) | ((y < 2) & (x == (5 if v % 2 else 2))) | ((y > 2) & (y < 5) & (x == (2 if v % 2 else 5)))
+            if pat == "stone":
+                mort = (y % 3 == 2) | (x % 3 == (y // 3) % 3)
+            t[mort] *= 0.55
+            t[(y == 0) | (y == 3)] *= 1.1
+            if pat == "rune":
+                gl = np.array([[ch == "X" for ch in row] for row in GLYPHS[v]])
+                m = np.zeros((TEX, TEX), bool); m[1:5, 1:5] = gl
+                t[m] = _hx("#ff9ef0"); g[m] = 1
+        else:
+            t[(y == 0) | (x == 0)] *= lit; t[(y == 5) | (x == 5)] *= dim
+    elif pat == "trim":
+        if face == 1:
+            t[y == 0] *= 1.35; t[y == 5] *= 0.6; t[y == 3] *= 0.85
+        else:
+            t[(y == 0) | (x == 0)] *= lit; t[(y == 5) | (x == 5)] *= dim
+    elif pat == "rock":
+        t = np.ones((TEX, TEX, 1)) * c
+        t[(x + y + v) % 7 < 3] *= 1.08
+        t[(y == 0) | (x == 0)] *= 1.12
+        t[(y == 5) | (x == 5)] *= 0.8
+        if v == 2:
+            t[1 + (x % 2), x] *= 0.75
+    elif pat == "moss":
+        rock = np.ones((TEX, TEX, 1)) * _hx("#45305e") * (1 + (r.random((TEX, TEX, 1)) - 0.5) * 0.1)
+        if face == 1:  # moss hangs over the top of the side, in drips
+            drip = np.array([r.integers(1, 4) for _ in range(TEX)])
+            t = np.where((y < drip[x])[..., None], t, rock)
+        elif face == 2:
+            t = rock
+        fl = r.random((TEX, TEX)) > 0.86
+        t[fl & (face == 0)] = _hx(["#f0a0e0", "#ffe0a0", "#a0e8ff", "#f0a0e0"][v])  # little flowers
+    elif pat == "vine":
+        t[r.random((TEX, TEX)) > 0.6] *= 1.3
+        t[r.random((TEX, TEX)) > 0.75] *= 0.6
+        if v == 0:  # a glowing bud
+            bx, by = r.integers(1, 5, 2)
+            t[by, bx] = _hx("#ff8ee6"); g[by, bx] = 1
+    elif pat == "crystal":
+        t[(x + y) % 4 == 0] *= 1.35; t[(x - y) % 5 == 0] *= 0.78
+        g[:] = 0.7; g[(x + y) % 4 == 0] = 1
+    elif pat == "wood":
+        if face == 1:
+            t[:, (x[0] + v) % 3 == 0] *= 0.82; t[:, (x[0] + v) % 3 == 1] *= 1.08
+        else:
+            t[(y == 0) | (x == 0)] *= 1.1; t[2:4, 2:4] *= 0.85
+    elif pat == "plank":
+        t[y % 3 == 2] *= 0.62; t[(y % 3 == 0) & (x == (1 + v) % 6)] *= 0.8
+    elif pat == "roof":
+        t[y % 3 == 0] *= 0.62; t[(y % 3 == 1) & ((x + y // 3 * 2) % 3 == 0)] *= 1.2
+    elif pat == "paper":
+        t[(x == 0) | (y == 0) | (x == 5) | (y == 5)] = c * 0.3
+        g[:] = 1; g[(x == 0) | (y == 0) | (x == 5) | (y == 5)] = 0
+    elif pat == "lamp":
+        g[:] = 1; t[(x == 0) | (x == 5)] *= 0.8
+    elif pat == "rope":
+        t[(x + y) % 3 == 0] *= 0.75
+    elif pat == "cloth":
+        t[(x + y) % 2 == 0] *= 0.9; t[y == 5] *= 0.7
+    elif pat == "cloud":
+        t = t * 0.6 + np.ones((TEX, TEX, 1)) * c * 0.4
+    return np.clip(t, 0, 1), g
+
+
+def atlas():
+    """(colour, glow) sRGB arrays, top-left origin: row m = material m (6 px tall), column (v * 3 + face) * 6."""
+    n = len(MATS)
+    col = np.zeros((TEX * n, TEX * VAR * 3, 3)); glow = np.zeros_like(col)
+    for m, (name, shade) in enumerate(MATS):
+        if m == 0:
+            continue
+        pat, cols, gs = TYPES[name]
+        for v in range(VAR):
+            for face in range(3):
+                t, g = _tile(pat, cols[shade], face, v, m * 131 + v * 7 + face)
+                ys, xs = m * TEX, (v * 3 + face) * TEX
+                col[ys:ys + TEX, xs:xs + TEX] = t
+                glow[ys:ys + TEX, xs:xs + TEX] = t * (g * gs / 2.4)[..., None]
+    return col, np.clip(glow, 0, 1)
+
+
 # ------------------------------------------------------------------ grid
 class Grid:
     def __init__(s, b, lo, hi):
         s.b, s.hi = b, np.array(hi, float)
         s.lo = np.floor(np.array(lo, float) / b + 1e-9) * b   # block faces on multiples of b: the floor top lands on z = 0
-        s.c = np.zeros([int(math.ceil((h - l) / b)) for l, h in zip(lo, hi)], np.uint8)
+        s.c = np.zeros([int(math.ceil((h - l) / b)) for l, h in zip(s.lo, hi)], np.uint8)
 
     def put(s, lo, hi, fn):
-        """fn(X, Y, Z) -> colour index per block centre inside the box lo..hi (BU); 0 keeps, 255 carves."""
+        """fn(X, Y, Z) -> material per block centre inside the box lo..hi (BU); 0 keeps, 255 carves."""
         i0 = [max(0, int(math.floor((l - o) / s.b))) for l, o in zip(lo, s.lo)]
         i1 = [min(n, int(math.ceil((h - o) / s.b))) for h, o, n in zip(hi, s.lo, s.c.shape)]
         if any(a >= e for a, e in zip(i0, i1)):
@@ -122,20 +241,20 @@ def seg_d(X, Y, Z, p, q):
     return np.sqrt((X - p[0] - t * d[0]) ** 2 + (Y - p[1] - t * d[1]) ** 2 + (Z - p[2] - t * d[2]) ** 2), t
 
 
-def box(g, x0, x1, y0, y1, z0, z1, name, seed=0, s=0.3):
+def box(g, x0, x1, y0, y1, z0, z1, name, seed=0, s=0.5):
     g.put((x0, y0, z0), (x1, y1, z1), lambda X, Y, Z: pick(tex(X, Y, Z, seed, s), name))
 
 
 def tube(g, pts, r, name, seed=0):
-    """A rope, root or pole through the points, radius r."""
+    """A rope, root, vine or pole through the points, radius r."""
     for p, q in zip(pts[:-1], pts[1:]):
         def fn(X, Y, Z, p=p, q=q):
             d, _ = seg_d(X, Y, Z, p, q)
-            return np.where(d <= r, pick(tex(X, Y, Z, seed, 0.2), name), 0)
+            return np.where(d <= r, pick(tex(X, Y, Z, seed, 0.3), name), 0)
         g.put(np.minimum(p, q) - r - g.b, np.maximum(p, q) + r + g.b, fn)
 
 
-def hang(a, b_, sag, n=14):
+def hang(a, b_, sag, n=12):
     """Points of a sagging rope from a to b."""
     a, b_ = np.asarray(a, float), np.asarray(b_, float)
     return [a + (b_ - a) * t - np.array([0, 0, sag * 4 * t * (1 - t)]) for t in np.linspace(0, 1, n)]
@@ -148,109 +267,148 @@ def blob(g, c, rad, name, seed, amp=0.3, s=None, shade=None):
     def fn(X, Y, Z):
         d = ((X - c[0]) / rad[0]) ** 2 + ((Y - c[1]) / rad[1]) ** 2 + ((Z - c[2]) / rad[2]) ** 2
         n = fbm(X, Y, Z, s, seed)
-        t = tex(X, Y, Z, seed + 5, grain=0.2) if shade is None else shade(X, Y, Z)
+        t = tex(X, Y, Z, seed + 5) if shade is None else shade(X, Y, Z)
         return np.where(d < (1 + amp * (n - 0.5) * 2) ** 2, pick(t, name), 0)
     g.put(np.asarray(c) - rad * (1 + amp), np.asarray(c) + rad * (1 + amp), fn)
 
 
+def crystals(g, rnd, n, xr, yr, zr, seed, up=True):
+    """Glowing crystal clusters: a few leaning spikes."""
+    for i in range(n):
+        base = np.array((rnd.uniform(*xr), rnd.uniform(*yr), rnd.uniform(*zr)))
+        for _ in range(rnd.randint(2, 4)):
+            L = rnd.uniform(0.2, 0.45) * (1 if up else -1)
+            tip = base + np.array((rnd.uniform(-0.2, 0.2), rnd.uniform(-0.1, 0.1), L))
+            def fn(X, Y, Z, base=base, tip=tip):
+                d, t = seg_d(X, Y, Z, base, tip)
+                return np.where(d <= g.b * (1.2 - 1.0 * t), pick(cellrand(X, Y, Z, seed), "crystal"), 0)
+            g.put(np.minimum(base, tip) - 0.25, np.maximum(base, tip) + 0.25, fn)
+
+
 # ------------------------------------------------------------------ pieces
-MEANDER = ["XXXXX.", "X...X.", "X.X.X.", "X.X...", "X.XXXX"]  # carved key pattern on the stage's band
+STAGE_X, STAGE_Y0, STAGE_Y1 = 5.2, -1.3, 1.5   # main stage: Solid(-520, 520, 0, 70)
+LIGHTS = []
 
 
 def stage(g):
-    """The playable slab: tiled top with carved rings and a lit rim, a band with a raised key pattern, a heavy lip."""
+    """The playable slab: tiled top with a glowing inlaid ring, a brick band with glowing runes, a heavy trim."""
     b = g.b
-    x0, x1, y0, y1 = -4.4, 4.4, -1.3, 1.5
-    key = np.array([[ch == "X" for ch in row] for row in MEANDER])
+    x0, x1, y0, y1 = -STAGE_X, STAGE_X, STAGE_Y0, STAGE_Y1
 
     def fn(X, Y, Z):
         kz = np.floor(-Z / b).astype(int)                       # block row from the top (0 = top layer)
         e = np.minimum.reduce([X - x0, x1 - X, Y - y0, y1 - Y])   # distance in from the slab side
         ein = np.floor(e / b).astype(int)
-        lip = (kz >= 9) & (kz <= 10)
-        body = (kz >= 0) & (kz <= 10) & ((e > 0) | (lip & (e > -b)))
-        r = 3 * b                                                # rounded top edge
-        body &= ~((e < r) & (-Z < r) & ((r - e) ** 2 + (r + Z) ** 2 > r * r))
-        band = (kz >= 2) & (kz <= 8)
-        front = (Y - y0 < b) | (y1 - Y < b)
-        u = np.floor(np.where(front, X - x0, Y - y0) / b).astype(int)
-        row = np.clip(kz - 3, 0, 4)
-        line = key[row, u % 6] & (kz >= 3) & (kz <= 7) | (kz == 2) | (kz == 8)
-        body &= ~(band & (ein == 0) & ~line)                    # the key pattern stands out of a recessed band
-        t = tex(X, Y, Z, 3, 0.45)
-        out = pick(t * 0.9, "band")
-        out = np.where(band & (ein == 0), pick(t, "bline"), out)
-        out = np.where(lip, np.where(kz == 9, pick(0.25 + t * 0.5, "rim"), pick(t, "band")), out)
-        # top layer: a lit rim, big tiles with dark seams, carved rings, faint cracks
-        top = kz <= 1
-        tile_row = np.floor((Y - y0 - 0.2) / 0.7)
-        sx = X - x0 + (tile_row % 2) * 0.55
-        tx = np.floor(sx / 1.1)
-        seam = ((sx - tx * 1.1) < b) | ((Y - y0 - 0.2 - tile_row * 0.7) < b)
-        tone = _hash(tx.astype(np.int64), tile_row.astype(np.int64), 0, 9) * 0.35
-        tt = np.clip(tex(X, Y, Z, 4, 0.5, 0.25) * 0.65 + tone, 0, 0.999)
-        tops = pick(tt, "tile")
-        tops = np.where(seam, pick(tt, "seam"), tops)
-        ring = lambda cx, cy, rx, ry: np.abs(np.hypot((X - cx) / rx, (Y - cy) / ry) - 1) * min(rx, ry) < b * 0.75
-        carve = ring(0, 0.1, 1.75, 0.95) | ring(0, 0.1, 1.45, 0.72)
-        carve |= (ring(3.05, 0.1, 0.62, 0.7) & (X > 3.05)) | (ring(-3.05, 0.1, 0.62, 0.7) & (X < -3.05))
-        carve |= (np.abs(Y - 0.1) < b * 0.6) & (np.abs(X) > 1.75) & (np.abs(X) < 2.43)
-        tops = np.where(carve, pick(tex(X, Y, Z, 6, 0.3), "carve"), tops)
-        crack = (np.abs(fbm(X, Y, 0 * Z, 0.55, 12) - 0.5) < 0.012) & (fbm(X, Y, 0 * Z, 1.4, 13) > 0.55)
-        tops = np.where(crack & ~carve, pick(tt, "seam"), tops)
-        tops = np.where(ein < 4, pick(0.3 + tex(X, Y, Z, 7, 0.4) * 0.7, "rim"), tops)
-        out = np.where(top, tops, out)
+        lip = kz == 5
+        body = (kz >= 0) & (kz <= 6) & ((e > 0) | (lip & (e > -b)))
+        body &= ~((ein == 0) & (kz == 0) & ((X - x0 < b) | (x1 - X < b)) & ((Y - y0 < b) | (y1 - Y < b)))  # soft corners
+        t = tex(X, Y, Z, 3, 0.8)
+        out = pick(t, "brick")
+        u = np.floor((np.where((Y - y0 < b) | (y1 - Y < b), X, Y) + 20) / b).astype(int)
+        out = np.where((kz >= 2) & (kz <= 3) & (ein == 0) & (u % 4 == 1), IDX["rune"][0], out)
+        out = np.where(lip | (kz == 6), pick(t, "trim"), out)
+        ring = np.abs(np.hypot(X / 2.1, (Y - 0.1) / 1.05) - 1) * 1.05 < b * 1.05   # 2 blocks wide: the floor is seen edge-on
+        ring |= np.abs(np.hypot(X / 1.6, (Y - 0.1) / 0.7) - 1) * 0.7 < b * 0.55
+        tops = np.where(ein < 2, pick(0.75 + 0.25 * t, "tile"), pick(t * 0.8, "tile"))
+        tops = np.where(ring, pick(t, "inlay"), tops)
+        out = np.where(kz == 0, tops, out)
         return np.where(body, out, 0)
-    g.put((x0 - b, y0 - b, -11 * b), (x1 + b, y1 + b, 0), fn)
+    g.put((x0 - b, y0 - b, -7 * b), (x1 + b, y1 + b, 0), fn)
+    for sx in (-1, 1):  # stone lanterns at the back corners: warm light pools on the floor
+        lantern(g, sx * (STAGE_X - 0.35), STAGE_Y1 - 0.3, 0.0, 70 + sx)
 
 
 def under_rock(g, seed=21):
-    """Lumpy rock hanging under the slab, roots in loops and strands, a few loose stones."""
-    zt = -11 * g.b
+    """Lumpy rock under the slab, crystal clusters, hanging vines with glowing buds, a few loose stones."""
+    zt = -7 * g.b
     rnd = random.Random(seed)
-    for i, (cx, rx, rz) in enumerate(((-3.5, 0.85, 1.0), (-2.4, 1.0, 1.6), (-1.0, 1.1, 2.1), (0.5, 1.2, 2.5),
-                                      (1.9, 1.0, 1.9), (3.2, 0.95, 1.4), (4.0, 0.6, 0.8))):
+    xs = np.linspace(-STAGE_X + 0.7, STAGE_X - 0.7, 8)
+    for i, cx in enumerate(xs):
+        rx, rz = rnd.uniform(0.8, 1.1), 1.0 + 1.6 * (1 - (cx / STAGE_X) ** 2) + rnd.uniform(0, 0.5)
         c = (cx, 0.15 + rnd.uniform(-0.15, 0.15), zt + 0.15)
         def shade(X, Y, Z, c=c):
-            return np.clip(tex(X, Y, Z, seed + 40, 0.3, 0.2) * 0.8 + 0.25 * (Z - c[2]) / 1.5 + 0.12, 0, 0.999)
-        blob(g, c, (rx, 1.25, rz), "rock", seed + i, amp=0.35, s=0.5, shade=shade)
-        for _ in range(2):  # hanging lumps
-            blob(g, (cx + rnd.uniform(-rx, rx) * 0.6, 0.1 + rnd.uniform(-0.6, 0.6), zt - rz * rnd.uniform(0.7, 1.0)),
-                 (rx * 0.35, 0.4, rz * 0.45), "rock", seed + 50 + i, amp=0.4, s=0.3, shade=shade)
-    g.put((-5.2, -1.9, zt), (5.2, 2.2, 1.0), lambda X, Y, Z: np.full(X.shape, 255))  # rock stays under the slab (built next)
-    for i in range(13):  # roots: loops between two anchors, or dangling strands
-        x = -3.8 + i * 0.62 + rnd.uniform(-0.2, 0.2)
-        y = -1.05 + rnd.uniform(0, 0.25)
-        za = zt - rnd.uniform(0.05, 0.6)
-        if i % 3 != 2:
-            x2 = x + rnd.uniform(0.4, 0.9)
-            pts = hang((x, y, za), (x2, y, za - rnd.uniform(-0.3, 0.3)), rnd.uniform(0.35, 0.9))
-        else:
-            L, ph = rnd.uniform(0.6, 1.3), rnd.uniform(0, 6)
-            pts = [np.array((x + 0.06 * math.sin(ph + t * 5), y - 0.05 * t, za - L * t)) for t in np.linspace(0, 1, 10)]
-        tube(g, pts, g.b * 0.7, "root", seed + i)
-    for i in range(7):
-        r = rnd.uniform(0.05, 0.12)
-        blob(g, (rnd.uniform(-3.8, 3.8), rnd.uniform(-0.8, 0.8), zt - rnd.uniform(1.2, 2.8)), (r, r, r * 0.9), "rock",
-             seed + 80 + i, amp=0.3, s=0.1)
+            return np.clip(tex(X, Y, Z, seed + 40, 0.5) * 0.7 + 0.3 * (Z - c[2]) / 2.0 + 0.3, 0, 0.999)
+        blob(g, c, (rx, 1.25, rz), "rock", seed + i, amp=0.35, s=0.6, shade=shade)
+        blob(g, (cx + rnd.uniform(-0.4, 0.4), 0.1 + rnd.uniform(-0.5, 0.5), zt - rz * rnd.uniform(0.8, 1.0)),
+             (rx * 0.35, 0.45, rz * 0.45), "rock", seed + 50 + i, amp=0.4, s=0.35, shade=shade)
+    g.put((-6.5, -2.5, zt), (6.5, 2.5, 1.5), lambda X, Y, Z: np.full(X.shape, 255))  # rock stays under the slab (built next)
+    crystals(g, rnd, 4, (-4.2, 4.2), (-1.0, -0.6), (-2.6, -1.2), seed + 90, up=False)
+    for i in range(16):  # vines: hanging strands from the slab's front
+        x = -STAGE_X + 0.3 + i * (2 * STAGE_X - 0.6) / 15 + rnd.uniform(-0.15, 0.15)
+        y = STAGE_Y0 + rnd.uniform(0.0, 0.2)
+        L, ph = rnd.uniform(0.5, 1.8), rnd.uniform(0, 6)
+        pts = [np.array((x + 0.08 * math.sin(ph + t * 4), y - 0.03 * t, zt - L * t)) for t in np.linspace(0, 1, 8)]
+        tube(g, pts, g.b * 0.55, "vine", seed + i)
+    for i in range(6):
+        r = rnd.uniform(0.08, 0.18)
+        blob(g, (rnd.uniform(-4.5, 4.5), rnd.uniform(-0.8, 0.8), zt - rnd.uniform(1.5, 3.0)), (r, r, r * 0.9), "rock",
+             seed + 80 + i, amp=0.3, s=0.15)
 
 
-def island(g, cx, cy, zt, rx, ry, depth, seed, bumps=0.08):
-    """Floating rock: a lit, slightly rough top, a jagged tapering underside with spikes."""
-    b = g.b
+def platform(g, x0, x1, z, seed):
+    """Floating pass-through ledge (Thin, top at z): tiled top, brick underside, a hanging crystal."""
+    y0, y1 = -0.55, 0.85
     def fn(X, Y, Z):
-        X2, Y2 = X[:, :, :1], Y[:, :, :1]
-        edge = 1 + 0.5 * (fbm(X2, Y2, 0 * X2, max(rx, ry) * 0.45, seed) - 0.5)
-        dn = np.hypot((X2 - cx) / rx, (Y2 - cy) / ry) / edge
-        top = zt + bumps * (fbm(X2, Y2, 0 * X2, 0.35, seed + 1) - 0.5) * 2 - 0.25 * dn ** 6
-        spikes = np.where(fbm(X2, Y2, 0 * X2, 0.25, seed + 2) > 0.62, 1.6, 1.0)
-        h = depth * np.clip(1 - dn, 0, 1) ** 0.8 * (0.55 + 0.9 * fbm(X2, Y2, 0 * X2, 0.45, seed + 3)) * spikes
-        inside = (dn < 1) & (Z <= top) & (Z >= top - np.maximum(h, 2 * b))
-        strata = 0.12 * np.sin(Z * 9 + 3 * fbm(X, Y, Z, 0.6, seed + 4))
-        t = np.clip(tex(X, Y, Z, seed + 5, 0.3, 0.2) * 0.75 + strata + 0.2 * (Z - zt) / depth + 0.18, 0, 0.999)
-        out = np.where(Z > top - 2.5 * b, pick(tex(X, Y, Z, seed + 6, 0.3), "rtop"), pick(t, "rock"))
-        return np.where(inside, out, 0)
-    g.put((cx - rx * 1.3, cy - ry * 1.3, zt - depth * 1.7), (cx + rx * 1.3, cy + ry * 1.3, zt + bumps + b), fn)
+        e = np.minimum.reduce([X - x0, x1 - X, Y - y0, y1 - Y])
+        kz = np.floor((z - Z) / g.b).astype(int)
+        under = (kz == 2) & (e > 2 * g.b)
+        body = ((kz <= 1) & (e > 0)) | under
+        t = tex(X, Y, Z, seed, 0.6)
+        out = np.where(kz == 0, pick(np.where(e < 2 * g.b, 0.8 + 0.2 * t, 0.3 + 0.4 * t), "tile"), pick(t, "brick"))
+        out = np.where(under, pick(t, "trim"), out)
+        return np.where(body & (kz >= 0), out, 0)
+    g.put((x0, y0, z - 3 * g.b), (x1, y1, z), fn)
+    rnd = random.Random(seed)
+    crystals(g, rnd, 1, ((x0 + x1) / 2 - 0.2, (x0 + x1) / 2 + 0.2), (0.0, 0.2), (z - 3 * g.b, z - 3 * g.b), seed + 1, up=False)
+    for xx in (x0 + 0.25, x1 - 0.25):  # chains up into the dark: the ledges hang from nothing you can see
+        tube(g, [np.array((xx, 0.6, z)), np.array((xx, 0.6, z + 6.0))], g.b * 0.45, "dark", seed)
+
+
+def cliff(g, side, seed):
+    """Side cliff with a built wall facing the stage: Solid(700..1060 x side, top 2.6 BU, down to -3 BU).
+    Launched fighters bounce off its wall; strong launches fly over it."""
+    b = g.b
+    xw, zt, zb = 7.0 * side, 2.6, -1.8
+    lo_x, hi_x = min(xw, 10.8 * side), max(xw, 10.8 * side)
+    y0, y1 = -0.95, 3.6
+    def fn(X, Y, Z):
+        dw = (X - xw) * side                                     # depth behind the wall face
+        jag = 0.5 * fbm(X, 0 * Y, Z, 1.1, seed)
+        front = y0 + jag * np.clip(dw / 0.6, 0, 1)                # the rock front bulges and dents; the wall edge stays straight
+        inside = (dw >= 0) & (Y > front) & (Y < y1 - 0.4 * fbm(X, Y, 0 * Z, 0.8, seed + 2)) & (dw < 3.8)
+        top = zt - np.where(dw < 0.3, 0.0, 0.12 * fbm(X, Y, 0 * Z, 0.5, seed + 3))
+        under = zb - 1.8 * np.clip(1 - np.abs(Y - 1.1) / 2.4, 0, 1) * (0.4 + fbm(X, Y, 0 * Z, 0.35, seed + 4)) * np.clip(dw / 1.5, 0.2, 1)
+        body = inside & (Z <= top) & (Z >= under)
+        t = np.clip(tex(X, Y, Z, seed + 5, 1.2, 0.05) * 0.8 + 0.2 * (Z - zb) / 4.4, 0, 0.999)
+        out = pick(t, "rock")
+        ledge = Z > top - 1.5 * b
+        out = np.where(ledge, pick(tex(X, Y, Z, seed + 7), "moss"), out)
+        wall = (dw < 2 * b) & (Z > zb + 0.2)
+        pil = np.floor((Y + 20) / b).astype(int) % 8 == 0
+        out = np.where(wall, pick(t, "brick"), out)
+        out = np.where(wall & ((np.abs(Z - 1.0) < b * 0.6) | (Z > zt - b)), pick(t, "trim"), out)
+        body &= ~((dw < b) & ~pil & (Z > zb + 0.2) & (Z < zt - b))  # pilasters stand one block out of the wall
+        return np.where(body, out, 0)
+    g.put((lo_x - 0.3, y0 - 0.2, zb - 2.0), (hi_x + 0.3, y1 + 0.5, zt + b), fn)
+    rnd = random.Random(seed)
+    crystals(g, rnd, 4, (lo_x + 0.4, hi_x - 0.4), (-1.0, 2.5), (zb - 0.8, zb - 0.2), seed + 9, up=False)
+    crystals(g, rnd, 3, (lo_x + 0.6, hi_x - 0.4), (-0.5, -0.3), (-1.4, 1.5), seed + 10, up=True)
+    for i in range(12):
+        x = xw + side * rnd.uniform(0.1, 3.2)
+        z0 = zt - 0.05
+        pts = [np.array((x, y0 + 0.35, z0 - L)) for L in np.linspace(0, rnd.uniform(0.5, 1.6), 6)]
+        tube(g, pts, g.b * 0.55, "vine", seed + 20 + i)
+    for z in (0.35, 1.7):  # wall lanterns: warm pools of light on the bricks
+        sconce(g, xw - side * 0.05, -0.2, z, side)
+
+
+def sconce(g, x, y, z, side):
+    b = g.b
+    box(g, x - b if side > 0 else x, x if side > 0 else x + b, y - b, y + b, z - b, z + b, "dark", 5)
+    lx = x - side * 1.5 * b
+    box(g, lx - b, lx + b, y - b, y + b, z, z + 3 * b, "lamp", 6)
+    box(g, lx - 1.5 * b, lx + 1.5 * b, y - 1.5 * b, y + 1.5 * b, z + 3 * b, z + 4 * b, "dark", 7)
+    LIGHTS.append(((lx, y - 0.3, z + 0.18), "#ff9a40", 80.0))
 
 
 def torii(g, cx, cy, z0, span, h, r, broken=0, tilt=0.0, seed=0):
@@ -263,12 +421,11 @@ def torii(g, cx, cy, z0, span, h, r, broken=0, tilt=0.0, seed=0):
         p, q = (px, cy, z0), (px - s * hh * lean, cy, z0 + hh)
         def fn(X, Y, Z, p=p, q=q, hh=hh, s=s):
             d, t = seg_d(X, Y, Z, p, q)
-            jag = Z < z0 + hh - (0.25 * fbm(X, Y, Z, 0.08, seed + s) if broken == s else 0)
-            grain = np.clip(tex(X, Y, Z, seed + 2, 0.15) * 0.6 + 0.3 * np.sin((X - p[0]) * 40), 0, 0.999)
-            return np.where((d <= r) & jag, pick(grain, "wood"), 0)
+            jag = Z < z0 + hh - (0.25 * fbm(X, Y, Z, 0.1, seed + s) if broken == s else 0)
+            return np.where((d <= r) & jag, pick(tex(X, Y, Z, seed + 2, 0.4), "wood"), 0)
         g.put((px - r - h * lean - b, cy - r - b, z0), (px + r + h * lean + b, cy + r + b, z0 + hh + b), fn)
-        g.put((px - r * 1.35, cy - r * 1.35, z0), (px + r * 1.35, cy + r * 1.35, z0 + 0.16),
-              lambda X, Y, Z, px=px: np.where(np.hypot(X - px, Y - cy) <= r * 1.35, pick(tex(X, Y, Z, 3), "dark"), 0))
+        g.put((px - r * 1.4, cy - r * 1.4, z0), (px + r * 1.4, cy + r * 1.4, z0 + 0.2),
+              lambda X, Y, Z, px=px: np.where(np.hypot(X - px, Y - cy) <= r * 1.4, pick(tex(X, Y, Z, 3), "dark"), 0))
     piv = (cx - broken * span / 2, z0 + h) if broken else (cx, z0 + h)
     a = math.radians(tilt)
     L, lift, top = span + 1.5, 0.22, z0 + h
@@ -276,39 +433,35 @@ def torii(g, cx, cy, z0, span, h, r, broken=0, tilt=0.0, seed=0):
     def beams(X, Y, Z):
         Xl = piv[0] + (X - piv[0]) * math.cos(a) + (Z - piv[1]) * math.sin(a)
         Zl = piv[1] - (X - piv[0]) * math.sin(a) + (Z - piv[1]) * math.cos(a)
-        u = np.abs(Xl - cx)
-        wy = np.abs(Y - cy)
+        u, wy = np.abs(Xl - cx), np.abs(Y - cy)
         out = np.zeros(X.shape, np.int64)
-        t = tex(X, Y, Z, seed + 7, 0.2)
-        nuki = (u < span / 2 + 0.42) & (wy < r * 0.7) & (np.abs(Zl - (z0 + h * 0.78)) < r * 0.55)
-        shim = (u < span / 2 + 0.5) & (wy < r * 0.9) & (Zl >= top) & (Zl < top + 0.12)
-        zl = top + 0.12 + lift * (u / (L / 2)) ** 2.6
-        kasa = (u < L / 2) & (wy < r * 1.15) & (Zl >= zl) & (Zl < zl + 0.17 - 0.05 * (u > L / 2 - 0.15))
-        gaku = (u < 0.11) & (wy < r * 0.75) & (Zl > z0 + h * 0.78) & (Zl < top)
+        t = tex(X, Y, Z, seed + 7, 0.4)
+        nuki = (u < span / 2 + 0.42) & (wy < r * 0.8) & (np.abs(Zl - (z0 + h * 0.78)) < max(r * 0.55, b * 0.6))
+        shim = (u < span / 2 + 0.5) & (wy < r * 0.9) & (Zl >= top) & (Zl < top + max(0.12, b))
+        zl = top + max(0.12, b) + lift * (u / (L / 2)) ** 2.6
+        kasa = (u < L / 2) & (wy < r * 1.15) & (Zl >= zl) & (Zl < zl + max(0.17, 1.5 * b))
+        gaku = (u < max(0.11, b * 0.6)) & (wy < r * 0.8) & (Zl > z0 + h * 0.78) & (Zl < top)
         out = np.where(nuki | shim, pick(t, "wood"), out)
-        out = np.where(gaku, pick(t * 0.5, "dark"), out)
+        out = np.where(gaku, IDX["gold"][0], out)
         out = np.where(kasa, pick(t, "dark"), out)
         if broken:  # the snapped end of the beams is ragged
-            out = np.where((Xl - cx) * broken > span / 2 + 0.3 - 0.4 * fbm(X, Y, Z, 0.1, seed + 9), 0, out)
+            out = np.where((Xl - cx) * broken > span / 2 + 0.3 - 0.4 * fbm(X, Y, Z, 0.12, seed + 9), 0, out)
         return out
     ext = L / 2 + 0.6
-    g.put((cx - ext - 1.2 * abs(a), cy - r * 1.3, z0 + h * 0.6 - ext * abs(math.sin(a))),
-          (cx + ext, cy + r * 1.3, top + 0.6 + ext * abs(math.sin(a))), beams)
-    # shimenawa rope with paper strips; on a broken torii it hangs from the standing pillar
-    zr = z0 + h * 0.62
+    g.put((cx - ext - 1.2 * abs(a), cy - r * 1.4, z0 + h * 0.6 - ext * abs(math.sin(a))),
+          (cx + ext, cy + r * 1.4, top + 0.8 + ext * abs(math.sin(a))), beams)
+    zr = z0 + h * 0.62  # shimenawa rope with paper strips; on a broken torii it hangs from the standing pillar
     if broken:
         x_a = cx - broken * span / 2
         rope = hang((x_a, cy - r - b, zr), (x_a + broken * span * 0.6, cy - r - b, zr - 0.9), 0.15)
     else:
         rope = hang((cx - span / 2, cy - r - b, zr), (cx + span / 2, cy - r - b, zr), 0.22)
-    tube(g, rope, max(B * 1.1, b * 0.6), "rope", seed)
+    tube(g, rope, max(B * 0.6, b * 0.5), "rope", seed)
     for p in (rope[2:-2:3] if b <= B * 1.01 else []):  # paper strips only where a block is small enough
-        for i in range(5):  # a zigzag paper strip
-            z = p - np.array([(i % 2) * b, 0, 0.06 + i * 2 * b])
-            box(g, z[0] - b / 2, z[0] + b / 2, z[1] - b / 2, z[1] + b / 2, z[2] - 2 * b, z[2], "paper", seed)
+        box(g, p[0] - b / 2, p[0] + b / 2, p[1] - b / 2, p[1] + b / 2, p[2] - 0.25, p[2] - 0.05, "paper", seed)
 
 
-def roof(g, cx, cy, zb, hx, hy, H, seed, turn=0.12):
+def roof(g, cx, cy, zb, hx, hy, H, seed, turn=0.14):
     """Hip roof with a concave slope and lifted corners."""
     b = g.b
     def fn(X, Y, Z):
@@ -316,96 +469,100 @@ def roof(g, cx, cy, zb, hx, hy, H, seed, turn=0.12):
         ry, rx = hy * (1 - k), hx - hy * k
         dx, dy = np.abs(X - cx), np.abs(Y - cy)
         inside = (dx < rx) & (dy < ry) & (Z >= zb) & (Z < zb + H)
-        tip = (dx > hx - 0.14) & (dy > hy - 0.14) & (dx < hx + turn) & (dy < hy + turn) & (Z >= zb) & (Z < zb + turn + b)
-        course = np.floor((Z - zb) / (2 * b)) % 2 == 0
-        t = tex(X, Y, Z, seed, 0.3) * 0.6
-        out = np.where(course, pick(t, "roof"), pick(0.4 + t, "roof"))
-        out = np.where((dy < 1.5 * b) & (Z > zb + H * 0.8), pick(t, "dark"), out)
+        tip = (dx > hx - 0.16) & (dy > hy - 0.16) & (dx < hx + turn) & (dy < hy + turn) & (Z >= zb) & (Z < zb + turn + b)
+        out = pick(tex(X, Y, Z, seed, 0.4), "roof")
+        out = np.where((dy < 1.5 * b) & (Z > zb + H * 0.75), pick(tex(X, Y, Z, seed), "dark"), out)
         return np.where(inside | tip, out, 0)
     g.put((cx - hx - turn - b, cy - hy - turn - b, zb), (cx + hx + turn + b, cy + hy + turn + b, zb + H + b), fn)
 
 
 def shrine(g, cx, cy, z0, w, d, seed):
     b = g.b
-    box(g, cx - w / 2 - 0.12, cx + w / 2 + 0.12, cy - d / 2 - 0.12, cy + d / 2 + 0.12, z0, z0 + 0.14, "stone", seed)
-    box(g, cx - 0.3, cx + 0.3, cy - d / 2 - 0.32, cy - d / 2 - 0.12, z0, z0 + 0.07, "stone", seed)
-    zw, hw = z0 + 0.14, 0.78
-    box(g, cx - w / 2 + 0.06, cx + w / 2 - 0.06, cy - d / 2 + 0.06, cy + d / 2 - 0.06, zw, zw + hw, "wood", seed, 0.2)
-    def front(X, Y, Z):  # shoji panels with a dark lattice
-        lat = (np.floor((X - cx) / (3 * b)) % 3 == 0) | (np.floor((Z - zw) / (3 * b)) % 3 == 0)
-        return np.where(lat, pick(tex(X, Y, Z, seed), "dark"), pick(tex(X, Y, Z, seed, 0.2), "shoji"))
-    g.put((cx - w / 2 + 0.2, cy - d / 2 + 0.06 - b, zw + 0.12), (cx + w / 2 - 0.2, cy - d / 2 + 0.06, zw + hw - 0.1), front)
+    box(g, cx - w / 2 - 0.15, cx + w / 2 + 0.15, cy - d / 2 - 0.15, cy + d / 2 + 0.15, z0, z0 + 0.2, "stone", seed)
+    zw, hw = z0 + 0.2, 0.8
+    box(g, cx - w / 2 + 0.06, cx + w / 2 - 0.06, cy - d / 2 + 0.06, cy + d / 2 - 0.06, zw, zw + hw, "wood", seed)
+    box(g, cx - w / 2 + 0.25, cx + w / 2 - 0.25, cy - d / 2 + 0.06 - b, cy - d / 2 + 0.06, zw + 0.15, zw + hw - 0.12, "shoji", seed)
+    LIGHTS.append(((cx, cy - d / 2 - 0.4, zw + 0.45), "#ff9a40", 50.0))
     for sx in (-1, 0, 1):  # posts
         px = cx + sx * (w / 2 - 0.05)
-        box(g, px - 0.05, px + 0.05, cy - d / 2 - 0.02, cy - d / 2 + 0.08, zw, zw + hw, "wood", seed + 1)
-    roof(g, cx, cy, zw + hw, w / 2 + 0.32, d / 2 + 0.32, 0.36, seed + 2)
-    box(g, cx - w * 0.3, cx + w * 0.3, cy - d * 0.25, cy + d * 0.25, zw + hw + 0.2, zw + hw + 0.5, "wood", seed + 3)
-    roof(g, cx, cy, zw + hw + 0.48, w * 0.3 + 0.25, d * 0.25 + 0.25, 0.42, seed + 4, 0.1)
+        box(g, px - b / 2, px + b / 2, cy - d / 2 - b, cy - d / 2 + b, zw, zw + hw, "dark", seed + 1)
+    roof(g, cx, cy, zw + hw, w / 2 + 0.35, d / 2 + 0.35, 0.4, seed + 2)
+    box(g, cx - w * 0.3, cx + w * 0.3, cy - d * 0.25, cy + d * 0.25, zw + hw + 0.2, zw + hw + 0.55, "wood", seed + 3)
+    roof(g, cx, cy, zw + hw + 0.52, w * 0.3 + 0.28, d * 0.25 + 0.28, 0.45, seed + 4, 0.12)
 
 
 def lantern(g, cx, cy, z0, seed):
-    box(g, cx - 0.14, cx + 0.14, cy - 0.14, cy + 0.14, z0, z0 + 0.08, "stone", seed)
-    g.put((cx - 0.06, cy - 0.06, z0 + 0.08), (cx + 0.06, cy + 0.06, z0 + 0.38),
-          lambda X, Y, Z: np.where(np.hypot(X - cx, Y - cy) < 0.06, pick(tex(X, Y, Z, seed), "stone"), 0))
-    box(g, cx - 0.13, cx + 0.13, cy - 0.13, cy + 0.13, z0 + 0.38, z0 + 0.43, "stone", seed + 1)
-    box(g, cx - 0.1, cx + 0.1, cy - 0.1, cy + 0.1, z0 + 0.43, z0 + 0.6, "stone", seed + 2)
-    box(g, cx - 0.05, cx + 0.05, cy - 0.11, cy + 0.11, z0 + 0.47, z0 + 0.56, "lamp", seed)
-    roof(g, cx, cy, z0 + 0.6, 0.17, 0.17, 0.14, seed + 3, 0.04)
-    blob(g, (cx, cy, z0 + 0.77), (0.04, 0.04, 0.05), "stone", seed, amp=0.1)
+    b = g.b
+    box(g, cx - 1.5 * b, cx + 1.5 * b, cy - 1.5 * b, cy + 1.5 * b, z0, z0 + b, "stone", seed)
+    box(g, cx - b / 2, cx + b / 2, cy - b / 2, cy + b / 2, z0 + b, z0 + 4 * b, "stone", seed)
+    box(g, cx - 1.5 * b, cx + 1.5 * b, cy - 1.5 * b, cy + 1.5 * b, z0 + 4 * b, z0 + 5 * b, "stone", seed + 1)
+    box(g, cx - b, cx + b, cy - b, cy + b, z0 + 5 * b, z0 + 7 * b, "lamp", seed)
+    roof(g, cx, cy, z0 + 7 * b, 2 * b, 2 * b, 2 * b, seed + 3, 0.04)
+    LIGHTS.append(((cx, cy - 0.3, z0 + 6 * b), "#ff9a40", 45.0))
 
 
 def pillar(g, p, q, r, seed, rope_at=None):
-    """Big leaning wooden pillar with cracks; optional rope ring at fraction rope_at along it."""
+    """Big leaning lacquered pillar; optional rope ring at fraction rope_at along it."""
     b = g.b
     def fn(X, Y, Z):
         d, t = seg_d(X, Y, Z, p, q)
-        crack = np.abs(fbm(X, Y, Z * 0.3, 0.3, seed) - 0.5) < 0.02
-        out = np.where(crack, pick(tex(X, Y, Z, seed), "dark"), pick(tex(X, Y, Z, seed + 1, 0.25), "wood"))
-        out = np.where(d <= r, out, 0)
+        out = np.where(d <= r, pick(tex(X, Y, Z, seed + 1, 0.5), "wood"), 0)
         if rope_at is not None:
-            ring = (d > r - b) & (d <= r + 2 * b) & (np.abs(t - rope_at) * np.linalg.norm(np.subtract(q, p)) < 2.5 * b)
-            out = np.where(ring, pick(tex(X, Y, Z, seed + 2, 0.1), "rope"), out)
+            ring = (d > r - b) & (d <= r + 1.5 * b) & (np.abs(t - rope_at) * np.linalg.norm(np.subtract(q, p)) < 1.6 * b)
+            out = np.where(ring, pick(tex(X, Y, Z, seed + 2, 0.2), "rope"), out)
         return out
     g.put(np.minimum(p, q) - r - 3 * b, np.maximum(p, q) + r + 3 * b, fn)
 
 
-def stele(g, cx, cy, z0, w, h, seed, broken=True):
+def stele(g, cx, cy, z0, w, h, seed):
     def fn(X, Y, Z):
-        jag = Z < z0 + h - (0.2 * fbm(X, Y, Z, 0.07, seed) if broken else 0)
-        return np.where(jag, pick(tex(X, Y, Z, seed, 0.15), "stone"), 0)
+        return np.where(Z < z0 + h - 0.2 * fbm(X, Y, Z, 0.1, seed), pick(tex(X, Y, Z, seed, 0.3), "stone"), 0)
     g.put((cx - w / 2, cy - w / 2, z0), (cx + w / 2, cy + w / 2, z0 + h), fn)
 
 
 def banner(g, cx, cy, z0, h, seed):
     b = g.b
-    tube(g, [np.array((cx, cy, z0)), np.array((cx, cy, z0 + h))], b * 0.8, "dark", seed)
-    tube(g, [np.array((cx - 0.02, cy, z0 + h - 0.06)), np.array((cx + 0.34, cy, z0 + h - 0.06))], b * 0.7, "dark", seed)
+    tube(g, [np.array((cx, cy, z0)), np.array((cx, cy, z0 + h))], b * 0.5, "dark", seed)
+    box(g, cx, cx + 0.4, cy - b / 2, cy + b / 2, z0 + h - b, z0 + h, "dark", seed)
     def fn(X, Y, Z):
-        zz = z0 + h - 0.08 - Z
-        wave = np.abs(Y - cy - 0.03 * np.sin(zz * 9)) < b
-        notch = zz > 0.62 - 0.12 * (1 - np.abs((X - cx - 0.17) / 0.15))
-        emblem = np.hypot(X - cx - 0.17, zz - 0.22) < 0.07
-        col = np.where(emblem, pick(tex(X, Y, Z, seed) * 0.5 + 0.5, "rope"), pick(tex(X, Y, Z, seed, 0.15), "cloth"))
-        return np.where(wave & (zz > 0) & ~notch, col, 0)
-    g.put((cx + 0.02, cy - 0.1, z0 + h - 0.8), (cx + 0.32, cy + 0.1, z0 + h - 0.08), fn)
+        zz = z0 + h - b - Z
+        notch = zz > 0.75 - 0.15 * (1 - np.abs((X - cx - 0.2) / 0.16))
+        emblem = np.hypot(X - cx - 0.2, zz - 0.28) < 0.09
+        return np.where(~notch, np.where(emblem, IDX["gold"][0], IDX["cloth"][0]), 0)
+    g.put((cx + 0.03, cy - b / 2, z0 + h - 0.95), (cx + 0.37, cy + b / 2, z0 + h - b), fn)
 
 
 def hut(g, cx, cy, z0, w, d, seed, tilt=8.0):
-    """Small ruined house: stone base, red walls with a paper window and a door, a slipped gable roof."""
+    """Small ruined house: stone base, red walls with a lit paper window, a slipped gable roof."""
     b = g.b
-    box(g, cx - w / 2 - 0.08, cx + w / 2 + 0.08, cy - d / 2 - 0.08, cy + d / 2 + 0.08, z0, z0 + 0.1, "stone", seed)
-    box(g, cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, z0 + 0.1, z0 + 0.52, "wood", seed, 0.15)
-    box(g, cx - w * 0.36, cx - w * 0.06, cy - d / 2 - b, cy - d / 2, z0 + 0.22, z0 + 0.42, "shoji", seed)
-    box(g, cx + w * 0.08, cx + w * 0.3, cy - d / 2 - b, cy - d / 2, z0 + 0.1, z0 + 0.44, "dark", seed)
-    a, zr = math.radians(tilt), z0 + 0.52
+    box(g, cx - w / 2 - 0.1, cx + w / 2 + 0.1, cy - d / 2 - 0.1, cy + d / 2 + 0.1, z0, z0 + b, "stone", seed)
+    box(g, cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, z0 + b, z0 + 0.55, "wood", seed)
+    box(g, cx - w * 0.3, cx, cy - d / 2 - b, cy - d / 2, z0 + 0.22, z0 + 0.44, "shoji", seed)
+    a, zr = math.radians(tilt), z0 + 0.55
     def fn(X, Y, Z):
         Xl = cx + (X - cx) * math.cos(a) + (Z - zr) * math.sin(a)
         Zl = zr - (X - cx) * math.sin(a) + (Z - zr) * math.cos(a)
         hgt = Zl - zr
-        inside = (np.abs(Y - cy) < d / 2 + 0.14) & (hgt >= 0) & (hgt < (w / 2 + 0.18 - np.abs(Xl - cx)) * 0.7)
-        rows = np.floor(hgt / (2 * b)) % 2 == 0
-        return np.where(inside, pick(0.35 + 0.65 * tex(X, Y, Z, seed, 0.2) * np.where(rows, 0.6, 1.0), "roof"), 0)
+        inside = (np.abs(Y - cy) < d / 2 + 0.15) & (hgt >= 0) & (hgt < (w / 2 + 0.2 - np.abs(Xl - cx)) * 0.7)
+        return np.where(inside, pick(tex(X, Y, Z, seed, 0.3), "roof"), 0)
     g.put((cx - w, cy - d, zr - 0.2), (cx + w, cy + d, zr + w * 0.6), fn)
+
+
+def island(g, cx, cy, zt, rx, ry, depth, seed):
+    """Floating rock: mossy top with overhanging drips, jagged tapering underside."""
+    b = g.b
+    def fn(X, Y, Z):
+        X2, Y2 = X[:, :, :1], Y[:, :, :1]
+        edge = 1 + 0.5 * (fbm(X2, Y2, 0 * X2, max(rx, ry) * 0.45, seed) - 0.5)
+        dn = np.hypot((X2 - cx) / rx, (Y2 - cy) / ry) / edge
+        top = zt - 0.2 * dn ** 6
+        spikes = np.where(fbm(X2, Y2, 0 * X2, 0.3, seed + 2) > 0.62, 1.6, 1.0)
+        h = depth * np.clip(1 - dn, 0, 1) ** 0.8 * (0.55 + 0.9 * fbm(X2, Y2, 0 * X2, 0.5, seed + 3)) * spikes
+        inside = (dn < 1) & (Z <= top) & (Z >= top - np.maximum(h, 2 * b))
+        t = np.clip(tex(X, Y, Z, seed + 5, 0.5) * 0.7 + 0.3 * (Z - zt + depth) / depth, 0, 0.999)
+        out = np.where(Z > top - 1.5 * b, pick(tex(X, Y, Z, seed + 6), "moss"), pick(t, "rock"))
+        return np.where(inside, out, 0)
+    g.put((cx - rx * 1.3, cy - ry * 1.3, zt - depth * 1.7), (cx + rx * 1.3, cy + ry * 1.3, zt + b), fn)
 
 
 def cloud(g, cx, cy, cz, L, Hh, seed, n=8, lit=0.0, deep=1.0):
@@ -431,92 +588,100 @@ def cloud(g, cx, cy, cz, L, Hh, seed, n=8, lit=0.0, deep=1.0):
 
 def debris(g, rnd, n, xr, yr, zr, rmax, seed):
     for i in range(n):
-        r = rnd.uniform(0.25, 1.0) * rmax
+        r = rnd.uniform(0.4, 1.0) * rmax
         blob(g, (rnd.uniform(*xr), rnd.uniform(*yr), rnd.uniform(*zr)), (r, r * rnd.uniform(0.7, 1.2), r * rnd.uniform(0.6, 1.1)),
              "rock", seed + i, amp=0.35, s=max(r * 0.6, g.b))
 
 
 # ------------------------------------------------------------------ the map
 def build_lunaire():
-    st = Grid(B, (-5.2, -1.9, -5.0), (5.2, 2.2, 0.05))
-    near = Grid(B, (-14.0, -2.5, -8.0), (14.0, 9.5, 10.0))
-    mid = Grid(2 * B, (-28.0, 4.0, -10.0), (28.0, 42.0, 8.0))
+    """Abime Lunaire, new layout: main stage Solid(-520, 520, 0, 70), ledges Thin(-400, -170, -170) and Thin(170, 400, -170),
+    side cliffs Solid(-1060, -700, -260, 560) and Solid(700, 1060, -260, 560) whose walls face the stage."""
+    LIGHTS.clear()
+    st = Grid(B, (-6.6, -2.2, -6.0), (6.6, 2.6, 1.2))
+    near = Grid(B, (-15.0, -2.6, -9.0), (15.0, 10.0, 13.0))
+    mid = Grid(2 * B, (-28.0, 4.0, -10.0), (28.0, 42.0, 9.0))
     far = Grid(4 * B, (-62.0, 30.0, -12.0), (62.0, 104.0, 10.0))
     hor = Grid(8 * B, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
+    cnear = Grid(B / 2, (-15.0, -2.6, -9.5), (15.0, 10.0, -1.5))
+    cmid = Grid(B, (-28.0, 4.0, -10.0), (28.0, 42.0, -1.0))
+    cfar = Grid(2 * B, (-62.0, 30.0, -12.0), (62.0, 104.0, 4.0))
+    chor = Grid(4 * B, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
     rnd = random.Random(5)
 
     under_rock(st)
     stage(st)
+    platform(near, -4.0, -1.7, 1.7, 61)
+    platform(near, 1.7, 4.0, 1.7, 62)
 
-    # left: a huge leaning pillar tied with rope, an island with a broken torii, broken steles and a banner
-    island(near, -9.3, 1.6, -0.5, 1.6, 1.2, 2.0, 31)
-    pillar(near, (-9.3, 1.6, -0.6), (-7.5, 1.6, 9.4), 0.38, 32, rope_at=0.62)
-    island(near, -6.9, 3.4, 0.55, 2.0, 1.3, 2.3, 33)
-    torii(near, -6.8, 3.6, 0.55, 2.0, 2.7, 0.12, broken=1, tilt=-14, seed=34)
-    sag = hang((-8.0, 1.2, 5.6), (-7.75, 3.4, 2.75), 0.45)
-    tube(near, sag, near.b * 1.2, "rope", 35)
-    for p in sag[2:-2:3]:
-        box(near, p[0] - near.b / 2, p[0] + near.b / 2, p[1] - near.b, p[1], p[2] - 0.2, p[2] - 0.05, "paper", 36)
-    stele(near, -5.6, 3.0, 0.5, 0.26, 0.75, 37)
-    stele(near, -8.1, 2.5, 0.45, 0.32, 1.05, 38)
-    stele(near, -5.2, 3.8, 0.5, 0.2, 0.45, 39)
-    banner(near, -8.7, 3.0, 0.5, 1.5, 40)
+    # left cliff: a small torii, steles, a banner and a lone pillar
+    cliff(near, -1, 31)
+    torii(near, -8.4, 1.6, 2.6, 1.8, 2.2, 0.12, seed=34)
+    pillar(near, (-10.6, 3.2, 2.4), (-10.4, 3.2, 6.0), 0.36, 32)
+    stele(near, -7.5, 2.9, 2.55, 0.3, 0.75, 37)
+    stele(near, -9.2, 0.0, 2.5, 0.35, 1.0, 38)
+    banner(near, -7.9, 0.1, 2.55, 1.6, 40)
+    # right cliff: the big torii, the shrine and a lantern
+    cliff(near, 1, 41)
+    torii(near, 8.6, 1.6, 2.6, 2.0, 2.8, 0.14, seed=42)
+    shrine(near, 9.3, 3.0, 2.6, 1.5, 1.1, 43)
+    lantern(near, 7.6, 0.4, 2.6, 44)
+    debris(near, rnd, 16, (-6.8, -5.4), (-0.8, 6.0), (-3.0, 4.5), 0.2, 300)
+    debris(near, rnd, 16, (5.4, 6.8), (-0.8, 6.0), (-3.0, 4.5), 0.2, 400)
+    debris(near, rnd, 6, (-4.5, 4.5), (2.5, 7.0), (-4.0, -2.8), 0.14, 500)
+    crystals(near, rnd, 3, (-9.5, -7.6), (0.0, 2.5), (2.6, 2.6), 520)
+    crystals(near, rnd, 2, (7.4, 9.8), (2.0, 3.0), (2.6, 2.6), 530)
 
-    # right: a cliff island with a big torii, a shrine, a stone lantern and a small sign
-    island(near, 8.6, 3.3, 0.4, 2.9, 1.9, 2.9, 41)
-    torii(near, 7.6, 2.5, 0.4, 2.6, 3.6, 0.15, seed=42)
-    shrine(near, 9.5, 4.0, 0.4, 1.7, 1.3, 43)
-    lantern(near, 8.75, 1.75, 0.38, 44)
-    tube(near, [np.array((6.25, 1.9, 0.4)), np.array((6.25, 1.9, 1.1))], near.b * 0.8, "dark", 45)
-    box(near, 6.1, 6.55, 1.86, 1.94, 0.85, 1.08, "wood", 46)
-    debris(near, rnd, 22, (-11.0, -4.8), (-0.5, 5.0), (-2.5, 4.0), 0.16, 300)
-    debris(near, rnd, 22, (4.8, 11.5), (-0.5, 5.0), (-2.8, 3.5), 0.16, 400)
-    debris(near, rnd, 6, (-4.2, 4.2), (2.0, 6.0), (-3.6, -2.6), 0.1, 500)
-
-    # clouds at the islands' feet, leaving the void under the stage open
-    for (x, y, z, L, H, s) in ((-8.5, 5.5, -2.6, 5.5, 0.9, 1), (-4.6, 7.5, -3.4, 4.5, 0.8, 2), (8.8, 6.0, -2.4, 6.0, 1.0, 3),
-                               (4.4, 7.8, -3.6, 4.0, 0.8, 4), (-10.0, 3.5, -1.8, 3.0, 0.8, 5), (10.0, 4.0, -1.6, 3.0, 0.9, 6)):
-        cloud(near, x, y, z, L, H, 600 + s, n=9, deep=0.9)
-    for i in range(8):  # a lower layer filling the bottom corners
+    # clouds at the cliffs' feet, leaving the void under the stage open
+    for (x, y, z, L, H, s) in ((-8.5, 5.5, -3.6, 5.5, 1.0, 1), (-4.6, 7.5, -4.2, 4.5, 0.8, 2), (8.8, 6.0, -3.4, 6.0, 1.1, 3),
+                               (4.4, 7.8, -4.4, 4.0, 0.8, 4), (-11.5, 4.0, -4.6, 3.0, 0.9, 5), (11.5, 4.2, -4.4, 3.0, 1.0, 6)):
+        cloud(cnear, x, y, z, L, H, 600 + s, n=9, deep=0.9)
+    for i in range(8):
         x = rnd.choice((-1, 1)) * rnd.uniform(3.5, 9.5)
-        cloud(near, x, rnd.uniform(6.0, 7.5), rnd.uniform(-6.2, -5.0), rnd.uniform(3, 6), rnd.uniform(0.8, 1.2), 650 + i, n=9, deep=0.8)
+        cloud(cnear, x, rnd.uniform(6.0, 8.0), rnd.uniform(-7.0, -5.8), rnd.uniform(3, 6), rnd.uniform(0.8, 1.2), 650 + i, n=9, deep=0.8)
 
     # middle distance: a small ruined house, a torii island, a cloud sea with an open gap in the centre
-    island(mid, -3.6, 10.5, 1.1, 1.25, 0.9, 1.3, 51)
-    hut(mid, -3.6, 10.6, 1.1, 1.0, 0.75, 52)
-    island(mid, 4.9, 15.0, 1.9, 1.5, 1.0, 1.4, 53)
-    torii(mid, 4.9, 15.0, 1.9, 1.2, 1.5, 0.12, seed=54)
-    debris(mid, rnd, 18, (-14, 14), (9, 24), (-1.5, 4.0), 0.22, 700)
+    island(mid, -3.6, 11.5, 1.6, 1.3, 0.9, 1.4, 51)
+    hut(mid, -3.6, 11.6, 1.6, 1.0, 0.75, 52)
+    island(mid, 4.6, 15.5, 2.6, 1.5, 1.0, 1.5, 53)
+    torii(mid, 4.6, 15.5, 2.6, 1.3, 1.6, 0.15, seed=54)
+    debris(mid, rnd, 18, (-14, 14), (9, 24), (-1.5, 5.0), 0.25, 700)
     for i in range(30):
         x, y = rnd.uniform(-16, 16), rnd.uniform(11, 33)
         if abs(x) < 3.0 + (34 - y) * 0.12 and y < 24:
             x += math.copysign(4.5, x)
-        cloud(mid, x, y, rnd.uniform(-5.0, -3.4), rnd.uniform(4, 9), rnd.uniform(0.9, 1.6), 800 + i, n=10)
+        cloud(cmid, x, y, rnd.uniform(-5.2, -3.6), rnd.uniform(4, 9), rnd.uniform(0.9, 1.6), 800 + i, n=10)
     for i in range(14):
         x = rnd.choice((-1, 1)) * rnd.uniform(4, 20)
-        cloud(mid, x, rnd.uniform(10, 22), rnd.uniform(-7.0, -5.5), rnd.uniform(5, 10), rnd.uniform(1.0, 1.6), 850 + i, n=10)
+        cloud(cmid, x, rnd.uniform(10, 22), rnd.uniform(-7.2, -5.8), rnd.uniform(5, 10), rnd.uniform(1.0, 1.6), 850 + i, n=10)
 
     # far: tiny islands, a dense cloud sea; on the horizon, tall banks that catch the moon light
-    island(far, 2.2, 36.0, 2.6, 1.4, 1.0, 1.2, 61)
-    torii(far, 2.2, 36.0, 2.6, 1.3, 1.6, 0.15, seed=62)
-    island(far, -6.0, 44.0, 3.2, 1.2, 0.8, 1.0, 63)
+    island(far, 2.2, 36.0, 3.0, 1.4, 1.0, 1.2, 61)
+    torii(far, 2.2, 36.0, 3.0, 1.3, 1.6, 0.2, seed=62)
+    island(far, -6.0, 44.0, 3.6, 1.2, 0.8, 1.0, 63)
     for i in range(46):
-        cloud(far, rnd.uniform(-46, 46), rnd.uniform(40, 96), rnd.uniform(-6.5, -3.0), rnd.uniform(8, 20),
+        cloud(cfar, rnd.uniform(-46, 46), rnd.uniform(40, 96), rnd.uniform(-6.5, -3.0), rnd.uniform(8, 20),
               rnd.uniform(1.6, 3.0), 900 + i, n=12, lit=0.05)
     for i in range(34):
         x = rnd.uniform(-80, 80)
         moon = math.exp(-((x - 28) / 22) ** 2)
-        cloud(hor, x, rnd.uniform(112, 168), rnd.uniform(-8, -2), rnd.uniform(18, 36), rnd.uniform(3.5, 6.0) + 5 * moon,
+        cloud(chor, x, rnd.uniform(112, 168), rnd.uniform(-8, -2), rnd.uniform(18, 36), rnd.uniform(3.5, 6.0) + 5 * moon,
               1000 + i, n=12, lit=0.1 + 0.25 * moon)
 
-    groups = {"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor}
+    groups = {"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor,
+              "clouds_near": cnear, "clouds_mid": cmid, "clouds_far": cfar, "clouds_horizon": chor}
+    groups = {k: gr for k, gr in groups.items() if gr.c.any()}
     for k, gr in groups.items():
         assert not gr.cut(), f"{k}: {gr.cut()} blocks touch the grid bounds"
-    return {k: gr.group() for k, gr in groups.items()}
+    out = {k: gr.group() for k, gr in groups.items()}
+    out["lights"] = list(LIGHTS)
+    return out
 
 
 if __name__ == "__main__":
     g = build_lunaire()
     for k, v in g.items():
-        print(k, int((v["c"] > 0).sum()), "blocks", v["c"].shape)
-    assert int((g["stage"]["c"] > 0).sum()) > 100000
+        print(k, len(v) if k == "lights" else (int((v["c"] > 0).sum()), "blocks", v["c"].shape))
+    col, glow = atlas()
+    assert col.shape == (TEX * len(MATS), TEX * VAR * 3, 3) and glow.max() <= 1
+    assert set(np.unique(variant(np.arange(100), 3, 5))) == set(range(VAR))
