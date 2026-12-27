@@ -149,7 +149,7 @@ def bundle(hook, scale=.2, swing=0, size=256):
 
 
 def fist(body, at, radius=7):
-    """The hand near a point: the skin found there and its dark outline."""
+    """The hand at a point: the skin nearest to it (not a pink pattern of the sleeve) and its dark outline."""
     c = body[:, :, :3].astype(int)
     skin = (body[:, :, 3] > 0) & (c[:, :, 0] > 120) & (c[:, :, 0] - c[:, :, 2] > 25) & (c[:, :, 1] > 60)
     y, x = np.mgrid[:body.shape[0], :body.shape[1]]
@@ -157,7 +157,9 @@ def fist(body, at, radius=7):
     lab, n = nd.label(skin & near)
     if not n:
         return np.zeros_like(body)
-    hand = lab == 1 + np.argmax(nd.sum(skin & near, lab, range(1, n + 1)))
+    ids = range(1, n + 1)
+    gap = nd.minimum(np.hypot(x - at[0], y - at[1]), lab, ids) + 99 * (nd.sum(skin & near, lab, ids) < 12)
+    hand = lab == 1 + np.argmin(gap)
     hand = nd.binary_fill_holes(hand)
     keep = hand | (nd.binary_dilation(hand) & (c.sum(2) < 330))
     return np.where(keep[:, :, None] & (body[:, :, 3:] > 0), body, 0).astype(np.uint8)
