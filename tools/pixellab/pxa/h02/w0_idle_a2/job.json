@@ -1,0 +1,21 @@
+{
+ "status": "done",
+ "job_id": "fafe96a8-1f53-479c-a3f4-3de346022f5b",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:31f81ec3-6182-44ab-b5e3-d56af556da0a",
+  "last_frame_url": "upload:f9f5f681-c537-45cc-b667-2a69dbf8602a",
+  "seed": 2,
+  "description": "she keeps her fighting stance and breathes slowly, her shoulders rise and fall a little, both closed fists stay in place in front of her, her long hair and ribbons sway gently, her feet do not move",
+  "frame_count": 12,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "an adult woman with very long dark brown-black hair falling to her knees, tied in a high ponytail with long red ribbons and a cluster of red and gold beads, a long front lock, red eyes, a white shrine maiden robe with very long wide sleeves with red patterns and red cuffs, worn off her bare shoulders, a black top with a red collar, a wide red belt with a gold buckle, a red and gold front sash, a long white and red skirt panel over a red and black checkered underskirt, sheer black stockings with garters, red and black heeled boots with gold buckles",
+  "initial_pose": "fighting stance turned three-quarter to the right, both closed fists held low in front of her"
+ },
+ "reply": "id: fafe96a8-1f53-479c-a3f4-3de346022f5b\njob_id: fafe96a8-1f53-479c-a3f4-3de346022f5b\ndescription: she keeps her fighting stance and breathes slowly, her shoulders rise and fall a little, both closed fists stay in place in front of her, her long hair and ribbons sway gently, her feet do not move\nframes: 12\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 2\ncost: 2 generations\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"fafe96a8-1f53-479c-a3f4-3de346022f5b\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/fafe96a8-1f53-479c-a3f4-3de346022f5b/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: d9c98778-85ee-5dd7-abd3-402bac057385\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "pxa/base/h02_glaive256.png",
+ "last": "pxa/base/h02_glaive256.png",
+ "frames": 13,
+ "charged": "2 generations"
+}
