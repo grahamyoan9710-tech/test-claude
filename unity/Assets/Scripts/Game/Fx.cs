@@ -221,7 +221,7 @@ namespace ClashHorizon.Game
                             Vec2 d = pos - v.Center();
                             if (d.Len() > v.Height() * 0.6f) pos = v.Center() + d.Norm() * (v.Height() * 0.3f);
                         }
-                        bool big = e.impact || kb >= 140.0f, lethal = (e.impact && kb >= 140.0f) || kb >= 200.0f;
+                        bool big = e.impact || e.crit || kb >= 140.0f, lethal = (e.impact && kb >= 140.0f) || kb >= 200.0f;
                         Color32 hitCol = e.fx == HitFx.Normal ? new Color32(255, 196, 72, 255) : Common.HitFxColor(e.fx);
                         Color32 tint = Common.MixColor(Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol, Rl.WHITE, 0.35f);
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
@@ -247,7 +247,7 @@ namespace ClashHorizon.Game
                         shake = Maxf(shake, Minf(12.0f, kb / 12.0f));
                         if (e.b >= 0) hudHit[e.b & 3] = 0;
                         HitSound(e.fx, kb, big);
-                        if (kb >= 100.0f && !lethal) Audio.Play(Sfx.ImpactBoom, Clampf(kb / 400.0f, 0.25f, 0.45f), 1.3f);  // a thump
+                        if ((e.crit || kb >= 100.0f) && !lethal) Audio.Play(Sfx.ImpactBoom, Clampf(kb / 400.0f, 0.25f, 0.45f), 1.3f);  // a thump
                         if (lethal) StartImpact(m, pos, e.impact ? 4 : 3, false);
                         break;
                     }

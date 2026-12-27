@@ -74,7 +74,7 @@ namespace ClashHorizon.Core
         public List<int> hitBy = new List<int>();  // attacker * 4096 + move instance
     }
 
-    // A class: combat writes events.back().impact / .visual in place.
+    // A class: combat writes events.back().impact / .crit / .visual in place.
     public sealed class GameEvent
     {
         public EvType type = EvType.Hit;
@@ -85,6 +85,7 @@ namespace ClashHorizon.Core
         public int b = -1;  // other fighter (victim)
         public HitFx fx = HitFx.Normal;
         public bool impact = false;  // signature hit (impact frames)
+        public bool crit = false;    // critical hit (Match.Exposed)
         public int visual = -1;
     }
 

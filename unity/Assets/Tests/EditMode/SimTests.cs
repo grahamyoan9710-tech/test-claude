@@ -134,6 +134,42 @@ namespace ClashHorizon.Tests
                 }
         }
 
+        // A blow is critical on a fighter at the end of its own attack; never on a guard, a throw, an ultimate or a shot.
+        [Test]
+        public void TestCriticalHits()
+        {
+            const int kIdle = -1, kWindUp = 0, kActive = 1, kRecovery = 2;
+            static (float damage, bool crit) Hit(int phase, bool byHand = true, bool thrown = false, bool ult = false, bool shield = false)
+            {
+                var m = new Match(Duel(0, 0, 0, false, false));
+                SkipCountdown(m);
+                var v = m.fighters[1];
+                if (phase >= 0)
+                {
+                    m.SetState(v, FState.Attack);
+                    v.move = FSmash;
+                    var boxes = v.CurrentMove().hitboxes;
+                    int last = 0;
+                    foreach (var b in boxes) last = Math.Max(last, b.end);
+                    v.moveFrame = phase == kWindUp ? boxes[0].start - 1 : phase == kActive ? last - 1 : last;
+                }
+                if (shield) m.SetState(v, FState.Shield);
+                var h = HitboxDef.Default;
+                h.damage = 10.0f;
+                m.events.Clear();
+                m.ApplyHit(byHand ? m.fighters[0] : null, v, h, v.Center(), 1, 1.0f, thrown, ult);
+                return (v.percent, m.events.Exists(e => e.crit));
+            }
+            Assert.AreEqual((10.0f, false), Hit(kIdle), "a fighter who is not attacking");
+            Assert.AreEqual((10.0f, false), Hit(kWindUp), "before its attack");
+            Assert.AreEqual((10.0f, false), Hit(kActive), "a trade");
+            Assert.AreEqual((10.0f * kCritMul, true), Hit(kRecovery), "after its attack");
+            Assert.AreEqual((10.0f, false), Hit(kRecovery, byHand: false), "a projectile");
+            Assert.AreEqual((10.0f, false), Hit(kRecovery, thrown: true), "a throw");
+            Assert.AreEqual((10.0f, false), Hit(kRecovery, ult: true), "an ultimate");
+            Assert.AreEqual((0.0f, false), Hit(kRecovery, shield: true), "a shield");
+        }
+
         [Test]
         public void TestCancels()
         {   // a normal that hits can be cut into a jump once its last hitbox is over; a missed one only near its end
