@@ -10,9 +10,10 @@ import voxset
 
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SAMPLES, CAMS = args[0], int(args[1]), [tuple(map(float, a.split(","))) for a in args[2:]] or [(0.0, 16.5)]
-W, H, TILT, LENS = 960, 540, math.radians(10.0), 35.0
-SKY = dict(top="#160e32", mid="#4a2470", horizon="#b46ac4", below="#6a3a8e", fog="#8e5ab0", fogk=90, d0=24,
-           sun=[0.7, -70, 44, "#f2e6ff"], name="lunaire")
+W = int(os.environ.get("VOX_W", 960))
+H, TILT, LENS = W * 9 // 16, math.radians(7.0), 35.0
+SKY = dict(top="#26124c", mid="#452374", horizon="#9a68c0", below="#2a0e3c", fog="#8a5cb8", fogk=140, d0=30,
+           sun=[0.68, -0.035, 0.095, "#efdcfc"], name="lunaire")  # moon: x, y above the horizon, radius (fractions of W)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
@@ -32,64 +33,73 @@ def image(name, arr):
     return im
 
 
-col, glow = voxset.atlas()
-ATL, GLW = image("atlas", col), image("glow", glow)
-N = len(voxset.NAMES)
+PALLIN = np.array([lin(h) + (1.0,) for h, _ in voxset.PAL], np.float32)
+GLOW = np.array([g for _, g in voxset.PAL], np.float32)
 m = bpy.data.materials.new("blocks")
 m.use_nodes = True
 nt = m.node_tree
 bsdf = nt.nodes["Principled BSDF"]
-bsdf.inputs["Roughness"].default_value = 0.85
-bsdf.inputs["Specular IOR Level"].default_value = 0.2
-for img, sock in ((ATL, "Base Color"), (GLW, "Emission Color")):
-    t = nt.nodes.new("ShaderNodeTexImage")
-    t.image, t.interpolation = img, "Closest"
-    nt.links.new(t.outputs["Color"], bsdf.inputs[sock])
-bsdf.inputs["Emission Strength"].default_value = 3.0
+bsdf.inputs["Roughness"].default_value = 1.0
+bsdf.inputs["Specular IOR Level"].default_value = 0.0   # no sheen: grazing floors went grey
+ca, ga, mul = nt.nodes.new("ShaderNodeAttribute"), nt.nodes.new("ShaderNodeAttribute"), nt.nodes.new("ShaderNodeMath")
+ca.attribute_name, ga.attribute_name, mul.operation = "col", "glow", "MULTIPLY"
+mul.inputs[1].default_value = 3.0
+nt.links.new(ca.outputs["Color"], bsdf.inputs["Base Color"])
+nt.links.new(ca.outputs["Color"], bsdf.inputs["Emission Color"])
+nt.links.new(ga.outputs["Fac"], mul.inputs[0])
+nt.links.new(mul.outputs["Value"], bsdf.inputs["Emission Strength"])
 
-# face: normal, right, up (right = -normal x up, so the quad is counter-clockwise from outside), atlas column
-FACES = [((1, 0, 0), (0, 1, 0), (0, 0, 1), 1), ((-1, 0, 0), (0, -1, 0), (0, 0, 1), 1),
-         ((0, 1, 0), (-1, 0, 0), (0, 0, 1), 1), ((0, -1, 0), (1, 0, 0), (0, 0, 1), 1),
-         ((0, 0, 1), (1, 0, 0), (0, 1, 0), 0), ((0, 0, -1), (-1, 0, 0), (0, 1, 0), 2)]
+# face: normal, right, up (right x up = normal, so the quad is counter-clockwise from outside)
+FACES = [((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, -1, 0), (0, 0, 1)), ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
+         ((0, -1, 0), (1, 0, 0), (0, 0, 1)), ((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0))]
 
 
 def mesh(name, grp, index):
-    b, cells = grp["b"], grp["cells"]
-    verts, faces, uvs = [], [], []
-    for (i, j, k), t in cells.items():
-        row = voxset.NAMES.index(t)
-        v0, v1 = 1 - (row * 16 + 15.5) / (16 * N), 1 - (row * 16 + 0.5) / (16 * N)
-        for n, r, u, colm in FACES:
-            if (i + n[0], j + n[1], k + n[2]) in cells:
-                continue
-            c = Vector(((i + 0.5 + n[0] * 0.5) * b, (j + 0.5 + n[1] * 0.5) * b, (k + 0.5 + n[2] * 0.5) * b))
-            R, U = Vector(r) * b / 2, Vector(u) * b / 2
-            s = len(verts)
-            verts += [c - R - U, c + R - U, c + R + U, c - R + U]
-            faces.append((s, s + 1, s + 2, s + 3))
-            u0, u1 = (colm * 16 + 0.5) / 48, (colm * 16 + 15.5) / 48
-            uvs += [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    """One quad per exposed block face, coloured per face from the palette (what Unity will do too)."""
+    c, b, lo = grp["c"], grp["b"], np.array(grp["lo"])
+    solid = c > 0
+    verts, cols = [], []
+    for n, r, u in FACES:
+        ax = [i for i in range(3) if n[i]][0]
+        here, there = [slice(None)] * 3, [slice(None)] * 3
+        here[ax], there[ax] = (slice(0, -1), slice(1, None)) if n[ax] > 0 else (slice(1, None), slice(0, -1))
+        open_ = solid.copy()
+        open_[tuple(here)] &= ~solid[tuple(there)]
+        idx = np.argwhere(open_)
+        cen = lo + (idx + 0.5 + 0.5 * np.array(n)) * b
+        R, U = np.array(r) * b / 2, np.array(u) * b / 2
+        verts.append(np.stack([cen - R - U, cen + R - U, cen + R + U, cen - R + U], 1).reshape(-1, 3))
+        cols.append(c[open_])
+    V, C = np.concatenate(verts).astype(np.float32), np.concatenate(cols)
+    F = len(C)
     me = bpy.data.meshes.new(name)
-    me.from_pydata(verts, [], faces)
-    uv = me.uv_layers.new()
-    uv.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
+    me.vertices.add(len(V))
+    me.vertices.foreach_set("co", V.ravel())
+    me.loops.add(4 * F)
+    me.loops.foreach_set("vertex_index", np.arange(4 * F, dtype=np.int32))
+    me.polygons.add(F)
+    me.polygons.foreach_set("loop_start", np.arange(0, 4 * F, 4, dtype=np.int32))
+    me.update(calc_edges=True)
+    me.attributes.new("col", "FLOAT_COLOR", "FACE").data.foreach_set("color", PALLIN[C].ravel())
+    me.attributes.new("glow", "FLOAT", "FACE").data.foreach_set("value", GLOW[C])
     me.materials.append(m)
     o = bpy.data.objects.new(name, me)
     scn.collection.objects.link(o)
     o.pass_index = index
-    return len(faces)
+    return F
 
 
 groups = voxset.build_lunaire()
 for idx, (gname, grp) in enumerate(groups.items(), 1):
-    print(gname, mesh(gname, grp, idx), "faces")
+    print(gname, mesh(gname, grp, idx), "faces", flush=True)
 
 w = bpy.data.worlds.new("w")
 w.use_nodes = True
-w.node_tree.nodes["Background"].inputs["Color"].default_value = lin("#7a4aa8") + (1,)
-w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.55
+w.node_tree.nodes["Background"].inputs["Color"].default_value = lin("#4a2a78") + (1,)
+w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
 scn.world = w
-for d, c, e in (((-0.45, 0.65, -0.6), "#efe4ff", 2.6), ((-0.5, -0.6, -0.55), "#c49aff", 2.2)):
+for d, c, e in (((-0.35, -0.55, -0.75), "#f0dcff", 5.0), ((0.4, 0.7, -0.45), "#9a70d8", 2.0),
+                ((0.1, 0.3, 0.95), "#c070d0", 2.0)):  # moon key, cool fill, bounce from the clouds below
     ld = bpy.data.lights.new("sun", "SUN")
     ld.energy, ld.color, ld.angle = e, lin(c), math.radians(3)
     o = bpy.data.objects.new("sun", ld)

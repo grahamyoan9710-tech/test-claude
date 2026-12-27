@@ -24,7 +24,7 @@ LOOK = {  # exposure, light band size (stops), outline depth limit, palette size
     "sakura": dict(expo=1.0, step=0.55, oline=34, colors=112),
     "falls": dict(expo=1.1, step=0.55, oline=30, colors=112),
     "bloodmoon": dict(expo=1.6, step=0.6, oline=40, colors=96),
-    "lunaire": dict(expo=1.25, step=0.5, oline=30, colors=160),
+    "lunaire": dict(expo=1.1, step=0.5, oline=34, colors=160, crease=False),
 }[NAME.split("_")[0]]
 F = 1920 // W  # upscale to 1920 px wide
 
@@ -73,12 +73,14 @@ for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
     zn = np.roll(Z, (dy, dx), (0, 1))
     an = np.roll(A, (dy, dx), (0, 1))
     idn = np.roll(IDX, (dy, dx), (0, 1))
-    edge |= near & ((an < 0.5) | ((idn != IDX) & (zn > Z * 1.04 + 0.25)))
+    edge |= near & ((an < 0.5) | ((idn != IDX) & (zn > Z * 1.04 + 0.25)) | (zn > Z * 1.08 + 0.6))
 crease = np.zeros((H, W), bool)
 for dy, dx in ((1, 0), (0, 1)):
     nn = np.roll(NRM, (dy, dx), (0, 1))
     crease |= near & (np.sum(NRM * nn, -1) < 0.45) & (np.roll(A, (dy, dx), (0, 1)) > 0.5)
 crease &= ~edge
+if not LOOK.get("crease", True):  # small voxels: a line at every block step reads as contour stripes
+    crease[:] = False
 col[crease] = col[crease] * 0.72
 col[edge] = col[edge] * np.array([0.42, 0.36, 0.48]) + np.array([0.02, 0.0, 0.04])
 
@@ -105,18 +107,36 @@ if NAME.split("_")[0] in ("bloodmoon", "lunaire"):  # stars
         sky[y, x] = sky[y, x] * (1 - a_) + a_ * np.array([1.0, 0.9, 0.97])
         if n % 25 == 0:  # a few bright twinkles
             sky[y, x + 1] = sky[max(y - 1, 0), x] = sky[y, x]
+if NAME.startswith("lunaire"):  # a milky way across the sky, and the void below the clouds is starry too
+    for n in range(900):
+        t = rng.random()
+        x = int(W * (0.08 + 0.62 * t) + rng.gauss(0, W * 0.035))
+        y = int(hy * (0.05 + 0.9 * t) * 0.9 + rng.gauss(0, hy * 0.06))
+        if 0 <= x < W and 0 <= y < hy:
+            sky[y, x] = sky[y, x] * 0.7 + 0.3 * np.array([0.85, 0.75, 0.95])
+    for n in range(260):
+        x, y = rng.randrange(W - 1), rng.randrange(int(hy) + 4, H)
+        sky[y, x] = sky[y, x] * 0.5 + 0.5 * np.array([0.8, 0.7, 0.95])
 if "sun" in meta:  # big low sun with a soft halo, behind everything
     sx, sy, sr, sc = meta["sun"]
+    if sr < 1:  # given as fractions of the width
+        sy, sr = sy * W, sr * W
     yy, xx = np.mgrid[0:H, 0:W]
     dd = np.hypot(xx - sx * W, yy - (hy + sy))
-    halo = np.clip(1 - (dd - sr) / (sr * 3.5), 0, 1) ** 2 * 0.55
+    reach, k = (1.5, 0.5) if NAME.startswith("lunaire") else (3.5, 0.55)
+    halo = np.clip(1 - (dd - sr) / (sr * reach), 0, 1) ** 2 * k
     halo = np.floor(halo * 6) / 6
     sky = sky * (1 - halo[..., None]) + hx(sc) * halo[..., None]
     sky[dd <= sr] = hx(sc)
-    if NAME.startswith("lunaire"):  # a few soft craters
-        for (ox, oy, cr) in ((-0.35, -0.2, 0.28), (0.3, 0.25, 0.2), (0.05, 0.45, 0.14), (0.4, -0.35, 0.12)):
-            cd = np.hypot(xx - (sx * W + ox * sr), yy - (hy + sy + oy * sr))
-            sky[cd <= cr * sr] = hx(sc) * 0.86
+    if NAME.startswith("lunaire"):  # soft grey-pink seas on the moon, dithered edges
+        th = np.tile(bayer + 0.5, (H // 4 + 1, W // 4 + 1))[:H, :W]
+        mar = np.zeros((H, W))
+        for (ox, oy, rx, ry) in ((-0.38, -0.12, 0.36, 0.5), (-0.1, 0.42, 0.26, 0.16), (0.4, 0.2, 0.2, 0.16),
+                                 (0.18, -0.48, 0.14, 0.1)):
+            e = ((xx - (sx * W + ox * sr)) / (rx * sr)) ** 2 + ((yy - (hy + sy + oy * sr)) / (ry * sr)) ** 2
+            mar = np.maximum(mar, np.clip(1.25 - e, 0, 1))
+        sea = (dd <= sr) & ((mar > 0.45) | (mar > 0.2 + th * 0.25))  # solid seas, dithered only at the rim
+        sky[sea] = sky[sea] * 0.88 + hx("#cd96d3") * 0.1
 a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
 col = col * a + sky * (1 - a)
 
