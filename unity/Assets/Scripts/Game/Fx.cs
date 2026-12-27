@@ -130,7 +130,7 @@ namespace ClashHorizon.Game
         }
 
         // Hakuen's hit (Blender, tools/blender/hit_r11.py): star, crimson crescents orbiting the foe, black ink.
-        // Light, heavy (big) and crit sheets; crit = a kill now, and the critical hits later.
+        // Light, heavy (big) and crit sheets; crit = a kill or a critical hit.
         void H01Hit(Vec2 pos, Vec2 dir, bool big, bool crit, float height)
         {
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
@@ -236,7 +236,7 @@ namespace ClashHorizon.Game
                             pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.2f, c.y + hh * 0.2f));
                             if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // jab 1 stops with the blade at the legs
                         }
-                        if (h01) H01Hit(pos, e.dir, big, lethal, hh);
+                        if (h01) H01Hit(pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
