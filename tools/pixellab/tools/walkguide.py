@@ -35,8 +35,9 @@ def walk(src, folded):
             shin = HIP[k] - KNEE[k]
             hip = np.array([8 * z - 2 * z * cyc, .8 * z * np.sin(2 * np.pi * t)])  # the hips turn and drop a little
             q[f"{s} HIP"] = hip
-            q[f"{s} KNEE"] = knee = hip + swung(HIP[k], (0, -THIGH)) * [LEG_VIEW, 1]
-            q[f"{s} LEG"] = ankle = knee + swung(shin, (0, -SHANK)) * [LEG_VIEW, 1]
+            narrow = np.array([-2.8 * z, 0])     # people put their feet almost on one line, not under each hip
+            q[f"{s} KNEE"] = knee = hip + swung(HIP[k], (0, -THIGH)) * [LEG_VIEW, 1] + narrow
+            q[f"{s} LEG"] = ankle = knee + swung(shin, (0, -SHANK)) * [LEG_VIEW, 1] + narrow
             soles += [ankle[1] + swung(shin + ANKLE[k], v)[1] for v in (HEEL, BALL)]
         rise = FLOOR + min(soles)            # the lowest sole stands on the floor
         lean = np.array([1.5, 0])
@@ -50,7 +51,7 @@ def walk(src, folded):
                     q[f"{s} {n}"] = (P[f"{s} {n}"] - mid) * [1, -1] + lean + [1.2 * side, 0]
                 continue
             lag = np.cos(2 * np.pi * (t - .04)) * z
-            up, bend = 3 + 27 * lag, 24 + 16 * lag
+            up, bend = 20 * lag, 18 + 9 * lag
             q[f"{s} ELBOW"] = el = sh + swung(up, (0, -UPPER)) + [2.5 * z, 0]
             q[f"{s} ARM"] = el + swung(up + bend, (0, -FORE))
         frames.append([{"label": j["label"], "x": round(float((mid[0] + q[j["label"]][0]) / SIZE), 4),
