@@ -24,7 +24,9 @@ LOOK = {  # exposure, light band size (stops), outline depth limit, palette size
     "sakura": dict(expo=1.0, step=0.55, oline=34, colors=112),
     "falls": dict(expo=1.1, step=0.55, oline=30, colors=112),
     "bloodmoon": dict(expo=1.6, step=0.6, oline=40, colors=96),
-}[NAME]
+    "lunaire": dict(expo=1.25, step=0.5, oline=30, colors=160),
+}[NAME.split("_")[0]]
+F = 1920 // W  # upscale to 1920 px wide
 
 
 def hx(s):
@@ -96,10 +98,13 @@ sky = np.repeat(sky[:, None, :], W, axis=1)
 bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 - 0.5
 sky = np.clip(np.round(sky * 18 + np.tile(bayer, (H // 4 + 1, W // 4 + 1))[:H, :W, None]) / 18, 0, 1)
 rng = random.Random(NAME)
-if NAME == "bloodmoon":  # stars
-    for _ in range(120):
-        x, y = rng.randrange(W), rng.randrange(int(hy * 0.8))
-        sky[y, x] = sky[y, x] * 0.3 + 0.7 * np.array([1.0, 0.9, 0.95])
+if NAME.split("_")[0] in ("bloodmoon", "lunaire"):  # stars
+    for n in range(120 if NAME.startswith("bloodmoon") else 380):
+        x, y = rng.randrange(W - 1), rng.randrange(int(hy * 0.9))
+        a_ = rng.uniform(0.35, 0.9)
+        sky[y, x] = sky[y, x] * (1 - a_) + a_ * np.array([1.0, 0.9, 0.97])
+        if n % 25 == 0:  # a few bright twinkles
+            sky[y, x + 1] = sky[max(y - 1, 0), x] = sky[y, x]
 if "sun" in meta:  # big low sun with a soft halo, behind everything
     sx, sy, sr, sc = meta["sun"]
     yy, xx = np.mgrid[0:H, 0:W]
@@ -108,6 +113,10 @@ if "sun" in meta:  # big low sun with a soft halo, behind everything
     halo = np.floor(halo * 6) / 6
     sky = sky * (1 - halo[..., None]) + hx(sc) * halo[..., None]
     sky[dd <= sr] = hx(sc)
+    if NAME.startswith("lunaire"):  # a few soft craters
+        for (ox, oy, cr) in ((-0.35, -0.2, 0.28), (0.3, 0.25, 0.2), (0.05, 0.45, 0.14), (0.4, -0.35, 0.12)):
+            cd = np.hypot(xx - (sx * W + ox * sr), yy - (hy + sy + oy * sr))
+            sky[cd <= cr * sr] = hx(sc) * 0.86
 a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
 col = col * a + sky * (1 - a)
 
@@ -146,7 +155,7 @@ if NAME == "bloodmoon":
 
 # 7. palette cut, then x3 nearest (640x360 -> 1920x1080)
 img = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-big = img.resize((W * 3, H * 3), Image.NEAREST)
+big = img.resize((W * F, H * F), Image.NEAREST)
 big.save(f"{OUT}/{NAME}_map.png")
 
 # 8. the real fighters (idle frame 0) for scale: Hakuen left facing right, 02 right facing left
@@ -156,9 +165,9 @@ for (key, flip), fi in zip((("h01", False), ("p02", True)), meta["fighters"]):
     cell = Image.open(f"{SPR}/{key}_idle.png").convert("RGBA").crop((0, 0, cw, chh))
     if flip:
         cell = cell.transpose(Image.FLIP_LEFT_RIGHT); ax = cw - ax
-    k = (fi["foot"][1] - fi["head"][1]) * 3 / 156.0
+    k = (fi["foot"][1] - fi["head"][1]) * F / 156.0
     cell = cell.resize((round(cw * k), round(chh * k)), Image.NEAREST)
-    fx, fy = fi["foot"][0] * 3, fi["foot"][1] * 3
+    fx, fy = fi["foot"][0] * F, fi["foot"][1] * F
     sh = Image.new("RGBA", big.size)
     ImageDraw.Draw(sh).ellipse((fx - 34 * k, fy - 7 * k, fx + 34 * k, fy + 7 * k), fill=(10, 5, 20, 90))
     big.paste(sh, (0, 0), sh)
