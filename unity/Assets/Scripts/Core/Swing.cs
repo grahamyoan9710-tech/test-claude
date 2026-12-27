@@ -22,7 +22,7 @@ namespace ClashHorizon.Core
         }
 
         public static Vec2 SwingDir(float angleDeg) =>
-            new Vec2(MathF.Cos(Deg2rad(angleDeg)), -MathF.Sin(Deg2rad(angleDeg)));
+            new Vec2(Cos(Deg2rad(angleDeg)), -Sin(Deg2rad(angleDeg)));
 
         // Where the hand holds the blade (from the fighter's center, facing right).
         public static Vec2 SwingGrip(float angleDeg, float height) =>

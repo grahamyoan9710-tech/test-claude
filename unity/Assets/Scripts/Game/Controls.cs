@@ -73,6 +73,14 @@ namespace ClashHorizon.Game
             return s;
         }
 
+        // Online, the only player of this machine: keyboard 1 or the first pad, whatever their port in the fight.
+        public static InputState ReadOnline(int port)
+        {
+            var s = Read(0);
+            lastDevice[port & 3] = lastDevice[0];
+            return s;
+        }
+
         static bool Any(InputState s) => s.stick.x != 0 || s.stick.y != 0 || s.cstick.x != 0 || s.cstick.y != 0 || s.jump || s.attack
             || s.special || s.shield || s.grab || s.smash || s.ultimate || s.weapon;
 

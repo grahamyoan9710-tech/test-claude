@@ -367,7 +367,7 @@ namespace ClashHorizon.Core
             float ang = h.angle;
             if (ang > 360.0f) ang = v.grounded ? (kb < 60.0f ? 5.0f : 40.0f) : 45.0f;
             if (v.grounded && ang > 180.0f && ang < 360.0f && !throwHit) ang = 80.0f;  // grounded spike pops up
-            Vec2 dir = new Vec2(MathF.Cos(Deg2rad(ang)) * dirSign, -MathF.Sin(Deg2rad(ang)));
+            Vec2 dir = new Vec2(Cos(Deg2rad(ang)) * dirSign, -Sin(Deg2rad(ang)));
             Vec2 s = v.@in.stick;  // Directional Influence
             if (s.Len() > 0.2f)
             {

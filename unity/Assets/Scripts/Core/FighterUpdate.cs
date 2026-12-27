@@ -988,7 +988,7 @@ namespace ClashHorizon.Core
             // Climbing up
             float t = Smoothstep(f.stateFrame / 18.0f);
             f.pos = Lerpv(f.ledgeFrom, f.ledgeTo, t);
-            f.pos.y -= MathF.Sin(t * kPi) * 20.0f;
+            f.pos.y -= Sin(t * kPi) * 20.0f;
             if (f.stateFrame >= 18)
             {
                 f.pos = f.ledgeTo;

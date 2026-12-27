@@ -91,7 +91,7 @@ namespace ClashHorizon.Core
         {
             var output = new List<HitboxDef>();
             float r = (float)(b.width * 0.5f), step = MathF.Max(10.0f, (float)(r * 1.3f));
-            Vec2 dir = new Vec2(MathF.Cos(Deg2rad(b.angle)), -MathF.Sin(Deg2rad(b.angle)));
+            Vec2 dir = new Vec2(Cos(Deg2rad(b.angle)), -Sin(Deg2rad(b.angle)));
             int span = Math.Max(1, (b.end - b.start) / Math.Max(1, hits));
             for (int k = 0; k < hits; ++k)
             {

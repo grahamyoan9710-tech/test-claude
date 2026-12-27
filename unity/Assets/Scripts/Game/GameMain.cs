@@ -17,6 +17,8 @@ namespace ClashHorizon.Game
         string recDir;
         char skillShow;
         bool uncapped, teams;  // --uncapped, --teams (this run only, never saved)
+        OnlineFight online;  // --host [PORT], --join ADDRESS[:PORT]: an online test fight, until its menu exists
+        bool demo;
         double benchTime;  // --uncapped: the fight's real frame rate and game speed, printed at the end
         int benchFrames, benchSteps;
         string screen = "";
@@ -59,6 +61,8 @@ namespace ClashHorizon.Game
             if (Screen.fullScreen && Array.FindIndex(Screen.resolutions, r => r.width == Screen.width && r.height == Screen.height) < 0)
                 SetFullscreen(true);  // a stretched window size saved by 16.4
             var args = Environment.GetCommandLineArgs();
+            int host = 0;
+            string join = null;
             for (int i = 1; i < args.Length; ++i)
             {
                 string a = args[i];
@@ -66,7 +70,9 @@ namespace ClashHorizon.Game
                 else if (a == "--tab" && i + 1 < args.Length) tab = Int(args[++i]);
                 else if (a == "--quit-after" && i + 1 < args.Length) quitAfter = Int(args[++i]);
                 else if (a == "--shot" && i + 2 < args.Length) { shots.Add((Int(args[i + 1]), args[i + 2])); i += 2; }
-                else if (a == "--demo") screen = "match";
+                else if (a == "--demo") (screen, demo) = ("match", true);
+                else if (a == "--host") host = i + 1 < args.Length && Int(args[i + 1]) > 0 ? Int(args[++i]) : UdpLink.kPort;
+                else if (a == "--join" && i + 1 < args.Length) join = args[++i];
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
                 else if (a == "--pause-at" && i + 1 < args.Length) pauseAt = Int(args[++i]);
@@ -86,6 +92,7 @@ namespace ClashHorizon.Game
                 else if (a == "--skill" && i + 1 < args.Length) skillShow = args[++i][0];
             }
             if (recDir != null) Directory.CreateDirectory(recDir);
+            if (host > 0 || join != null) screen = "online";
             if (screen == "") screen = "loading";
             Audio.Init(gameObject);
             Settings.Load();
@@ -99,6 +106,12 @@ namespace ClashHorizon.Game
             for (int i = 2; i < fighters.Length && i < 4; ++i)  // --fighters 0,1,0: CPUs on the third and fourth cards too
                 (slots[i].type, slots[i].character, slots[i].level) = (2, fighters[i], Settings.Current.cpuLevel);
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
+            if (host > 0) online = OnlineFight.Host(UdpLink.Host(host), OnlineRules(), fighters[0], Application.version);
+            else if (join != null)
+            {
+                var to = join.Split(':');
+                online = OnlineFight.Join(UdpLink.Join(to[0], to.Length > 1 ? Int(to[1]) : UdpLink.kPort), fighters[0], Application.version);
+            }
             if (screen == "match")  // --demo: the shows are the first fight's only
             {
                 NewMatch();
@@ -215,6 +228,15 @@ namespace ClashHorizon.Game
                     StartFight();
                 }
             }
+            else if (online != null && match == null)
+            {
+                online.Update(default);
+                if (online.State == OnlineFight.Status.Playing)
+                {
+                    match = new MatchScreen(online, demo, debugFlag);
+                    vs = new VersusScreen(match.Match);
+                }
+            }
             else if (vs != null) { if (vs.Update(Controls.ReadMenuNav())) vs = null; }
             else if (match != null) StepMatch();
             else if (results != null)
@@ -238,6 +260,8 @@ namespace ClashHorizon.Game
             Rl.BeginBlendMode(Rl.Blend.Frame);
             (wipeAt >= 0 && wipeAt < Ui.WipeSwap(wipe) ? leaving : Screens())();
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
+            if (online != null && match == null)
+                Common.DrawTextOutlined(online.State == OnlineFight.Status.Connecting ? "En attente de l'autre joueur..." : "En ligne : " + online.State, 20, 20, 24, Rl.WHITE, Rl.BLACK);
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
             if (wipeAt >= 0) Ui.Wipe(wipe, wipeAt, snap, wipeA, wipeB);
@@ -325,6 +349,16 @@ namespace ClashHorizon.Game
             return cfg;
         }
 
+        MatchConfig OnlineRules()  // the host's settings and arena, and a new seed
+        {
+            var st = Settings.Current;
+            return new MatchConfig
+            {
+                stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items, weapons = st.weapons,
+                seed = (uint)UnityEngine.Random.Range(1, int.MaxValue),
+            };
+        }
+
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
         // The first `humans` slots are players; their CPU opponents get the settings' level, the rules are the settings'.
         public static MatchConfig DemoConfig(int[] fighters, int stage, int humans = 0)
@@ -355,6 +389,7 @@ namespace ClashHorizon.Game
             {
                 var r = match.Update(k > 0);
                 ++benchSteps;
+                if (r == MatchScreen.Result.Finished || r == MatchScreen.Result.Quit) LeaveOnline();
                 if (r == MatchScreen.Result.Finished)
                 {
                     results = new ResultsScreen(match);
@@ -378,8 +413,15 @@ namespace ClashHorizon.Game
 
         void OnGUI() => Rl.Show(rt);
 
+        void LeaveOnline()
+        {
+            online?.Leave();
+            online = null;
+        }
+
         void OnApplicationQuit()
         {
+            LeaveOnline();
             if (uncapped && benchTime > 0.0)
                 Debug.Log(string.Format(CultureInfo.InvariantCulture, "bench: {0} frames in {1:F2} s = {2:F1} FPS, {3:F1} game steps/s, render {4}x{5} -> {6}x{7}",
                                         benchFrames, benchTime, benchFrames / benchTime, benchSteps / benchTime, rt.width, rt.height, Screen.width, Screen.height));
