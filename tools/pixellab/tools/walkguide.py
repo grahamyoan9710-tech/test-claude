@@ -10,9 +10,9 @@ import sys
 
 import numpy as np
 
-HIP = [28, 21, 8, -7, -18, -5, 20, 31]       # flexion of the thigh, from heel strike of that leg
-KNEE = [3, 18, 12, 6, 22, 52, 62, 28]
-ANKLE = [2, -4, 6, 11, 2, -18, -4, 2]        # toes up is positive
+HIP = [33, 23, 8, -7, -18, -5, 20, 33]       # flexion of the thigh, from heel strike of that leg
+KNEE = [2, 18, 12, 6, 32, 54, 62, 28]
+ANKLE = [6, -4, 6, 11, -10, -18, -4, 2]        # toes up is positive
 LEG_VIEW, SIZE, FLOOR = np.cos(np.radians(32)), 256, 243
 THIGH, SHANK, UPPER, FORE = 30, 24.5, 20, 18
 HEEL, BALL = (-4, -11.5), (9, -11.5)         # from the ankle, foot flat
@@ -35,7 +35,7 @@ def walk(src, folded):
             shin = HIP[k] - KNEE[k]
             hip = np.array([8 * z - 2 * z * cyc, .8 * z * np.sin(2 * np.pi * t)])  # the hips turn and drop a little
             q[f"{s} HIP"] = hip
-            narrow = np.array([-2.8 * z, 0])     # people put their feet almost on one line, not under each hip
+            narrow = np.array([-1.6 * z, 0])     # people put their feet almost on one line, not under each hip
             q[f"{s} KNEE"] = knee = hip + swung(HIP[k], (0, -THIGH)) * [LEG_VIEW, 1] + narrow
             q[f"{s} LEG"] = ankle = knee + swung(shin, (0, -SHANK)) * [LEG_VIEW, 1] + narrow
             soles += [ankle[1] + swung(shin + ANKLE[k], v)[1] for v in (HEEL, BALL)]
@@ -63,7 +63,8 @@ if __name__ == "__main__":
     src = json.load(open(sys.argv[1]))
     frames = walk(src, "--folded" in sys.argv)
     assert all(0 < j["x"] < 1 and 0 < j["y"] < 1 for f in frames for j in f)
-    json.dump({"first": src, "frames": frames}, open(sys.argv[2], "w"))
+    # 14 poses cost the same as 8: a second turn of the first 6, to pick the better drawing of each
+    json.dump({"first": src, "frames": frames + frames[:6]}, open(sys.argv[2], "w"))
     for i, f in enumerate(frames):
         p = {j["label"]: (j["x"] * SIZE, j["y"] * SIZE) for j in f}
         print(i, *(f"{n.lower()} {p[n][0]:.0f},{p[n][1]:.0f} |" for n in ("RIGHT HIP", "RIGHT LEG", "LEFT LEG", "RIGHT ARM", "LEFT ARM")))
