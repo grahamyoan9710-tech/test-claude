@@ -28,7 +28,6 @@ namespace ClashHorizon.Game
         public int upscale, antiAlias = 1, sharpness = 50;
         public static readonly float[] kUpscale = { 1.0f, 1.0f / 1.5f, 1.0f / 1.7f, 0.5f };
         public float WorldScale => kUpscale[Math.Clamp(upscale, 0, 3)] * (antiAlias == 2 ? 2.0f : 1.0f);  // the fight's size, the frame's × this
-        public bool reflections = true;  // the glossy floors' mirror: two frame copies a frame
         public int padStyle;  // the pad buttons shown: 0 the pad's own, 1 Xbox, 2 PS4, 3 PS5 (Steam Input may hide a pad's kind)
 
         // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon (above Current: it uses them)
@@ -78,7 +77,6 @@ namespace ClashHorizon.Game
             ("upscale", 0, 3, s => s.upscale, (s, v) => s.upscale = v),
             ("anti_alias", 0, 2, s => s.antiAlias, (s, v) => s.antiAlias = v),
             ("sharpness", 0, 100, s => s.sharpness, (s, v) => s.sharpness = v),
-            ("reflections", 0, 1, s => B(s.reflections), (s, v) => s.reflections = v != 0),
         }.Concat(Bindings()).ToArray();
 
         // kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ...; a key Unity does not know is skipped

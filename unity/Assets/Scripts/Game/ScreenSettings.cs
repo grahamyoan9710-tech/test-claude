@@ -70,9 +70,6 @@ namespace ClashHorizon.Game
                  "FXAA : léger, presque gratuit. SSAA ×2 : l'image est calculée deux fois plus grande puis réduite, le plus beau et " +
                  "le plus lourd.", new[] { "NON", "FXAA", "SSAA ×2" }),
                 ("Netteté", "RCAS de FSR 1", Kind.Slider, "La netteté de FSR 1 (RCAS) : 100 = la plus forte, 0 = la plus douce.", null),
-                ("Reflets du sol", "Arènes au sol brillant", Kind.Toggle,
-                 "Les sols brillants reflètent le ciel et les combattants. Sans, la carte graphique copie deux images de moins à chaque image.",
-                 kYesNo),
             },
             new[]
             {
@@ -115,7 +112,6 @@ namespace ClashHorizon.Game
                 16 => s.showHitboxes ? 0 : 1,
                 21 => s.highQuality ? 0 : 1,
                 23 => s.antiAlias,
-                25 => s.reflections ? 0 : 1,
                 31 => s.items ? 0 : 1,
                 32 => s.weapons ? 0 : 1,
                 34 => s.tapJump ? 0 : 1,
@@ -135,7 +131,6 @@ namespace ClashHorizon.Game
                 case 16: s.showHitboxes = k == 0; break;
                 case 21: s.highQuality = k == 0; break;
                 case 23: s.antiAlias = k; break;
-                case 25: s.reflections = k == 0; break;
                 case 31: s.items = k == 0; break;
                 case 32: s.weapons = k == 0; break;
                 case 34: s.tapJump = k == 0; break;
