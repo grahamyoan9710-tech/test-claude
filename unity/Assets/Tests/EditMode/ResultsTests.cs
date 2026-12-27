@@ -21,6 +21,38 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(-1, res.Update(new Controls.MenuNav { confirm = true }));  // input waits 40 frames
         }
 
+        // Two online menus on one machine: the guest changes fighter, both get ready, then the host leaves.
+        [Test]
+        public void Online_BothReadyStartsTheFight()
+        {
+            var link = UdpLink.Host(0);
+            var host = new OnlineScreen(0, 3, 2, OnlineFight.Host(link, OnlineScreen.Rules(3), 0, "t"));
+            var guest = new OnlineScreen(1, 0, 2, OnlineFight.Join(UdpLink.Join("127.0.0.1", link.LocalPort), 1, "t"));
+            void Run(Controls.MenuNav h, Controls.MenuNav g)
+            {
+                for (int i = 0; i < 40; ++i)
+                {
+                    host.Update(i == 0 ? h : default);
+                    guest.Update(i == 0 ? g : default);
+                    System.Threading.Thread.Sleep(1);
+                }
+            }
+            var ok = new Controls.MenuNav { confirm = true };
+            Run(default, default);
+            Assert.AreEqual((OnlineFight.Status.Room, 3), (guest.Online.State, guest.Online.Rules.stage));
+            Run(default, new Controls.MenuNav { right = true });
+            Run(default, ok);
+            Assert.AreEqual((OnlineFight.Status.Room, true, 0), (host.Online.State, host.Online.OtherReady, host.Online.Other));
+            Run(ok, default);
+            Assert.AreEqual((OnlineFight.Status.Playing, OnlineFight.Status.Playing), (host.Online.State, guest.Online.State));
+            host.Online.Leave();
+            for (int i = 0; i < 40; ++i) guest.Update(default);
+            Assert.AreEqual(OnlineFight.Status.Left, guest.Online.State);
+            Assert.IsFalse(guest.Update(ok));  // « Retour en ligne »: the menu again, the connection closed
+            Assert.IsNull(guest.Online);
+            Assert.IsTrue(guest.Update(new Controls.MenuNav { back = true }));
+        }
+
         [Test]
         public void Selects_CardsJoinAndPickThenTheArena()
         {

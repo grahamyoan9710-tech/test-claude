@@ -24,10 +24,13 @@ namespace ClashHorizon.Game
         readonly bool[] ready = new bool[4];
         readonly Row winner;
         readonly bool hasWinner;
+        readonly OnlineFight online;  // null: everyone is here
         int frames, sel, goTimer = -1;
+        public int Frames => frames;
 
-        public ResultsScreen(MatchScreen ms)
+        public ResultsScreen(MatchScreen ms, OnlineFight online = null)
         {
+            this.online = online;
             var m = ms.Match;
             foreach (int id in m.Ranking())
             {
@@ -83,6 +86,7 @@ namespace ClashHorizon.Game
                 if (Ui.Clicked(r)) { sel = b; click = true; }
             }
             if (sel != old) Audio.Play(Sfx.MenuMove, 0.6f);
+            if (online != null) return UpdateOnline(nav, click);
             int humans = 0, readyCount = 0;
             for (int i = 0; i < n; ++i)
             {
@@ -106,6 +110,21 @@ namespace ClashHorizon.Game
             }
             else goTimer = -1;
             return -1;
+        }
+
+        bool Here => online.State == OnlineFight.Status.Room;  // the other player is still there
+
+        // Online: REVANCHE is « I am ready », the fight starts when both are; only the host changes the arena. 1 is also where to
+        // read that the other player left.
+        int UpdateOnline(Controls.MenuNav nav, bool go)
+        {
+            for (int i = 0; i < rows.Count; ++i) ready[i] = Here && (rows[i].port == online.Port ? online.Ready : online.OtherReady);
+            if (nav.back) { Audio.Play(Sfx.MenuBack); return 1; }
+            if (!go && !nav.confirm && !nav.start) return -1;
+            if (Here && sel == 0) online.Ready = !online.Ready;
+            bool no = Here && (sel == 0 ? !online.Ready : sel == 2 && online.Port == 1);
+            Audio.Play(no ? Sfx.MenuBack : Sfx.MenuSelect);
+            return Here && (sel == 0 || no) ? -1 : sel == 0 ? 1 : sel;
         }
 
         float In(float s, float d, float len, float x1 = 0.2f, float y1 = 0.9f, float x2 = 0.1f) => Ui.Seg(s, d, d + len, x1, y1, x2, 1.0f);
@@ -268,6 +287,8 @@ namespace ClashHorizon.Game
                     Rl.DrawLineEx(new Vector2(lx, ccy + 0.5f), new Vector2(lx + 3.5f, ccy + 4), 2, ok);
                     Rl.DrawLineEx(new Vector2(lx + 3.5f, ccy + 4), new Vector2(lx + 10, ccy - 4), 2, ok);
                 }
+                else if (online != null && r.port != online.Port)
+                    DrawText(Here ? "…" : "Parti", lx, CapsY(ccy, 11, FontKind.Body), 11, Rl.WithAlpha(Ui.kMist, u), FontKind.Body);
                 else if (u >= 0.95f)  // the key that makes it ready: no fade, it comes once the line has landed
                 {
                     int dev = Controls.PortDevice(r.port);
@@ -299,7 +320,7 @@ namespace ClashHorizon.Game
                 {
                     if (hot || Ui.Hovered(r)) Rl.DrawRectangleRec(x, y, 288, 56, Rl.WithAlpha(Ui.kSilver, 0.08f * u));
                     Rl.DrawRectangleLinesEx(x, y, 288, 56, 1, hot ? Rl.WithAlpha(Ui.kSilver, 0.6f * u) : Rl.WithAlpha(kRim, 0.24f * u));
-                    tc = Rl.WithAlpha(Ui.kSilver, u);
+                    tc = Rl.WithAlpha(Ui.kSilver, b == 2 && online != null && online.Port == 1 ? 0.35f * u : u);
                 }
                 float ix = x + (b == 0 ? 20 : 10);
                 Ui.DrawIcon(kIcons[b], new Vector2(ix + 18, y + 28), 20, tc, 1.8f);

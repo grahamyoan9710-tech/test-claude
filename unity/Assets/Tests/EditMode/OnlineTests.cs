@@ -163,6 +163,54 @@ namespace ClashHorizon.Tests
             Assert.AreEqual((OnlineFight.Status.Connecting, OnlineFight.Status.OtherVersion), (host.State, guest.State));
         }
 
+        // The menu's way: both choose, get ready, fight, come back and fight again, on a bad network.
+        [Test]
+        public void Room_StartsWhenBothAreReady_ThenARematch()
+        {
+            var net = new BadNet(2, 9, 0.2f);
+            var host = OnlineFight.Host(net.a, Rules(7), 0, "t");
+            var guest = OnlineFight.Join(net.b, 1, "t");
+            host.Ready = guest.Ready = false;
+            void Run(int updates)
+            {
+                for (int i = 0; i < updates; ++i, ++net.now) { host.Update(default); guest.Update(default); }
+            }
+            Run(120);
+            Assert.AreEqual((OnlineFight.Status.Room, OnlineFight.Status.Room), (host.State, guest.State));
+            Assert.AreEqual((1, 0, 4), (host.Other, guest.Other, guest.Rules.stage));
+            guest.Character = 0;
+            guest.Ready = true;
+            Run(60);
+            Assert.AreEqual((OnlineFight.Status.Room, true, 0), (host.State, host.OtherReady, host.Other), "waits for the host");
+            host.Ready = true;
+            Run(120);
+            Assert.AreEqual((OnlineFight.Status.Playing, OnlineFight.Status.Playing), (host.State, guest.State));
+            Assert.AreEqual((0, 0), (guest.Match.cfg.slots[0].character, guest.Match.cfg.slots[1].character));
+            uint first = host.Match.cfg.seed;
+
+            host.Rest();
+            Run(20);  // the guest is still at the end of the fight
+            Assert.AreEqual((OnlineFight.Status.Room, OnlineFight.Status.Playing), (host.State, guest.State));
+            guest.Rest();
+            host.Rules.stage = 2;
+            Run(60);
+            Assert.AreEqual((OnlineFight.Status.Room, OnlineFight.Status.Room, 2), (host.State, guest.State, guest.Rules.stage), "nobody is ready");
+            host.Ready = guest.Ready = true;
+            Run(400);
+            Assert.AreEqual((OnlineFight.Status.Playing, OnlineFight.Status.Playing), (host.State, guest.State));
+            Assert.AreEqual((2, host.Match.cfg.seed), (guest.Match.cfg.stage, guest.Match.cfg.seed));
+            Assert.AreNotEqual(first, host.Match.cfg.seed);
+            Assert.Greater(guest.Checked.frame, 0);
+            Assert.AreEqual(OnlineFight.Status.Playing, host.State);
+
+            host.Rest();
+            guest.Rest();
+            Run(30);
+            guest.Leave();
+            Run(12);
+            Assert.AreEqual(OnlineFight.Status.Left, host.State, "leaving the room is told too");
+        }
+
         [Test]
         public void Garbage_IsIgnored()
         {

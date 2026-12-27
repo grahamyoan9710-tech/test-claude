@@ -17,7 +17,8 @@ namespace ClashHorizon.Game
         string recDir;
         char skillShow;
         bool uncapped, teams;  // --uncapped, --teams (this run only, never saved)
-        OnlineFight online;  // --host [PORT], --join ADDRESS[:PORT], --relay: an online test fight, until its menu exists
+        OnlineFight online;  // the connection to the other player, from the online menu to the results
+        OnlineScreen room;
         bool demo;
         double benchTime;  // --uncapped: the fight's real frame rate and game speed, printed at the end
         int benchFrames, benchSteps;
@@ -74,7 +75,7 @@ namespace ClashHorizon.Game
                 else if (a == "--demo") (screen, demo) = ("match", true);
                 else if (a == "--host") host = i + 1 < args.Length && Int(args[i + 1]) > 0 ? Int(args[++i]) : UdpLink.kPort;
                 else if (a == "--join" && i + 1 < args.Length) join = args[++i];
-                else if (a == "--relay") relay = true;  // through Unity: --host logs its code, --join takes it
+                else if (a == "--relay") relay = true;
                 else if (a == "--profile" && i + 1 < args.Length) profile = args[++i];  // a second copy on the same PC
                 else if (a == "--fighters" && i + 1 < args.Length) fighters = Array.ConvertAll(args[++i].Split(','), Int);
                 else if (a == "--stage" && i + 1 < args.Length) stage = Int(args[++i]);
@@ -109,12 +110,15 @@ namespace ClashHorizon.Game
             for (int i = 2; i < fighters.Length && i < 4; ++i)  // --fighters 0,1,0: CPUs on the third and fourth cards too
                 (slots[i].type, slots[i].character, slots[i].level) = (2, fighters[i], Settings.Current.cpuLevel);
             if (uncapped) (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
-            if (relay && screen == "online") OpenRelay(join, profile);
-            else if (host > 0) online = OnlineFight.Host(UdpLink.Host(host), OnlineRules(), fighters[0], Application.version);
-            else if (join != null)
+            if (screen == "online")  // --host [PORT] or --join ADDRESS[:PORT] straight to a fight's room; with --relay, --host or --join CODE
             {
-                var to = join.Split(':');
-                online = OnlineFight.Join(UdpLink.Join(to[0], to.Length > 1 ? Int(to[1]) : UdpLink.kPort), fighters[0], Application.version);
+                var to = (join ?? "").Split(':');
+                if (!relay && host > 0) online = OnlineFight.Host(UdpLink.Host(host), OnlineScreen.Rules(stage), fighters[0], Application.version);
+                else if (!relay && join != null) online = OnlineFight.Join(UdpLink.Join(to[0], to.Length > 1 ? Int(to[1]) : UdpLink.kPort), fighters[0], Application.version);
+                room = new OnlineScreen(fighters[0], stage, kShipped, online, null, demo);
+                if (relay && join != null) room.Join(join, profile);
+                else if (relay) room.Create(profile);
+                else if (tab == 1) room.OpenJoin();  // --screen online --tab 1, for a shot
             }
             if (screen == "match")  // --demo: the shows are the first fight's only
             {
@@ -185,6 +189,7 @@ namespace ClashHorizon.Game
                 var nav = Controls.ReadMenuNav();
                 int item = main.Update(nav);
                 if (item == MainMenuScreen.kQuit) Application.Quit();
+                else if (item == MainMenuScreen.kOnline) (main, room) = (null, new OnlineScreen(slots[0].character, stage, kShipped));
                 else if (item == MainMenuScreen.kFighters) (main, gallery) = (null, new GalleryScreen(kShipped));
                 else if (item == MainMenuScreen.kOptions) (main, options) = (null, new SettingsScreen());
                 else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
@@ -232,28 +237,37 @@ namespace ClashHorizon.Game
                     StartFight();
                 }
             }
-            else if (online != null && match == null)
+            else if (room != null)
             {
-                online.Update(default);
-                if (online.State == OnlineFight.Status.Playing)
-                {
-                    match = new MatchScreen(online, demo, debugFlag);
-                    vs = new VersusScreen(match.Match);
-                }
+                bool back = room.Update(Controls.ReadMenuNav(room.Typing));
+                (online, stage, slots[0].character) = (room.Online, room.Stage, room.Character);
+                if (back) (room, main) = (null, Menu(MainMenuScreen.kOnline));
             }
-            else if (vs != null) { if (vs.Update(Controls.ReadMenuNav())) vs = null; }
+            else if (vs != null) { if (vs.Update(online != null ? default : Controls.ReadMenuNav())) vs = null; }  // online, both watch it whole
             else if (match != null) StepMatch();
             else if (results != null)
             {
+                online?.Update(default);
+                if (demo && online != null && results.Frames == 300) online.Ready = true;
                 int b = results.Update(Controls.ReadMenuNav());
                 if (b >= 0)  // rematch, other fighters, next arena, main menu
                 {
                     if (b == 2) stage = ((stage < 0 ? 1 : stage) + 1) % Stage.List().Count;
                     results = null;
-                    if (b == 1) OpenCss();
-                    else if (b == 3) main = Menu();
+                    if (b == 3) { LeaveOnline(); main = Menu(); }
+                    else if (online != null)
+                    {
+                        if (online.Port == 0) online.Rules.stage = stage < 0 ? 1 : stage;
+                        room = new OnlineScreen(slots[0].character, stage, kShipped, online);
+                    }
+                    else if (b == 1) OpenCss();
                     else StartFight();
                 }
+            }
+            if (match == null && online?.State == OnlineFight.Status.Playing)  // both are ready
+            {
+                (room, results, match) = (null, null, new MatchScreen(online, demo, debugFlag));
+                vs = new VersusScreen(match.Match);
             }
             string to = Now();
             if (to != from && from != "loading") { leaving = drawFrom; StartWipe(from, to, left); }
@@ -264,8 +278,6 @@ namespace ClashHorizon.Game
             Rl.BeginBlendMode(Rl.Blend.Frame);
             (wipeAt >= 0 && wipeAt < Ui.WipeSwap(wipe) ? leaving : Screens())();
             if (screen == "anim") ScreenPoses.DrawAnimSheet(Math.Max(0, tab), time);
-            if (online != null && match == null)
-                Common.DrawTextOutlined(online.State == OnlineFight.Status.Connecting ? "En attente de l'autre joueur..." : "En ligne : " + online.State, 20, 20, 24, Rl.WHITE, Rl.BLACK);
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
             if (wipeAt >= 0) Ui.Wipe(wipe, wipeAt, snap, wipeA, wipeB);
@@ -281,7 +293,7 @@ namespace ClashHorizon.Game
 
         Action Screens()  // draws the screens open now, even after they are closed
         {
-            var (l, t, mn, g, c, p, o, v, m, r) = (loading, title, main, gallery, css, pick, options, vs, match, results);
+            var (l, t, mn, g, c, p, o, v, m, r, n) = (loading, title, main, gallery, css, pick, options, vs, match, results, room);
             return () =>
             {
                 l?.Draw(time);
@@ -294,11 +306,12 @@ namespace ClashHorizon.Game
                 else if (v != null) v.Draw(time);
                 else if (m != null) m.Draw();
                 r?.Draw(time);
+                n?.Draw(time);
             };
         }
 
         string Now() => loading != null ? "loading" : title != null ? "title" : main != null ? "menu" : options != null ? "settings"
-                        : gallery != null ? "gallery" : css != null ? "css" : pick != null ? "stage" : vs != null ? "versus"
+                        : room != null ? "online" : gallery != null ? "gallery" : css != null ? "css" : pick != null ? "stage" : vs != null ? "versus"
                         : match != null ? "match" : results != null ? "results" : "";
 
         // app.cpp goTo: the blade cuts into the VS, the choc opens a fight (the first two fighters' colours), a brush closes it
@@ -353,27 +366,6 @@ namespace ClashHorizon.Game
             return cfg;
         }
 
-        async void OpenRelay(string join, string profile)
-        {
-            try
-            {
-                var link = await (join == null ? RelayLink.Host(profile) : RelayLink.Join(join, profile));
-                Debug.Log("online: relay ready, code " + (link.Code ?? join));
-                online = join == null ? OnlineFight.Host(link, OnlineRules(), fighters[0], Application.version) : OnlineFight.Join(link, fighters[0], Application.version);
-            }
-            catch (Exception e) { Debug.LogException(e); }
-        }
-
-        MatchConfig OnlineRules()  // the host's settings and arena, and a new seed
-        {
-            var st = Settings.Current;
-            return new MatchConfig
-            {
-                stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items, weapons = st.weapons,
-                seed = (uint)UnityEngine.Random.Range(1, int.MaxValue),
-            };
-        }
-
         // main.cpp --demo: CPUs fight with the shipped fighters, on the old demo's stage 1 unless --stage.
         // The first `humans` slots are players; their CPU opponents get the settings' level, the rules are the settings'.
         public static MatchConfig DemoConfig(int[] fighters, int stage, int humans = 0)
@@ -404,17 +396,23 @@ namespace ClashHorizon.Game
             {
                 var r = match.Update(k > 0);
                 ++benchSteps;
-                if (r == MatchScreen.Result.Finished || r == MatchScreen.Result.Quit) LeaveOnline();
                 if (r == MatchScreen.Result.Finished)
                 {
-                    results = new ResultsScreen(match);
+                    online?.Rest();
+                    results = new ResultsScreen(match, online);
                     match = null;
                     break;
                 }
                 if (r == MatchScreen.Result.Quit)
                 {
+                    if (online == null) main = Menu();
+                    else
+                    {
+                        bool mine = online.State == OnlineFight.Status.Playing;  // this player quits; otherwise the other one is gone
+                        if (mine) LeaveOnline();
+                        room = new OnlineScreen(slots[0].character, stage, kShipped, online, mine ? null : match);
+                    }
                     match = null;
-                    main = Menu();
                     break;
                 }
                 if (r == MatchScreen.Result.Options)

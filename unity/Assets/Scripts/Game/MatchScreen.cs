@@ -58,7 +58,7 @@ namespace ClashHorizon.Game
             time += 1.0f / 60.0f;
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (!catchUp && kb != null && kb.f1Key.wasPressedThisFrame) debug = !debug;
-            if (online != null) return UpdateOnline();
+            if (online != null) return UpdateOnline(catchUp);
             foreach (var f in m.fighters)  // a pad unplugged mid-fight pauses it
             {
                 int dev = Controls.PortDevice(f.port);
@@ -99,10 +99,13 @@ namespace ClashHorizon.Game
         }
 
         // No pause and no slowed end online: the fight runs on for the other player.
-        Result UpdateOnline()
+        int leaveAsk;  // frames left to press it again
+        Result UpdateOnline(bool catchUp)
         {
-            bool playing = online.State == OnlineFight.Status.Playing;
-            if (!m.finished && (!playing || Controls.AnyPausePressed()))
+            bool playing = online.State == OnlineFight.Status.Playing, quit = !catchUp && Controls.AnyPausePressed();
+            if (leaveAsk > 0) --leaveAsk;
+            else if (quit) (quit, leaveAsk) = (false, 180);
+            if (!m.finished && (!playing || quit))
             {
                 Debug.Log($"online: {(playing ? "quit" : online.State.ToString())} at frame {online.Frame}");
                 return Result.Quit;
@@ -397,6 +400,11 @@ namespace ClashHorizon.Game
             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();
             if (m.finished) DrawGame();  // shortcut: shown in every fight, until attract mode (which skips it) comes with the menus (P4)
+            if (leaveAsk > 0 && !m.finished)
+            {
+                string ask = (Controls.PadPrompts() ? "START" : "ÉCHAP") + " encore une fois : quitter le combat";
+                Common.DrawTextOutlined(ask, (Rl.kScreenW - Common.TextWidth(ask, 22)) * 0.5f, 84, 22, Rl.WHITE, Ui.kInk);
+            }
             if (debug) Common.DrawTextOutlined("F1 : zones de coup", 10, Rl.kScreenH - 150, 16, Rl.WHITE, Ui.kInk);
             if (paused) DrawPause();
         }

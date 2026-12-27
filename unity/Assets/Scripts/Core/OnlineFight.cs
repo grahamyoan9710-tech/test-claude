@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 
 namespace ClashHorizon.Core
@@ -15,19 +16,26 @@ namespace ClashHorizon.Core
     // A fight between two machines with rollback: each plays its own inputs at once and guesses the other player's (the same as
     // before). When a guess was wrong, the fight goes back to that frame and replays with the real input.
     // Only inputs travel, so both fights must compute the same bits: see FloatRounding.cs and MathUtil.Sin.
+    // Connected, the players are in the room; a fight starts when both are ready, and Rest() brings them back there for the next one.
     public sealed class OnlineFight
     {
-        public enum Status { Connecting, Playing, Left, Lost, OtherVersion, Desync }
+        public enum Status { Connecting, Room, Playing, Left, Lost, OtherVersion, Desync }
 
         public const int kDelay = 2;       // frames before a player's own input plays: hides most rollbacks
         const int kMaxGuess = 8;           // frames played without news before waiting (133 ms)
         const int kSilence = 300;          // frames without a packet: the other player is gone
         const int kRing = 128, kSnaps = 16, kCheckEvery = 30, kMaxSent = 40;
-        const byte kHello = 1, kStart = 2, kInputs = 3, kBye = 4;
+        const byte kRoom = 1, kStart = 2, kInputs = 3, kBye = 4;
 
         public Status State { get; private set; } = Status.Connecting;
         public Match Match { get; private set; }  // null until connected; another object after each rollback
         public int Port { get; }                  // this machine's player: 0 hosts, 1 joins
+        public bool Ready = true;                 // this player wants the fight; a menu asks them first
+        public int Character;                     // theirs; not to change once ready
+        public int Other { get; private set; }    // the other player's
+        public bool OtherReady { get; private set; }
+        public int Ping { get; private set; }     // ms there and back, measured in the room
+        public MatchConfig Rules { get; private set; }  // the host's: arena, stocks, orbs, weapons
         public int Frame => frame;                // the next frame to play
         public (int frame, uint sum) Checked => (checkFrame, check);  // the last frame compared with the other machine
         public int Rollbacks { get; private set; }
@@ -35,9 +43,9 @@ namespace ClashHorizon.Core
 
         readonly ILink link;
         readonly uint version;
-        readonly int character;
-        MatchConfig cfg;
-        uint id;                     // this fight's packets: its seed
+        uint id;                     // the seed of this fight, or of the last one in the room (0: none yet)
+        static readonly Stopwatch clock = Stopwatch.StartNew();
+        int heard, heardAt;          // the other machine's clock in its last room packet, and ours then
         int frame;
         int got = -1;                // the other player's inputs are known up to here
         int acked = -1;              // and they have ours up to here
@@ -57,14 +65,14 @@ namespace ClashHorizon.Core
 
         OnlineFight(ILink link, int port, int character, string version)
         {
-            (this.link, Port, this.character) = (link, port, character);
+            (this.link, Port, Character) = (link, port, character);
             this.version = Fingerprint(version);
         }
 
         // rules: the stage, the stocks and the drops; its fighters are replaced by the two players'.
         public static OnlineFight Host(ILink link, MatchConfig rules, int character, string version) =>
-            new OnlineFight(link, 0, character, version) { cfg = rules.Clone() };
-        public static OnlineFight Join(ILink link, int character, string version) => new OnlineFight(link, 1, character, version);
+            new OnlineFight(link, 0, character, version) { Rules = rules.Clone() };
+        public static OnlineFight Join(ILink link, int character, string version) => new OnlineFight(link, 1, character, version) { Rules = new MatchConfig() };
 
         // Two games can play together when 10 s of a CPU fight end the same on both: same rules, same float bits.
         static uint Fingerprint(string version)
@@ -91,9 +99,18 @@ namespace ClashHorizon.Core
             ++updates;
             ++silent;
             for (int n = 0, len; n < 64 && (len = link.Receive(packet)) > 0; ++n) Read(len);
-            if (State == Status.Connecting && Port == 1 && updates % 10 == 1) Send(kHello);
+            if (State == Status.Room && Port == 0 && Ready && OtherReady)
+            {
+                if (id != 0) Rules.seed = Math.Max(1u, Rules.seed * 1664525u + 1013904223u);  // a rematch
+                Rules.slots[0] = new MatchConfig.Slot(true, Character, false, 5, 0);
+                Rules.slots[1] = new MatchConfig.Slot(true, Other, false, 5, 1);
+                Rules.slots[2] = Rules.slots[3] = MatchConfig.Slot.Default;
+                Begin();
+                Send(kStart);
+            }
+            else if ((State == Status.Connecting || State == Status.Room) && updates % 10 == 1) Send(kRoom);
+            if ((State == Status.Room || State == Status.Playing) && silent > kSilence) State = Status.Lost;
             if (State != Status.Playing) return false;
-            if (silent > kSilence) { State = Status.Lost; return false; }
 
             fresh.Clear();
             bool moved = wrong < frame;
@@ -114,15 +131,26 @@ namespace ClashHorizon.Core
 
         public void Leave()
         {
-            if (State == Status.Playing) for (int i = 0; i < 3; ++i) Send(kBye);  // one can get lost
+            if (State == Status.Playing || State == Status.Room) for (int i = 0; i < 3; ++i) Send(kBye);  // one can get lost
             State = Status.Left;
             link.Dispose();
         }
 
+        // The fight is over: back to the room, not ready.
+        public void Rest()
+        {
+            if (State == Status.Playing) (State, Ready, OtherReady, silent) = (Status.Room, false, false, 0);
+        }
+
         void Begin()
         {
-            id = cfg.seed;
-            Match = new Match(cfg);
+            id = Rules.seed;
+            Match = new Match(Rules.Clone());
+            (frame, got, acked, queued, wrong) = (0, -1, -1, kDelay - 1, int.MaxValue);
+            (theirFrame, theirLead, lastWait, ahead) = (0, 0, 0, 0.0f);
+            (nextCheck, checkFrame, theirCheckFrame, check, theirCheck) = (kCheckEvery, 0, 0, 0, 0);
+            (Rollbacks, LongestRollback) = (0, 0);
+            Array.Clear(mine, 0, kRing);
             for (int i = 0; i < kSnaps; ++i) played[i] = new List<GameEvent>();
             silent = 0;
             State = Status.Playing;
@@ -182,10 +210,12 @@ namespace ClashHorizon.Core
             {
                 w.Write(kind);
                 w.Write(id);
-                if (kind == kHello || kind == kStart) { w.Write(version); w.Write((byte)character); }
-                if (kind == kStart)
+                if (kind == kRoom || kind == kStart)
                 {
-                    w.Write((byte)cfg.slots[1].character); w.Write((byte)cfg.stage); w.Write((byte)cfg.stocks); w.Write(cfg.items); w.Write(cfg.weapons);
+                    w.Write(version); w.Write((byte)Character); w.Write((byte)Other); w.Write(Ready);
+                    w.Write((byte)Rules.stage); w.Write((byte)Rules.stocks); w.Write(Rules.items); w.Write(Rules.weapons);
+                    int now = (int)clock.ElapsedMilliseconds;
+                    w.Write(now); w.Write(heardAt == 0 ? 0 : heard + now - heardAt);  // their clock now, the trip here aside
                 }
                 if (kind == kInputs)
                 {
@@ -211,38 +241,39 @@ namespace ClashHorizon.Core
         {
             byte kind = r.ReadByte();
             uint from = r.ReadUInt32();
-            if (kind == kHello && Port == 0)
+            if (kind == kRoom || kind == kStart)
             {
                 uint v = r.ReadUInt32();
-                int c = r.ReadByte();
-                if (State == Status.Connecting && v == version)
+                if (v != version)
                 {
-                    link.Accept();
-                    cfg.slots[0] = new MatchConfig.Slot(true, character, false, 5, 0);
-                    cfg.slots[1] = new MatchConfig.Slot(true, c, false, 5, 1);
-                    cfg.slots[2] = cfg.slots[3] = MatchConfig.Slot.Default;
-                    Begin();
+                    if (Port == 1 && State == Status.Connecting) State = Status.OtherVersion;  // the host waits for another player
+                    return;
                 }
-                Send(kStart);  // also when ours got lost, or to tell another version
-                return;
-            }
-            if (kind == kStart && Port == 1 && State == Status.Connecting)
-            {
-                uint v = r.ReadUInt32();
-                int host = r.ReadByte();
-                if (v != version) { State = Status.OtherVersion; return; }
-                cfg = new MatchConfig { seed = from };
-                cfg.slots[0] = new MatchConfig.Slot(true, host, false, 5, 0);
-                cfg.slots[1] = new MatchConfig.Slot(true, r.ReadByte(), false, 5, 1);
-                (cfg.stage, cfg.stocks, cfg.items, cfg.weapons) = (r.ReadByte(), Math.Max((int)r.ReadByte(), 1), r.ReadBoolean(), r.ReadBoolean());
-                link.Accept();
+                int theirs = r.ReadByte(), ours = r.ReadByte();
+                bool ready = r.ReadBoolean();
+                var rules = new MatchConfig { stage = r.ReadByte(), stocks = Math.Max((int)r.ReadByte(), 1), items = r.ReadBoolean(), weapons = r.ReadBoolean() };
+                int sent = r.ReadInt32(), echo = r.ReadInt32();
+                if (Math.Max(theirs, ours) >= Roster.All().Count || rules.stage >= Stage.List().Count) return;
+                if (State == Status.Playing && Port == 0 && kind == kRoom && from != id) Send(kStart);  // ours got lost
+                if (State != Status.Connecting && State != Status.Room) return;
+                if (kind == kRoom ? from != id || heardAt != 0 && sent < heard : from == id || Port == 0) return;  // late
+                if (State == Status.Connecting) { link.Accept(); State = Status.Room; }
+                int now = (int)clock.ElapsedMilliseconds;
+                (Other, OtherReady, heard, heardAt, silent) = (theirs, ready, sent, now, 0);
+                if (echo > 0) Ping = Ping == 0 ? now - echo : (Ping * 3 + now - echo) / 4;
+                if (Port == 0) return;
+                Rules = rules;
+                if (kind == kRoom) return;
+                Rules.seed = from;
+                Rules.slots[0] = new MatchConfig.Slot(true, theirs, false, 5, 0);
+                Rules.slots[1] = new MatchConfig.Slot(true, ours, false, 5, 1);
                 Begin();
                 return;
             }
-            if (State != Status.Playing || from != id) return;
+            if (State != Status.Playing && State != Status.Room || from != id) return;
             if (kind == kBye) { State = Status.Left; return; }
-            if (kind != kInputs) return;
             silent = 0;
+            if (kind != kInputs || State == Status.Room) return;  // in the room: they are still at the end of the last fight
             int ack = r.ReadInt32(), at = r.ReadInt32(), lead = r.ReadSByte(), cf = r.ReadInt32();
             uint c2 = r.ReadUInt32();
             if (ack > acked && ack <= queued) acked = ack;
