@@ -1,9 +1,9 @@
-"""Skeletons of a real human walk for `pxcli.py skel`: python3 walkguide.py SKELETON.json OUT.json [--folded]
+"""Skeletons of a real human walk for `pxcli.py skel`: python3 walkguide.py SKELETON.json OUT.json [--arms]
 
 Eight poses of one gait cycle (contact, down, passing, up, for each leg), fitted to the bones of SKELETON.json (what
 estimate_skeleton gives for the source picture). Joint angles are those of normal adult gait: straight knee when the
 heel lands, knee at 60 degrees in the swing, back heel lifting before the other foot lands, arms against the legs.
---folded keeps the hands of the source picture, for a walk with the hands in the sleeves.
+--arms keeps the arms of the source picture: hands in the sleeves, or holding a weapon.
 """
 import json
 import sys
@@ -24,7 +24,7 @@ def swung(a, v):                             # v = (forward, up), swung forward 
     return np.array([v[0] * np.cos(a) - v[1] * np.sin(a), v[0] * np.sin(a) + v[1] * np.cos(a)])
 
 
-def walk(src, folded):
+def walk(src, keep):
     P = {j["label"]: np.array([j["x"], j["y"]]) * SIZE for j in src}
     mid = (P["RIGHT HIP"] + P["LEFT HIP"]) / 2
     frames = []
@@ -53,7 +53,7 @@ def walk(src, folded):
         for s, z in (("RIGHT", -1), ("LEFT", 1)):
             side = cyc * z                   # 1 when this arm is in front
             q[f"{s} SHOULDER"] = sh = (P[f"{s} SHOULDER"] - mid) * [1, -1] + lean + [2.5 * side, 0]
-            if folded:
+            if keep:
                 for n in ("ELBOW", "ARM"):
                     q[f"{s} {n}"] = (P[f"{s} {n}"] - mid) * [1, -1] + lean + [1.2 * side, 0]
                 continue
@@ -68,7 +68,7 @@ def walk(src, folded):
 
 if __name__ == "__main__":
     src = json.load(open(sys.argv[1]))
-    frames = walk(src, "--folded" in sys.argv)
+    frames = walk(src, "--arms" in sys.argv)
     assert all(0 < j["x"] < 1 and 0 < j["y"] < 1 for f in frames for j in f)
     # 14 poses cost the same as 8: a second turn of the first 6, to pick the better drawing of each
     json.dump({"first": src, "frames": frames + frames[:6]}, open(sys.argv[2], "w"))
