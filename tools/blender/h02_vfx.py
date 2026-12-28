@@ -27,7 +27,7 @@ SWINGS = {
     'nair': [((0, 1, 2, 3, 4, 5, 6, 7), 34, 0, (.15, .29, .43, .57, .71, .85, 1.01), .62)],
     'fair': [((0, 1, 2, 3), 50, 0, (.66, .90, .92, 1.01), None)],
     'uspecial': [((0, 1, 2, 3), 50, 0, (.62, 1.01), None), ((3, 4, 5, 6, 7), 30, 6, (.12, .28, .48, .62, .82, 1.01), .62)],
-    'nspecial': [((*range(8), *range(8), 0), 34, 0, tuple((i + 1) / 16 + .01 for i in range(16)), .30)],   # the wheel, turned twice
+    'nspecial': [((7, *range(8), *range(8)), 34, 0, tuple((i + 1) / 16 + .01 for i in range(16)), .34)],   # the wheel, turned twice
     'dspecial': [((1, 2, 3), 52, 0, (.52, 1.01), None)],
 }
 THRUST = {'trail1': ('w0_jab', 2, 1.55), 'trail_sspecial': ('w0_sspecial', 2, 2.3)}   # the drawing that hits, how long the flash is
@@ -76,7 +76,7 @@ LEFT = []  # thin slivers that a sweep leaves behind: (mesh, centre, angle, drif
 
 def swept(name, keys, w, seed, taper=1.0, born=None):
     """The path of the blade through keys [ring x, ring y, angle]: its tip outside, the tail thin."""
-    keys, vs, uvs, fs, n = np.array(keys, float), [], [], [], 160 if '_' in VAR else 96
+    keys, vs, uvs, fs, n = np.array(keys, float), [], [], [], 320 if VAR == 'trail_nspecial' else 160 if '_' in VAR else 96
     keys[:, 2] = np.unwrap(keys[:, 2])
     span = np.concatenate([[0], np.cumsum(np.abs(np.diff(keys[:, 2])) + 1e-3)]); span /= span[-1]
     path = np.stack([np.interp(np.arange(n + 1) / n, span, keys[:, c]) for c in range(3)], 1)
@@ -88,7 +88,7 @@ def swept(name, keys, w, seed, taper=1.0, born=None):
         u = i / n
         for off, v in ((w * u ** taper / 63, 0.0), (0, 1.0)):
             q = (tips[i] + (ring[i] - tips[i]) * off - FEET) / UNIT
-            vs.append((q[0], 0, -q[1])); uvs.append((u, v))
+            vs.append((q[0], -.02 * u, -q[1])); uvs.append((u, v))
         if i: k = 2 * (i - 1); fs.append((k, k + 2, k + 3, k + 1))
     for j in range(7 if born is not None else 0):
         i = int((.30 + .62 * rng.random()) * n)
@@ -115,7 +115,7 @@ if KIND == 'trail':
         SWEEP = []
         for n, (keys, w, t0, heads, wheel) in enumerate(SWINGS[VAR[6:]]):
             keys = [[*k[:2], math.radians(k[2])] if isinstance(k, list) else K('w0_' + VAR[6:], k) for k in keys]
-            SWEEP.append((swept(f'cut{n}', keys, w, 4 + n, 1.0, None if wheel else t0 + 1), t0, heads, wheel))
+            SWEEP.append((swept(f'cut{n}', keys, w, 4 + n, .2 if VAR == 'trail_nspecial' else 1.0, None if wheel else t0 + 1), t0, heads, wheel))
     else:                  # the wheel, then the big rising cut
         SWEEP = [(swept('wheel', [K('w0_jab3', 0, -30), K('w0_jab3', 1), K('w0_jab3', 2), K('w0_jab3', 3)], 22, 4, 1.4), 0, [.30, .72, 1.01]),
                  (swept('rise', [K('w0_jab3', 3, -22), K('w0_jab3', 3), K('w0_jab3', 4), K('w0_jab3', 5)], 50, 6, .8, 4), 3, [.80, 1.01, 1.01]),

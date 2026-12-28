@@ -20,7 +20,7 @@ KIND, FRONT = VAR.split('_')[0], VAR.endswith('front')
 NF, W, H, OZ, FIRES = {'mark': (24, .8, 1.0, -.1, 1), 'charm': (8, 1.8, .9, 0, 1), 'pop': (15, 2.6, 2.8, 0, 7), 'palm': (8, 2.4, 1.2, 0, 3),
                        'slide': (15, 3.0, 1.8, -.6, 7), 'spiral': (17, 3.6, 3.8, -1.4, 4), 'ward': (26, 2.2, 2.4, -.8, 5),
                        'lift': (12, 1.8, 2.0, .3, 5), 'trap': (24, 2.2, 1.4, -.25, 4), 'seal': (18, 4.0, 4.0, -1.3, 9), 'slam': (17, 4.4, 4.0, -1.3, 9),
-                       'storm': (40, 3.6, 3.2, -1.05, 8), 'final': (30, 4.6, 4.8, -.9, 12)}[KIND]
+                       'storm': (46, 3.7, 3.3, -1.05, 8), 'final': (30, 4.6, 4.8, -.9, 12)}[KIND]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, 0, OZ)
 rng = random.Random(5)
@@ -363,8 +363,10 @@ elif KIND == 'storm':
             if (math.sin(a) < 0) != FRONT: continue
             on = t - (13 + i * .17)                                    # its spirit wakes: a flash, then it stays green
             ob = lit if on >= 0 else dull
+            gone = t - (33 + 12 * ((i * .618) % 1))                    # she snaps her fingers: they burn out one by one
+            if gone > 1: continue
             ob.hide_render = False
-            k = .52 * size * min(1, .4 + q * .15) * (1.45 if 0 <= on < 1 else 1.2 if 0 <= on < 2 else 1)
+            k = .52 * size * min(1, .4 + q * .15) * (1.45 if 0 <= on < 1 else 1.2 if 0 <= on < 2 else 1) * (1.5 if gone > 0 else 1)
             ob.location, ob.scale, ob.rotation_euler = (rad * math.cos(a), rad * math.sin(a), z), (k,) * 3, (.25 * math.sin(a * 2 + i), .45 + tip, a + math.pi / 2)
         for i, ob in enumerate(COIL):
             q = t - 6 - 3 * i
@@ -374,7 +376,7 @@ elif KIND == 'storm':
             if q < 0: continue
             a, rad, z = 2.4 * i + .42 * t, .92 - .35 * shut, .25 + 1.5 * ((i * .37 + .018 * t) % 1)
             if (math.sin(a) < 0) != FRONT: continue
-            s = .46 * min(1, .3 + q * .12) * min(1, 4 * ((i * .37 + .018 * t) % 1), 4 - 4 * ((i * .37 + .018 * t) % 1))
+            s = .46 * min(1, .3 + q * .12) * clamp01((45 - t) / 8) * min(1, 4 * ((i * .37 + .018 * t) % 1), 4 - 4 * ((i * .37 + .018 * t) % 1))
             if s > .03: flame(i, t + 2 * i, pos=(rad * math.cos(a), z), ang=math.atan2(.12, -math.sin(a)), s=s * max(.45, abs(math.sin(a))), sy=s * 1.1, y=rad * math.sin(a))
 
 elif VAR == 'final':
