@@ -262,12 +262,12 @@ namespace ClashHorizon.Tests
             }
             {
                 var m = FreshKeys(); var f = m.fighters[0];
-                f.pos = new Vec2(-470, -40); f.grounded = false; f.state = FState.Air;   // direct, as in C++
+                f.pos = new Vec2(-550, -40); f.grounded = false; f.state = FState.Air;   // direct, as in C++ (plateau edge -520)
                 var p = new Pad(m);
                 for (int i = 0; i < 60 && f.state != FState.LedgeHang; ++i) p.Idle(1);
                 Assert.AreEqual(FState.LedgeHang, f.state, $"ledge grabbed (pos {f.pos.x:F0},{f.pos.y:F0})");
                 p.Idle(10); p.Run(1, Key(1, 0)); p.Idle(40);
-                Assert.IsTrue(f.grounded && f.groundPlat == 0 && f.pos.x > -440.0f, $"climbed on stage ({f.pos.x:F0},{f.pos.y:F0})");
+                Assert.IsTrue(f.grounded && f.groundPlat == 0 && f.pos.x > -520.0f, $"climbed on stage ({f.pos.x:F0},{f.pos.y:F0})");
             }
             {
                 var m = new Match(Duel(1, 0, 2, false, false));

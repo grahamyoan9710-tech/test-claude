@@ -53,6 +53,7 @@ namespace ClashHorizon.Game
         {
             Arena a = kArenas[(int)theme];
             o = default;
+            if (VoxelSet.Has(theme)) return false;  // drawn in 3D by VoxelSet
             o.small = p.solid && p.rect.w < 300.0f && PictureSize(PictureName(a, "small"), out o.w, out o.h);
             o.name = PictureName(a, o.small ? "small" : p.solid ? "solid" : "thin");
             o.top = o.small ? a.smallTop : p.solid ? a.solidTop : a.thinTop;
@@ -88,10 +89,11 @@ namespace ClashHorizon.Game
             return true;
         }
 
-        // The sky covers the screen and 40 px more each side, so the parallax never shows its edge.
-        public static void DrawBackground(StageTheme theme, float skyX, float skyY)
+        // The sky covers the screen and 40 px more each side, so the parallax never shows its edge. In the menus a block
+        // map shows its render (its sky alone is empty: the set is 3D).
+        public static void DrawBackground(StageTheme theme, float skyX, float skyY, bool menu = false)
         {
-            string name = PictureName(kArenas[(int)theme], "bg");
+            string name = PictureName(kArenas[(int)theme], menu && Picture(PictureName(kArenas[(int)theme], "thumb")) != null ? "thumb" : "bg");
             if (!PictureSize(name, out float w, out float h)) return;
             const float bw = Rl.kScreenW + 80.0f, bh = Rl.kScreenH + 80.0f;
             float k = Maxf(bw / w, bh / h), kw = (float)(w * k), kh = (float)(h * k);
@@ -102,7 +104,8 @@ namespace ClashHorizon.Game
         // A card's picture: the middle of the sky, cropped to cover it.
         public static void DrawThumb(StageTheme theme, UnityEngine.Rect r)
         {
-            string name = PictureName(kArenas[(int)theme], "bg");
+            string name = PictureName(kArenas[(int)theme], "thumb");  // a block map's sky alone is empty: its render instead
+            if (Picture(name) == null) name = PictureName(kArenas[(int)theme], "bg");
             if (!PictureSize(name, out float w, out float h)) return;
             float k = Maxf(r.width / w, r.height / h), sw = r.width / k, sh = r.height / k;
             Rl.DrawTexturePro(Picture(name), new UnityEngine.Rect((w - sw) * 0.5f, (h - sh) * 0.5f, sw, sh), r, Rl.WHITE);

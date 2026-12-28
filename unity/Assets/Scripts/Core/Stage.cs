@@ -75,8 +75,14 @@ namespace ClashHorizon.Core
         static StageDef AbimeLunaire()
         {
             var s = World("Abîme Lunaire", "Ombre", StageTheme.Lunar);
-            s.blurb = "Un seul grand plateau suspendu dans un vide violet, sous une lune immense.";
-            s.platforms = new List<Platform> { Solid(-440, 440, 0, 70) };
+            s.blurb = "Un grand plateau suspendu sous une lune immense, deux corniches, et deux falaises où l'on rebondit.";
+            // The main plateau stays first (the AI's home). The cliffs' inner walls (x ±700) face the plateau: a low launch
+            // bounces off them, a high one flies over (tools/blender/maps/voxset.py builds the same layout).
+            s.platforms = new List<Platform>
+            {
+                Solid(-520, 520, 0, 70), Thin(-400, -170, -170), Thin(170, 400, -170),
+                Solid(-1060, -700, -260, 440), Solid(700, 1060, -260, 440),
+            };
             s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-110, 0), new Vec2(110, 0) };
             s.respawn = new Vec2(0, -320);
             return s;

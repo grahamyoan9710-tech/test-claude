@@ -231,6 +231,50 @@ class Grid:
         return {"b": s.b, "lo": tuple(s.lo), "c": s.c}
 
 
+# face: normal, right, up (right x up = normal, so the quad is counter-clockwise from outside), atlas face (top/side/bottom)
+FACES = [((1, 0, 0), (0, 1, 0), (0, 0, 1), 1), ((-1, 0, 0), (0, -1, 0), (0, 0, 1), 1), ((0, 1, 0), (-1, 0, 0), (0, 0, 1), 1),
+         ((0, -1, 0), (1, 0, 0), (0, 0, 1), 1), ((0, 0, 1), (1, 0, 0), (0, 1, 0), 0), ((0, 0, -1), (-1, 0, 0), (0, 1, 0), 2)]
+AO = np.array([0.45, 0.62, 0.8, 1.0])  # Minecraft-style corner shade: 0..3 open neighbours
+
+
+def faces(grp):
+    """One quad per exposed block face. Returns vertices (4F, 3) in BU, atlas texel coords (4F, 2), normals (F, 3),
+    corner light (4F,): voxel ambient occlusion."""
+    c, b, lo = grp["c"], grp["b"], np.array(grp["lo"])
+    gi = np.round(lo / b).astype(np.int64)  # global block index offset: variants line up across groups of one size
+    solid = c > 0
+    pad = np.pad(solid, 1)
+    verts, uvs, nrm, ao = [], [], [], []
+    for n, r, u, face in FACES:
+        ax = [i for i in range(3) if n[i]][0]
+        here, there = [slice(None)] * 3, [slice(None)] * 3
+        here[ax], there[ax] = (slice(0, -1), slice(1, None)) if n[ax] > 0 else (slice(1, None), slice(0, -1))
+        open_ = solid.copy()
+        open_[tuple(here)] &= ~solid[tuple(there)]
+        idx = np.argwhere(open_)
+        cen = lo + (idx + 0.5 + 0.5 * np.array(n)) * b
+        R, U = np.array(r) * b / 2, np.array(u) * b / 2
+        verts.append(np.stack([cen - R - U, cen + R - U, cen + R + U, cen - R + U], 1).reshape(-1, 3))
+        mat = c[open_].astype(np.float64)
+        var = variant(idx[:, 0] + gi[0], idx[:, 1] + gi[1], idx[:, 2] + gi[2])
+        e = 0.02  # stay inside the tile
+        u0, u1 = (var * 3 + face) * TEX + e, (var * 3 + face + 1) * TEX - e
+        v0, v1 = mat * TEX + e, (mat + 1) * TEX - e   # texel rows from the top of the atlas
+        uvs.append(np.stack([np.stack([u0, v1], 1), np.stack([u1, v1], 1), np.stack([u1, v0], 1), np.stack([u0, v0], 1)], 1).reshape(-1, 2))
+        nrm.append(np.repeat([n], len(idx), 0))
+        q = idx + 1 + np.array(n)  # the block in front of the face, in the padded grid
+        def at(o):
+            p = q + o
+            return pad[p[:, 0], p[:, 1], p[:, 2]].astype(int)
+        r_, u_ = np.array(r), np.array(u)
+        cs = []
+        for sr, su in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            s1, s2, cn = at(sr * r_), at(su * u_), at(sr * r_ + su * u_)
+            cs.append(np.where((s1 & s2) > 0, 0, 3 - s1 - s2 - cn))
+        ao.append(AO[np.stack(cs, 1).reshape(-1)])
+    return (np.concatenate(verts), np.concatenate(uvs), np.concatenate(nrm).astype(np.float64), np.concatenate(ao))
+
+
 def seg_d(X, Y, Z, p, q):
     """Distance to the segment p-q and the position t (0..1) along it."""
     p, q = np.asarray(p, float), np.asarray(q, float)

@@ -25,7 +25,9 @@ LOOK = {  # exposure, light band size (stops), outline depth limit, palette size
     "falls": dict(expo=1.1, step=0.55, oline=30, colors=112),
     "bloodmoon": dict(expo=1.6, step=0.6, oline=40, colors=96),
     "lunaire": dict(expo=1.25, step=0.8, oline=34, colors=64, crease=False),
-}[NAME.split("_")[0]]
+}["lunaire" if NAME.startswith("layer_") else NAME.split("_")[0]]
+LAYER = NAME.startswith("layer_")  # a cloud layer for the game: no sky, alpha kept, native size
+LUN = LAYER or NAME.startswith("lunaire")
 F = 1920 // W  # upscale to 1920 px wide
 
 
@@ -134,8 +136,10 @@ if "sun" in meta:  # big low sun with a soft halo, behind everything
             mar = np.maximum(mar, np.clip(1.25 - e, 0, 1))
         sea = (dd <= sr) & ((mar > 0.45) | (mar > 0.2 + th * 0.25))  # solid seas, dithered only at the rim
         sky[sea] = sky[sea] * 0.88 + hx("#cd96d3") * 0.1
-a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
-col = col * a + sky * (1 - a)
+if not LAYER:
+    Image.fromarray((sky * 255 + 0.5).astype(np.uint8)).resize((W * F, H * F), Image.NEAREST).save(f"{OUT}/{NAME}_sky.png")
+    a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
+    col = col * a + sky * (1 - a)
 
 if NAME.startswith("lunaire"):  # floating glowing motes, Minecraft Dungeons style
     for n in range(30):
@@ -153,7 +157,7 @@ gim = Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8))
 g1 = np.asarray(gim.filter(ImageFilter.GaussianBlur(2)), np.float64) / 255
 g2 = np.asarray(gim.filter(ImageFilter.GaussianBlur(7)), np.float64) / 255
 gl = np.clip(g1 * 1.1 + g2 * 0.9, 0, 1)
-if NAME.startswith("lunaire"):  # pixel-art glow: a few flat rings, not a soft haze
+if LUN:  # pixel-art glow: a few flat rings, not a soft haze
     gl = np.floor(np.clip(g1 * 1.2 + g2 * 0.4, 0, 1) * 4) / 4
 col = 1 - (1 - col) * (1 - gl)   # screen blend
 
@@ -184,7 +188,7 @@ if NAME == "bloodmoon":
     dr.line(pts, fill=(255, 120, 130), width=1)
 
 # 7. palette cut, then x3 nearest (640x360 -> 1920x1080)
-if NAME.startswith("lunaire"):  # small palette, plus 16 colours for the rare non-purple accents (lamps, moss, torii)
+if LUN:  # small palette, plus 16 colours for the rare non-purple accents (lamps, moss, torii)
     base = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT).getpalette()[:LOOK["colors"] * 3]
     hsv = np.asarray(img.convert("HSV")).astype(int)
     acc = np.asarray(img)[((hsv[..., 1] > 70) & ((hsv[..., 0] < 170) | (hsv[..., 0] > 235))) | (hot > 0.05)]
@@ -194,6 +198,11 @@ if NAME.startswith("lunaire"):  # small palette, plus 16 colours for the rare no
     img = img.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
 else:
     img = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+if LAYER:
+    rgba = np.concatenate([np.asarray(img), ((A > 0.5) * 255).astype(np.uint8)[..., None]], -1)
+    Image.fromarray(rgba).save(f"{OUT}/{NAME}.png")
+    print("ok", NAME, img.size)
+    sys.exit()
 big = img.resize((W * F, H * F), Image.NEAREST)
 big.save(f"{OUT}/{NAME}_map.png")
 
