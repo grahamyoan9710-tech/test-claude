@@ -61,6 +61,7 @@ namespace ClashHorizon.Core
         public int life = 0;  // frames left before it vanishes (nobody took it)
         public int age = 0;
         public int hold = 0;
+        public WeaponItem Clone() => (WeaponItem)MemberwiseClone();
     }
 
     public sealed class Orb
@@ -72,6 +73,12 @@ namespace ClashHorizon.Core
         public int life = 0;
         public int flash = 0;
         public List<int> hitBy = new List<int>();  // attacker * 4096 + move instance
+        public Orb Clone()
+        {
+            var c = (Orb)MemberwiseClone();
+            c.hitBy = new List<int>(hitBy);
+            return c;
+        }
     }
 
     // A class: combat writes events.back().impact / .visual in place.
@@ -120,6 +127,13 @@ namespace ClashHorizon.Core
         public bool column = false;  // hits everything above it, not only its circle
         public bool ult = false;     // fired by an ultimate: cannot be blocked, countered or reflected
         public bool Armed() => age >= armDelay;
+        public Projectile Clone()
+        {
+            var c = (Projectile)MemberwiseClone();
+            c.hitList = new List<int>(hitList);
+            c.lastHit = new List<(int id, int frame)>(lastHit);
+            return c;
+        }
     }
 
     public sealed partial class Match
@@ -152,6 +166,8 @@ namespace ClashHorizon.Core
         public bool trainFight = false;        // 3 stocks each; when someone runs out, the fight starts over
         public int trainRestart = 0;           // frames before the fight starts over (after the last stock)
         public int finishFrame = 0;
+        public const int kCutHold = 66;  // frames a final smash's cut-in holds the fight
+        public int cutT = -1;            // the cut-in's age (-1: none)
         public Rng rng;
 
         public StageDef Stage() => stageDef;
@@ -195,6 +211,49 @@ namespace ClashHorizon.Core
             }
             orbTimer = rng.Irange(60 * 10, 60 * 20);
             itemTimer = rng.Irange(60 * 3, 60 * 6);
+        }
+
+        // The whole fight at this frame, for the online rollback. Its events are not copied: they are this frame's only.
+        public Match Clone()
+        {
+            var c = (Match)MemberwiseClone();
+            c.fighters = fighters.ConvertAll(static f => f.Clone());
+            c.platforms = new List<Platform>(platforms);
+            c.projectiles = projectiles.ConvertAll(static p => p.Clone());
+            c.events = new List<GameEvent>();
+            c.orb = orb.Clone();
+            c.items = items.ConvertAll(static i => i.Clone());
+            c.rng = new Rng(rng.s);
+            return c;
+        }
+
+        // Two machines whose fights are the same get the same number.
+        public uint Checksum()
+        {
+            uint h = 2166136261u;
+            void Int(int v) => h = (h ^ (uint)v) * 16777619u;
+            void Float(float v) => Int(BitConverter.SingleToInt32Bits(v));
+            void Vec(Vec2 v) { Float(v.x); Float(v.y); }
+            Int(frame); Int((int)rng.s); Int(countdown); Int(freezeTimer); Int(cutT); Int(orb.active ? 1 : 0); Vec(orb.pos);
+            foreach (var f in fighters)
+            {
+                Vec(f.pos); Vec(f.vel); Vec(f.kbVel); Float(f.percent); Float(f.shield); Float(f.ult);
+                Int((int)f.state); Int(f.stateFrame); Int(f.move); Int(f.moveFrame); Int(f.facing); Int(f.stocks); Int(f.hitlag); Int(f.hitstun); Int(f.weapon);
+            }
+            foreach (var p in projectiles) { Vec(p.pos); Int(p.life); }
+            foreach (var i in items) { Vec(i.pos); Int(i.hold); }
+            return h;
+        }
+
+        public bool CutHeld => cutT >= 0 && cutT < kCutHold;
+        public void CountCut() => cutT = freezeTimer > 0 ? cutT + 1 : -1;
+
+        // One frame of the fight as it is shown: a step, unless the cut-in holds it.
+        public void Tick(InputState[] inputs)
+        {
+            if (CutHeld) events.Clear();
+            else Step(inputs);
+            CountCut();
         }
 
         public void Emit(EvType t, Vec2 pos, int a = -1, int b = -1, float strength = 0.0f, Vec2 dir = default,
