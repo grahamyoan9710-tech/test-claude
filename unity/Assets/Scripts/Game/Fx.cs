@@ -241,8 +241,9 @@ namespace ClashHorizon.Game
                         if (h01 && Has(e.b))  // a swing reports its first touch (above the head on a down cut): the hit stays on the chest
                         {
                             Vec2 c = F[e.b].Center();
-                            float w = F[e.b].def.width * 0.5f;
-                            pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
+                            float x = Clampf(pos.x, c.x - hh * 0.1f, c.x + hh * 0.1f);
+                            if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(c.x - F[e.a].pos.x) * hh * 0.1f;  // a cut: past the centre, the hurt pose leans back
+                            pos = new Vec2(x, Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
                         if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
