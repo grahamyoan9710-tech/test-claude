@@ -391,8 +391,31 @@ def run():
                 (116 + leg[i][0], leg[i][1]), (132 + leg[j][0], leg[j][1]), 1)
 
 
-MOVES["run"] = [*run()]
+def bounds():
+    """A shrine dancer's run: long light leaps, each sleeve sweeps low and opens like a wing. Eight poses of one stride: the
+    near leg lands, bears, pushes, trails in the air, folds, passes, lifts, reaches in the air."""
+    leg = [(16, 232), (-6, 232), (-30, 230), (-47, 213), (-36, 203), (-9, 206), (18, 208), (37, 217)]
+    near = [(68, 172), (80, 188), (118, 200), (164, 178), (172, 172), (160, 184), (116, 200), (66, 162)]
+    far = [(100, 180), (118, 190), (152, 190), (184, 158), (190, 152), (180, 166), (152, 190), (106, 182)]
+    for i in range(8):
+        j = (i + 4) % 8
+        yield P((0, (4, 6, -1, -10)[i % 4]), 9, round(6 * np.cos(np.pi * (i - 3.5) / 4)), near[i], far[j],
+                (116 + leg[i][0], leg[i][1]), (132 + leg[j][0], leg[j][1]))
 
+
+def lowrun():
+    """A low sprint: her back leans far forward, the far hand keeps a seal at her chest, the near sleeve flies behind her."""
+    leg = [(26, 231), (2, 232), (-26, 231), (-50, 217), (-44, 204), (-16, 209), (14, 216), (35, 222)]
+    near = [(74, 164), (70, 172), (72, 184), (80, 194), (86, 196), (84, 188), (78, 176), (76, 166)]
+    for i in range(8):
+        j = (i + 4) % 8
+        yield P((-4, (12, 14, 9, 6)[i % 4]), 30, round(4 * np.cos(np.pi * (i - 4) / 4)), near[i], (166, 180 + (2, 3, 0, -2)[i % 4]),
+                (110 + leg[i][0], leg[i][1]), (126 + leg[j][0], leg[j][1]), 2, True)
+
+
+MOVES["run"] = [*run()]
+MOVES["bound"] = [*bounds()]
+MOVES["lowrun"] = [*lowrun()]
 
 
 def knee(hip, ankle):
