@@ -363,7 +363,7 @@ elif KIND == 'storm':
             if (math.sin(a) < 0) != FRONT: continue
             on = t - (13 + i * .17)                                    # its spirit wakes: a flash, then it stays green
             ob = lit if on >= 0 else dull
-            gone = t - (33 + 12 * ((i * .618) % 1))                    # she snaps her fingers: they burn out one by one
+            gone = t - (33 + 12 * ((i * .4142) % 1))                   # she snaps her fingers: they burn out one by one
             if gone > 1: continue
             ob.hide_render = False
             k = .52 * size * min(1, .4 + q * .15) * (1.45 if 0 <= on < 1 else 1.2 if 0 <= on < 2 else 1) * (1.5 if gone > 0 else 1)
