@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace ClashHorizon.Game
 {
-    // The ultimate is won (yoyo, 28 Dec): the stage darkens, a shock wave bursts from the fighter, then an aura burns round
-    // them until they use it, so that everyone sees whom to flee. Sheets: tools/blender/ult_drop_vfx.py.
+    // The ultimate is won (yoyo, 28 Dec): the stage darkens, a shock wave bursts from the fighter, then their body
+    // shines until they use it, so that everyone sees whom to flee. Sheets: tools/blender/ult_drop_vfx.py.
     public sealed class UltAura
     {
         const int kWait = 48;  // frames the burst waits when nobody calls it: longer than the Clash Orb's spark takes to fly there
@@ -40,15 +40,18 @@ namespace ClashHorizon.Game
             if (dim > 0.0f) Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, dim));
         }
 
-        // Behind their fighter, then in front: big at first, calmer after a second so that it does not hide the fight.
+        // How much the fighter shines, 0 .. 1: it comes out of the burst (Render.DrawFighter draws the outline).
+        public float Light(Fighter f) =>
+            !f.Active() || (f.state == FState.Attack && f.move == MoveId.FinalSmash) ? 0.0f : WeaponDrops.Ease((age[f.id & 3] - 18) / 12.0f);
+
+        // The lines of light that rise behind their fighter, then in front.
         public void Draw(Fighter f, Match m, bool front)
         {
-            int a = age[f.id & 3];
-            if (a < 34 || !f.Active() || (f.state == FState.Attack && f.move == MoveId.FinalSmash)) return;
-            float calm = WeaponDrops.Ease((a - 70) / 40.0f);
+            float on = Light(f);
+            if (on <= 0.0f) return;
             Ui.BeginFire(f.def);
             FxArt.DrawFrame(front ? "pfx_ult_aura_front" : "pfx_ult_aura", m.frame / 2 % 24, new Vector2(f.pos.x, f.pos.y),
-                            WeaponDrops.kPx * f.def.height / 170.0f * (1.0f - 0.16f * calm), 0.0f, false, WeaponDrops.Ease((a - 34) / 22.0f) * (1.0f - 0.18f * calm));
+                            WeaponDrops.kPx * f.def.height / 170.0f * (1.22f - 0.22f * on), 0.0f, false, on);
             Ui.EndFire();
         }
     }

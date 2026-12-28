@@ -1,8 +1,9 @@
 # Clash Horizon - the ultimate is ready (shockwave, then an aura) and the weapons that fall from the sky.
 # Usage: python3 ult_drop_vfx.py <effect> <palette> <out_sheet.png>   (bpy module; SPP=8 for a quick look)   30 fps
 # ready, ready_front: energy is sucked in, a black flash, then the burst: a wall of flames runs along the floor, the floor
-#   cracks, rocks jump, a column of flames shoots up. Behind and before the fighter. Origin = between the feet.
-# aura, aura_front (loop): the flames that stay on the fighter as long as the ultimate is ready.
+#   cracks, rocks jump. Behind and before the fighter. Origin = between the feet.
+# aura, aura_front (loop): lines of light and stars that rise round the fighter as long as the ultimate is ready. No flames there
+#   (yoyo, 28 Dec); the game draws the outline of light that goes with it from the fighter's own picture.
 # tear: a cut opens in the sky and lets the weapon out. comet (loop): the fire round the falling blade; origin = its tip.
 # land: the blade hits the floor. planted (loop): the light round the weapon stuck in the floor. Origin = on the floor.
 # hold: the energy that climbs round the weapon while its button is held; the frame follows the hold, 0 .. 100 %.
@@ -24,7 +25,7 @@ HOT, MAIN, DEEP, INK, SPARK = {
     'p02': ((.46, .90, 1.0), (.020, .36, 1.0), (.004, .035, .22), (0, .004, .020), (.75, .95, 1.0)),
 }[WHO]
 kit.CRIM, kit.PINK, kit.DEEP, kit.PLUM, kit.VIOLET, kit.STREAK, kit.EMBER = MAIN, HOT, DEEP, INK, DEEP, HOT, SPARK
-NF, W, H, OZ = {'ready': (34, 5.4, 4.04, -1.14), 'aura': (24, 3.0, 3.0, -1.25), 'tear': (16, 2.6, 2.6, 0), 'comet': (12, 1.6, 3.4, -1.20),
+NF, W, H, OZ = {'ready': (34, 5.4, 4.04, -1.14), 'aura': (24, 2.4, 3.0, -1.1), 'tear': (16, 2.6, 2.6, 0), 'comet': (12, 1.6, 3.4, -1.20),
                 'land': (22, 4.0, 3.4, -1.04), 'planted': (30, 1.8, 2.6, -1.05), 'hold': (32, 2.4, 2.8, -1.0), 'take': (18, 3.8, 3.4, 0)}[KIND]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, 0, OZ)
@@ -273,12 +274,9 @@ if KIND == 'ready':
         bolts = [(2.5, 0, C, .95), (.55, 0, C, .90), (1.35, 0, C + .2, 1.0), (3.35, 0, C - .2, .8), (-.25, 0, C - .15, .85)]
         AIR = [(arc(f'a{i}', r, a0, a0 + da, w, 13 + i), t0) for i, (r, a0, da, w, t0) in
                enumerate(((1.05, 2.05, .95, .060, 0), (.95, .45, .70, .050, 0), (1.18, 1.45, .40, .032, 1), (.86, 3.05, .45, .035, 1), (1.10, -.15, .35, .032, 2)))]
-        LICK = flames('lick', 31, .90, .34, .5, fx=1.9, turns=2)
     else:
         HALO = disc('halo', MAIN, 1.5)
         REAR = burst('s1', 13, .24, BACK, 7, 1.5)
-        COLUMN = flames('col', 11, .78, 2.55, .45, fx=.9, turns=2)
-        INNER = flames('col2', 17, .56, 2.10, .5, fx=1.1, turns=3, hot=.55)
         GLOW = lying(disc('pool', MAIN, 1.6))
 
     def frame(t):
@@ -308,59 +306,34 @@ if KIND == 'ready':
                 j = q - 1 - t0
                 if 0 <= j <= 9: place(ob, pos=(0, C), ang=.35 * eo(j / 9) + .1 * t0, s=.75 + .95 * eo((j + 1) / 8), sy=(.75 + .95 * eo((j + 1) / 8)) * .92, y=-.05); setp(ob, head=1.01, ero=-.6 if j < 2 else -.45 + 2.0 * clamp01((j - 1) / 8), cool=(0, 0, .3, .7, 1)[min(j, 4)], scroll=.16 * j)
             strike(BOLT, q, bolts, .34 + .03 * q, 1.0, lambda q, i: 1 <= q <= 4 or (i in (0, 4) and 8 <= q <= 10) or (i in (1, 2) and 13 <= q <= 15))
-            if q >= 2: place(LICK, y=-.25); setp(LICK, t=t / 24, rise=min(1, .5 + q * .15), eat=-1 + 1.6 * clamp01((q - 14) / 12), thin=1)
         else:
             g0 = clamp01(1 - q / 9)
             place(HALO, pos=(0, C + .1), s=1.7 + .06 * q, y=.9); setp(HALO, op=.55 * g0 + .18 * clamp01(1 - q / 26))
             place(GLOW, s=1.1 + .9 * eo(q / 8)); setp(GLOW, op=.75 * clamp01(1 - q / 24))
             if 1 <= q <= 5: place(REAR, pos=(0, C), s=(0, 1.75, 1.9, 2.0, 2.05, 2.08)[q], ang=-.1, y=.7); setp(REAR, inner=(-1, -1, -1, .4, .75, 1.0)[q])
-            up = 1 - (1 - clamp01((q + 1) / 5)) ** 2                              # the column shoots up, then settles into the aura
-            down = clamp01((q - 7) / 15); down = down * down * (3 - 2 * down)
-            if q <= 25: place(COLUMN, y=.5); setp(COLUMN, t=t / 24, rise=max(.08, (.25 + .95 * up) - .55 * down), thin=(1.25 - .25 * up) * (1 - .85 * clamp01((q - 15) / 11)), eat=-1 + 1.5 * clamp01((q - 17) / 10))
-            if q <= 21: place(INNER, y=.4); setp(INNER, t=t / 24, rise=max(.08, (.2 + 1.05 * up) - .62 * down), thin=1 - .85 * clamp01((q - 9) / 13), eat=-1 + 1.3 * clamp01((q - 12) / 12))
 
 elif KIND == 'aura':
-    if FRONT:
-        LICK = flames('lick', 31, .62, .19, .45, fx=2.2, turns=2)
-        BOLT = [bolt(f'b{i}', 1.0, 40 + i) for i in range(4)]
-    else:
-        HALO = disc('halo', MAIN, 1.1)
-        OUT, INNER = flames('out', 12, .74, 1.78, .55, turns=2), flames('in', 23, .50, 1.30, .6, fx=1.15, turns=3, hot=.45)
-        POOL = lying(disc('pool', MAIN, 1.5))
-        CRK = [(crack(f'c{i}', 1.0, 30 + i, .080), a, s) for i, (a, s) in enumerate(((.25, .80), (2.9, .85), (3.7, .62), (5.5, .70), (1.7, .5)))]
-    EMB = [sliver(f'e{i}', .7) for i in range(16)]
-    rise = [(rng.uniform(-.62, .62), rng.uniform(.5, 1.5), rng.random(), rng.uniform(.5, 1.1), rng.uniform(-.10, .10)) for _ in EMB]
-    BIT = [rock(f'r{i}', 50 + i) for i in range(4)]
+    HALO = disc('halo', MAIN, 1.1)
+    N = 9 if FRONT else 20
+    RAY = [lens(f'r{i}', 1.0, .5, 0, LIGHT, i) for i in range(N)]
+    ray = [((i + .5 + rng.uniform(-.3, .3)) / N * 1.5 - .75, rng.uniform(.6, 1.5) * (1.15 - .45 * abs((i + .5) / N * 2 - 1)), rng.uniform(.024, .060), i * 7 % NF, rng.randint(9, 14)) for i in range(N)]
+    EMB = [burst(f'e{i}', 4, .10, LIGHT, i, 2.0) if i % 3 == 0 else sliver(f'e{i}', .7) for i in range(9 if FRONT else 20)]
+    rise = [(rng.uniform(-.68, .68), rng.uniform(.7, 1.7), rng.random(), rng.uniform(.5, 1.1)) for _ in EMB]
 
     def frame(t):
         f = t / NF
-        for i, (ob, (x, h, late, s, sway)) in enumerate(zip(EMB, rise)):
-            if (i % 3 == 0) != FRONT: continue
-            j = (f + late) % 1
-            place(ob, pos=(x * (1 - .35 * j) + sway * math.sin(math.tau * j + i), .05 + h * j), ang=math.pi / 2 + .5 * math.cos(math.tau * j + i), s=.055 * s, sy=.030 * s * math.sin(math.pi * j) ** .6, y=-.4)
-            setp(ob, col=(WHITE, SPARK, HOT)[i % 3], k=5, op=1)
-        for i, ob in enumerate(BIT):                                            # chips of the floor float up
-            if (i % 2 == 0) != FRONT: continue
-            j = (f + i * .27) % 1
-            ob.hide_render = False
-            ob.location, ob.scale = ((-.52, .60, .44, -.66)[i], -.3 if FRONT else .6, .04 + .42 * j), (.026 * math.sin(math.pi * j) ** .5,) * 3
-            ob.rotation_euler = (math.tau * f, math.tau * f + i, i)
-        if FRONT:
-            place(LICK, y=-.25); setp(LICK, t=f)
-            for i, ob in enumerate(BOLT):                                       # a thread of lightning, twice a loop
-                j = t - (5, 6, 16, 17)[i]
-                if 0 <= j < 1.5:
-                    a, x, z = ((2.2, -.22, .62), (2.35, -.24, .60), (.65, .22, .30), (.5, .24, .32))[i]
-                    place(ob, pos=(x, z), ang=a, s=.52, sy=.62, y=-.45); setp(ob, col=WHITE if j < 1 else HOT, k=5, op=1)
-        else:
-            beat = 1 + .10 * math.sin(math.tau * f)
-            place(HALO, pos=(0, .62), s=1.05 * beat, y=.9); setp(HALO, op=.34)
-            place(POOL, s=.95 * beat); setp(POOL, op=.55)
-            place(OUT, y=.5); setp(OUT, t=f)
-            place(INNER, y=.4); setp(INNER, t=f)
-            for i, ((bed, lit), a, s) in enumerate(CRK):
-                for ob in (bed, lit): place(ob, ang=a, s=s, sy=s)
-                setp(bed, col=INK, k=0, op=.9); setp(lit, col=HOT if i % 2 else WHITE, k=3.0 + 1.2 * math.sin(math.tau * f + i * 1.9), op=1)
+        if not FRONT: place(HALO, pos=(0, .60), s=1.05 + .05 * math.sin(math.tau * f), y=.9); setp(HALO, op=.42)
+        for ob, (x, h, w, born, life) in zip(RAY, ray):                         # a line of light shoots up, thins out
+            j = (t - born) % NF
+            if j >= life or (FRONT and abs(x) < .24): continue
+            u = j / life
+            place(ob, pos=(x, -.02 + h * (.30 + .75 * eo(u))), ang=math.pi / 2, s=h * (.35 + .65 * eo(j / 4)) * (1 - .5 * u), sy=w * 2 * (1 - u) ** .7, y=.3); setp(ob, cool=clamp01(u * 1.4 - .4), inner=-1)
+        for i, (ob, (x, h, late, s)) in enumerate(zip(EMB, rise)):
+            if FRONT and abs(x) < .24: continue                                 # nothing over the face
+            j = (f + late) % 1; k = math.sin(math.pi * j) ** .6
+            star = i % 3 == 0
+            place(ob, pos=(x, .02 + h * j), ang=.15 if star else math.pi / 2, s=.085 * s * (k if star else 1), sy=.085 * s * k if star else .020 * s * k, y=-.4)
+            if not star: setp(ob, col=(WHITE, SPARK, HOT)[i % 3], k=5, op=1)
 
 elif KIND == 'tear':
     CUT, THIN = lens('cut', 1.75, .15, .03, LIGHT, 3), [lens(f't{i}', L, .024, .02, BACK, 4 + i) for i, L in enumerate((1.25, .95))]

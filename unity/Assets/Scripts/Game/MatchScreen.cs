@@ -367,7 +367,7 @@ namespace ClashHorizon.Game
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
                     if ((pass == 1) != late || f.id == star) continue;
                     aura.Draw(f, m, false);
-                    Render.DrawFighter(f, m, time, debug);
+                    Render.DrawFighter(f, m, time, debug, aura.Light(f));
                     aura.Draw(f, m, true);
                 }
             if (star >= 0)

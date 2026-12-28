@@ -229,9 +229,9 @@ fx pfx_drop_land_front 22 522 248 234.0 166.0 30 0 0 0 1
 fx pfx_drop_planted 30 206 352 104.0 314.5 30 1 0 0 1
 fx pfx_drop_take 18 492 440 221.0 210.0 30 0 0 0 1
 fx pfx_drop_tear 16 324 350 144.0 155.0 30 0 0 0 1
-fx pfx_ult_aura 24 314 302 157.0 264.5 30 1 0 0 1
-fx pfx_ult_aura_front 24 210 224 100.0 187.5 30 1 0 0 1
-fx pfx_ult_burst 34 716 560 360.0 428.0 30 0 0 0 1
+fx pfx_ult_aura 24 306 324 154.0 264.0 30 1 0 0 1
+fx pfx_ult_aura_front 24 276 224 144.0 210.0 30 1 0 0 1
+fx pfx_ult_burst 34 716 544 360.0 412.0 30 0 0 0 1
 fx pfx_ult_burst_front 34 698 482 360.0 350.0 30 0 0 0 1
 fx px_impact_burst 7 44 46 22.0 25.0 15.873 0 20
 fx px_shockwave 8 112 46 56.0 23.0 14.0845 0

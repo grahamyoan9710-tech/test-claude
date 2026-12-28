@@ -48,7 +48,7 @@ namespace ClashHorizon.Game
             return a;
         }
 
-        public static void DrawFighter(Fighter f, Match m, float time, bool debugBoxes = false)
+        public static void DrawFighter(Fighter f, Match m, float time, bool debugBoxes = false, float light = 0.0f)
         {
             if (!f.Active()) return;
             Anim anim = AnimFor(f, m);
@@ -117,6 +117,20 @@ namespace ClashHorizon.Game
             bool aura = fd != null && fd.aura != null && fd.aura.StartsWith("pfx_");
             if (aura) FxArt.Draw(fd.aura, FxArt.LoopTime(fd.aura, at), new Vector2(f.pos.x, f.pos.y), FxArt.Size(fd.aura, f.def), 0.0f, f.facing < 0, 0.95f);
             Vec2 Off(float ang, float r) => feet + new Vec2((float)(MathF.Cos(ang) * r), (float)(MathF.Sin(ang) * r));
+            if (light > 0.0f)  // the ultimate is ready (UltAura): a line of light hugs the body, its shape swells away again and again
+            {
+                var (main, pale) = Ui.FireColors(f.def);
+                float beat = 0.85f + 0.15f * MathF.Sin(at * 2.0f * MathF.PI / 0.8f);
+                for (int i = 0; i < 3; ++i)
+                {
+                    float j = (at / 0.8f + i / 3.0f) % 1.0f;
+                    FighterArt.DrawCharacter(f.def, pose, feet, f.facing, 1.0f + 0.3f * j, alpha * light * 0.35f * (1.0f - j) * MathF.Min(1.0f, j * 8.0f), main, 1.0f, at);
+                }
+                foreach (var (r, al, crisp) in kLightPasses)
+                    for (int i = 0; i < 8; ++i)
+                        FighterArt.DrawCharacter(f.def, pose, Off(i * MathF.PI / 4.0f, r), f.facing, 1.0f, alpha * light * al * (crisp ? 1.0f : beat),
+                                                 crisp ? Common.MixColor(pale, Rl.WHITE, 0.8f) : main, 1.0f, at);
+            }
             if (aura)  // the form's rim light: a crisp line hugging the body over a soft glow, in the aura's colours
             {
                 Hero h = f.def.hero;
@@ -171,6 +185,8 @@ namespace ClashHorizon.Game
             { new Color32(232, 52, 60, 255), new Color32(255, 138, 76, 255) },    // Hakuen blood red
         };
         static readonly (float r, float al, bool crisp)[] kRimPasses = { (6.0f, 0.16f, false), (4.0f, 0.32f, false), (2.0f, 1.0f, true) };
+
+        static readonly (float r, float al, bool crisp)[] kLightPasses = { (10.0f, 0.05f, false), (7.0f, 0.08f, false), (4.5f, 0.14f, false), (2.8f, 0.9f, false), (1.3f, 1.0f, true) };
 
         // A soft shadow on the ground under the fighter: darkest under the feet, fading out 480 px above it.
         static void DrawGroundShadow(Fighter f, Match m, float alpha)

@@ -253,7 +253,7 @@ namespace ClashHorizon.Game
     {
         // The Blender fire (the ultimate, the falling weapons) is painted in Hakuen's crimson and gold; between these two, its
         // crimson turns into the fighter's colour and its gold into a pale one, its white stays white (Rl.BeginPalette).
-        static (Color32 main, Color32 pale) FireColors(CharacterDef d)
+        internal static (Color32 main, Color32 pale) FireColors(CharacterDef d)
         {
             if (d.hero == Hero.H01) return (new Color32(232, 28, 40, 255), new Color32(255, 196, 96, 255));
             if (d.id == "h02") return (new Color32(4, 226, 132, 255), new Color32(168, 255, 216, 255));  // the jade of her own effects (FxH02)
