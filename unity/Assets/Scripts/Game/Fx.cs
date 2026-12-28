@@ -234,7 +234,7 @@ namespace ClashHorizon.Game
                             Vec2 c = F[e.b].Center();
                             float w = F[e.b].def.width * 0.5f;
                             pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.2f, c.y + hh * 0.2f));
-                            if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // jab 1 stops with the blade at the legs
+                            if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // shortcut: the jab 1 hitbox reports its first touch above the head; fix the hitbox when jab 1 is redrawn
                         }
                         if (h01) H01Hit(pos, e.dir, big, lethal, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
