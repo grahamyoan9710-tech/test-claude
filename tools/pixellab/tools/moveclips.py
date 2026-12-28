@@ -207,6 +207,13 @@ PAPERS = {
     "w1_dspecial": [("skilla_a1", 4, dict(near=(96, 183), slips=((161, 117), (78, (159, 113))))), ("skilla_a1", 12, dict(near=(110, 189), swing=-25)),
                     ("skilla_a1", 12, dict(near=(110, 189), swing=8)), ("ward_a1", 7, dict(swing=6))],
 }
+CARRY = {f"w{w}_{m}": {} for w in (0, 1) for m in ("run", "jumpsquat", "jump", "fall", "land", "shield", "spotdodge", "airdodge", "roll", "hurt",
+                                                   "airhurt", "getup", "dashattack", "ledgeattack")}   # drawing: options, as above
+CARRY["w0_fall"] = CARRY["w0_airhurt"] = {"all": dict(head=1)}          # across her shoulders, behind her neck
+CARRY["w0_getup"], CARRY["w1_getup"] = {0: None}, {0: None, 1: dict(swing=-64)}     # on her back, her hands are empty
+CARRY["w1_ledgeattack"] = {1: dict(swing=48), 2: dict(swing=-52), 3: dict(swing=-46), 4: dict(swing=-12)}
+CARRY["w0_dashattack"] = {n: dict(up=1) for n in range(1, 5)}
+CARRY["w0_ledgeattack"] = {0: dict(angle=-6), 1: dict(angle=-5)}
 STAMPS = ("w0_jab_a1", 12, (118, 165)), ("w0_jab2_a1", 12, (161, 181))   # a clean near fist, a clean far fist
 FISTS = {  # a round stump: the fist of the same pose in the other take, and where it is
     ("jab_b2", 8): ("jab_b1", 8, (109, 178)), ("jab_b2", 9): ("jab_b1", 9, (112, 183)),
@@ -336,9 +343,9 @@ def armed(take, i, rear, front, o={}):
                256 + PAD, flip="up" in o, swing=o.get("swing", 0))
     out = over(g, wide(b))
     if "head" in o:
-        nose = next(j for j in json.load(open(f"{PXA}/skel/{take.rsplit('_', 1)[0]}.json"))["frames"][i] if j["label"] == "NOSE")
+        x0, y0 = o["head"] if o["head"] != 1 else next((j["x"] * 256, j["y"] * 256) for j in json.load(open(f"{PXA}/skel/{take.rsplit('_', 1)[0]}.json"))["frames"][i] if j["label"] == "NOSE")
         y, x = np.mgrid[:256, :256]
-        head = np.hypot((x - nose["x"] * 256 + 7) / 23, (y - nose["y"] * 256 + 13) / 25) < 1
+        head = np.hypot((x - x0 + 7) / 23, (y - y0 + 13) / 25) < 1
         out = over(wide(np.where(head[:, :, None], b, 0)), out)
     if "cover" in o:
         m = Image.new("1", (256, 256))
@@ -367,8 +374,41 @@ def papered(take, i, o):
     return out.astype(np.uint8)
 
 
+def hands(move, n):
+    """Her near fist, her far fist and her nose in a finished drawing of a bare-hand clip, from the wrists of its pose file."""
+    take, i = MOVES[move][n][:2]
+    joints = {j["label"]: j for j in json.load(open(f"{PXA}/skel/{take.rsplit('_', 1)[0]}.json"))["frames"][i]}
+    dy = (0 if take.split("_")[0] in AIR or (take, i) in FLYING else body(take, i)[1]) - LIFT.get(move, [0] * 99)[n]
+    out, b = [], np.asarray(Image.open(f"{PXA}/{move}/f_{n:02d}.png").convert("RGBA"))
+    for k in ("RIGHT ARM", "LEFT ARM"):
+        p = joints[k]["x"] * 256, joints[k]["y"] * 256 + dy
+        y, x = np.nonzero(fist(b, p, 9)[:, :, 3])
+        out.append((round(x.mean()), round(y.mean())) if len(x) > 20 else tuple(map(round, p)))
+    return *out, (joints["NOSE"]["x"] * 256, joints["NOSE"]["y"] * 256 + dy)
+
+
+def carried(m):
+    """A finished bare-hand clip with her weapon in it: the glaive from fist to fist, or the bundle in her near fist."""
+    move, notes = m[3:], CARRY[m]
+    for n in range(len(MOVES[move])):
+        note = notes.get(n, notes.get("all", {}))
+        if note is None:
+            b = np.asarray(Image.open(f"{PXA}/{move}/f_{n:02d}.png").convert("RGBA"))
+            yield np.pad(b, ((PAD, 0), (0, PAD), (0, 0))) if m[1] == "0" else b
+            continue
+        near, far, nose = hands(move, n)
+        note = dict(note, head=nose) if "head" in note else note
+        yield armed(move, n, near, far, dict(air=1, **note)) if m[1] == "0" else papered(move, n, dict(near=near, air=1, **note))
+
+
 if __name__ == "__main__":
-    for m in sys.argv[1:] or [*MOVES, *GLAIVE, *PAPERS]:
+    for m in sys.argv[1:] or [*MOVES, *GLAIVE, *PAPERS, *CARRY]:
+        if m in CARRY:
+            for n, f in enumerate(carried(m)):
+                os.makedirs(os.path.join(PXA, m), exist_ok=True)
+                Image.fromarray(f).save(os.path.join(PXA, m, f"f_{n:02d}.png"))
+            print(m, n + 1)
+            continue
         make, specs = (armed, GLAIVE[m]) if m in GLAIVE else (papered, PAPERS[m]) if m in PAPERS else (frame, MOVES[m])
         os.makedirs(os.path.join(PXA, m), exist_ok=True)
         for n, spec in enumerate(specs):
