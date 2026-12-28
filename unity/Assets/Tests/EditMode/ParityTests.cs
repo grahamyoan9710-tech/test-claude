@@ -274,8 +274,6 @@ namespace ClashHorizon.Tests
             cfg.items = false;
             cfg.weapons = weapons;
             var m = new Match(cfg);
-            if (stage == 0)  // the C++ traces were recorded on the old one-plateau Abîme Lunaire
-                m.platforms = new List<Platform> { new Platform { rect = new Rect(-440, 0, 880, 70), @base = new Rect(-440, 0, 880, 70), solid = true, ledges = true } };
             Sim.SkipCountdown(m);
             var f = m.fighters[0];
             var v = m.fighters[1];

@@ -445,7 +445,8 @@ namespace ClashHorizon.Core
                     best = it;
                 }
             }
-            if (best == null || !f.grounded) return false;
+            // It keeps going in the air too: a jump toward a weapon on a ledge must end there.
+            if (best == null || (!f.grounded && (Match.oldGame || f.state != FState.Air))) return false;
             float dx = best.pos.x - f.pos.x, dy = best.pos.y - f.pos.y;
             bool onIt = MathF.Abs(dx) < 24.0f && MathF.Abs(dy) < 30.0f;
             foreach (var o in m.fighters)  // once on it, it keeps holding: the take needs kPickupFrames

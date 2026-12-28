@@ -700,6 +700,28 @@ namespace ClashHorizon.Tests
             Assert.IsTrue(both[0] || both[1], $"the CPUs switch between their two weapons ({both[0]} {both[1]})");
         }
 
+        [Test]  // the game's own rules and map, not the old game's
+        public void TestCpusFetchWeaponsOnLunaire()
+        {
+            for (uint seed = 5; seed < 10; ++seed)
+            {
+                var c = Duel(0, CharIndex("Hakuen"), CharIndex("N° 08"), true, true);
+                c.items = false;
+                var m = new Match(c);
+                var brains = new[] { new CpuBrain(7, seed), new CpuBrain(7, seed + 11) };
+                var @in = new InputState[4];
+                bool both = false;
+                for (int t = 0; t < 60 * 90 && !m.finished; ++t)
+                {
+                    for (int k = 0; k < 2; ++k) @in[k] = brains[k].Think(m, k);
+                    m.Step(@in);
+                    both |= m.fighters[0].weapons == 3 || m.fighters[1].weapons == 3;
+                    foreach (var it in m.items) Assert.Less(MathF.Abs(it.pos.x), 700.0f, "no weapon drops on the cliffs");
+                }
+                Assert.IsTrue(both, $"a CPU gets both its weapons (seed {seed})");
+            }
+        }
+
         [Test]
         public void TestWeaponStrikes()
         {

@@ -11,6 +11,7 @@ namespace ClashHorizon.Core
         public Rect @base;     // rest position
         public bool solid;     // false = pass-through (land on top only)
         public bool ledges;    // corners can be grabbed
+        public bool noDrops;   // random weapon drops never aim at it
         public Vec2 amplitude; // moving platforms: offset = amplitude * sin(phase)
         public int period;     // frames for a full cycle (0 = static)
         public Vec2 delta;     // displacement during the last frame
@@ -59,6 +60,12 @@ namespace ClashHorizon.Core
             return p;
         }
 
+        static Platform NoDrops(Platform p)
+        {
+            p.noDrops = true;
+            return p;
+        }
+
         // Swings around its rest position: offset = amplitude * sin(2 pi frame / period).
         static Platform Moving(Platform p, Vec2 amplitude, int period)
         {
@@ -81,7 +88,7 @@ namespace ClashHorizon.Core
             s.platforms = new List<Platform>
             {
                 Solid(-520, 520, 0, 70), Thin(-400, -170, -170), Thin(170, 400, -170),
-                Solid(-1060, -700, -260, 440), Solid(700, 1060, -260, 440),
+                NoDrops(Solid(-1060, -700, -260, 440)), NoDrops(Solid(700, 1060, -260, 440)),  // CPUs do not fetch weapons up there
             };
             s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-110, 0), new Vec2(110, 0) };
             s.respawn = new Vec2(0, -320);
