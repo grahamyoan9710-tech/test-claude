@@ -230,7 +230,64 @@ MOVES = {
         P((0, -4), 0, 0, (94, 166), (170, 154), (112, 231), (144, 229)),
         P((0, -3), 0, 0, (110, 172), (160, 162), (106, 229), (148, 226)),
     ],
+
+    # Movement. Several short clips share one run of PixelLab.
+    # In the air: spring, rise, rise, top, fall, fall, land.
+    "air": [
+        P((-2, 19), 12, 0, (92, 188), (142, 192), (94, 234), (146, 232), 1),
+        P((3, -11), 5, 0, (94, 176), (166, 112), (113, 235), (136, 236), -1),
+        P((2, -10), 1, 0, (90, 174), (174, 138), (106, 228), (152, 208)),
+        P((0, -9), 0, 0, (82, 164), (180, 154), (103, 220), (152, 212)),
+        P((0, -6), -2, 0, (76, 144), (180, 134), (106, 230), (147, 225)),
+        P((0, -6), -3, 0, (79, 138), (177, 128), (104, 231), (149, 223)),
+        P((0, 21), 12, 0, (84, 192), (166, 194), (92, 234), (152, 232), 1),
+    ],
+    # On guard: half crouch, two poses of the shield (both palms out), three of the dodge on the spot, the dodge in the air.
+    "ward": [
+        P((-1, 12), 6, 0, (118, 184), (154, 176), (94, 234), (148, 232)),
+        P((-5, 9), -3, 2, (146, 172), (176, 152), (92, 234), (144, 232)),
+        P((-9, 11), -7, 1, (138, 174), (168, 154), (91, 234), (143, 232)),
+        P((-9, 7), -11, -6, (88, 176), (132, 184), (91, 234), (142, 232)),
+        P((-14, 12), -19, -9, (72, 178), (118, 190), (88, 234), (139, 232)),
+        P((-6, 6), -6, -4, (96, 176), (142, 178), (92, 234), (144, 232)),
+        P((0, -11), 10, 0, (128, 176), (150, 174), (116, 208), (146, 206)),
+    ],
+    # The roll: a long low glide past the foe, sleeves trailing.
+    "glide": [
+        P((-1, 16), 10, 0, (100, 188), (158, 184), (92, 234), (150, 232), 1),
+        P((9, 23), 18, 0, (96, 192), (176, 194), (88, 231), (172, 232), 1),
+        P((14, 26), 22, 2, (92, 196), (190, 196), (84, 228), (182, 232), 1),
+        P((15, 26), 23, 2, (90, 194), (192, 194), (84, 227), (183, 232), 1),
+        P((10, 23), 17, 0, (98, 194), (180, 192), (90, 231), (174, 232), 1),
+        P((4, 14), 9, 0, (110, 186), (168, 180), (94, 234), (160, 232)),
+        P((1, 5), 2, 0, (122, 174), (160, 166), (95, 234), (151, 232)),
+    ],
+    # Taking hits: struck, thrown back, coming back, struck in the air, two poses of the dizzy sway, held by the collar.
+    "pain": [
+        P((-5, 5), -15, -4, (80, 172), (150, 188), (94, 234), (142, 231)),
+        P((-9, 8), -23, -6, (66, 164), (144, 184), (92, 234), (140, 230), -1),
+        P((-5, 6), -9, -3, (88, 180), (146, 188), (93, 234), (143, 232)),
+        P((-4, -9), -30, -4, (66, 138), (146, 144), (134, 224), (168, 212), -1),
+        P((-3, 10), 13, 0, (106, 202), (142, 200), (94, 234), (147, 232), 3),
+        P((4, 11), 15, 0, (116, 204), (152, 202), (94, 234), (147, 232), 4),
+        P((-3, -7), -7, 0, (126, 158), (150, 154), (108, 234), (138, 232), -1),
+    ],
 }
+
+
+def run():
+    """Eight poses of one stride: the near leg lands, bears, pushes, leaves the floor, folds, passes, lifts, reaches."""
+    leg = [(20, 231), (-2, 232), (-25, 230), (-42, 219), (-34, 205), (-13, 212), (13, 221), (30, 223)]
+    near = [(100, 182), (106, 186), (126, 184), (150, 176), (160, 170), (152, 176), (130, 184), (108, 184)]
+    far = [(140, 186), (146, 187), (158, 178), (168, 162), (173, 152), (169, 162), (158, 178), (146, 186)]
+    for i in range(8):
+        j = (i + 4) % 8
+        yield P((0, (6, 9, 4, 0)[i % 4]), 14, round(4 * np.cos(np.pi * (i - 4) / 4)), near[i], far[j],
+                (116 + leg[i][0], leg[i][1]), (132 + leg[j][0], leg[j][1]), 1)
+
+
+MOVES["run"] = [*run()]
+
 
 
 def knee(hip, ankle):
@@ -272,9 +329,9 @@ if __name__ == "__main__":
     src = json.load(open(sys.argv[1]))
     for name in sys.argv[3:] or MOVES:
         frames = [pose(src, **p) for p in MOVES[name]]
-        assert len(frames) <= 7 and all(0 < j[c] < 1 for f in frames for j in f for c in "xy"), name
-        # 14 poses cost the same as 7: every pose is drawn twice, and the better drawing is kept
-        json.dump({"first": src, "frames": frames * 2}, open(f"{sys.argv[2]}/{name}.json", "w"))
+        assert len(frames) <= 14 and all(0 < j[c] < 1 for f in frames for j in f for c in "xy"), name
+        # 14 poses cost the same as 7: every pose is drawn twice when there is room, and the better drawing is kept
+        json.dump({"first": src, "frames": (frames * 2)[:14]}, open(f"{sys.argv[2]}/{name}.json", "w"))
         for i, (f, p) in enumerate(zip(frames, MOVES[name])):
             got = {j["label"]: (j["x"] * SIZE, j["y"] * SIZE) for j in f}
             off = [f"{n} short by {d:.0f}" for n, w in (("RIGHT ARM", "near"), ("LEFT ARM", "far"), ("RIGHT LEG", "nfoot"),
