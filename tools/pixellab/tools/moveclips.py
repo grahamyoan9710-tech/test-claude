@@ -11,10 +11,11 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
 
 from heldweapon import big, fist, glaive, outlined, over, sampled
-from weaponclips import FLOOR, PXA, body
+from weaponclips import FLOOR, INK, PXA, body
 
 SKIN = np.array([(251, 219, 180), (246, 186, 158), (240, 148, 134), (232, 116, 104), (170, 80, 82), (112, 50, 66)])
 HAIR = (44, 32, 50, 255)
@@ -32,7 +33,20 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
             ("jab_b2", 11, (185, 157), 36, "far"), ("jab_b2", 12), ("jab_b2", 13)],
     "jab2": [("jab2_b1", 7), ("jab2_b1", 8, (111, 132), 66, "hair"), ("jab2_b1", 9, (178, 160), -4), ("jab2_b1", 3, (181, 165), -8),
              ("jab2_b1", 11), ("jab2_b1", 12), ("jab2_b1", 13)],
+    "ftilt": [("ftilt_a1", 0), ("ftilt_a1", 1), ("ftilt_a1", 4, (188, 161), 50), ("ftilt_a1", 11, (188, 161), 46), ("ftilt_a1", 12),
+              ("ftilt_a1", 13)],
+    "utilt": [("jab3wind_a1", 11), ("utilt_a2", 1), ("utilt_a2", 2), ("utilt_a2", 3), ("utilt_a2", 5), ("ftilt_a1", 13)],
+    "dtilt": [("dtilt_a1", 7), ("dtilt_a1", 1), ("dtilt_a1", 2), ("dtilt_a1", 3), ("dtilt_a1", 11), ("dtilt_a1", 12), ("dtilt_a1", 6)],
+    "dashattack": [("dashattack_a1", 7), ("dashattack_a1", 8), ("dashattack_a1", 9), ("dashattack_a1", 3), ("dashattack_a1", 11),
+                   ("dashattack_a1", 12), ("dashattack_a1", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
+}
+TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1, y1) or outlines to erase
+    ("dtilt_a1", 7): [(156, 214, 172, 230)], ("dtilt_a1", 1): [(163, 221, 172, 231)], ("dtilt_a1", 11): [(175, 214, 186, 223), (178, 214, 186, 227)],
+    ("dtilt_a1", 12): [(162, 214, 178, 231)], ("dtilt_a1", 6): [(156, 214, 172, 230)],
+    ("dashattack_a1", 8): [(157, 211, 165, 230), (181, 198, 186, 210)],
+    ("dashattack_a1", 11): [(170, 216, 181, 215, 185, 223, 180, 230, 170, 230), (191, 196, 204, 209)],
+    ("ftilt_a1", 4): [(112, 181, 119, 191), (189, 150, 204, 169)], ("ftilt_a1", 11): [(189, 150, 204, 169)],
 }
 PAD = 64
 # Glaive: (take, drawing, rear fist, front fist[, options]). angle: where the blade points, else from fist to fist; at:
@@ -74,8 +88,20 @@ def open_hand(wrist, angle, far):
     return outlined(sampled(_art, SKIN[[1, 2, 3, 4, 5, 5]] if far else SKIN, 256, to_art))
 
 
+def trimmed(b, shapes):
+    """The picture without these shapes, its outline closed again where they touched it."""
+    m = Image.new("1", b.shape[1::-1])
+    for s in shapes:
+        (ImageDraw.Draw(m).rectangle if len(s) == 4 else ImageDraw.Draw(m).polygon)(s, fill=1)
+    gone = np.asarray(m) & (b[:, :, 3] > 0)
+    b[gone] = 0
+    b[nd.binary_dilation(gone) & (b[:, :, 3] > 0), :3] = INK
+    return b
+
+
 def frame(take, i, wrist=None, angle=0, where=""):
     b, drop = body(take, i)
+    b = trimmed(b, TRIM.get((take, i), []))
     if (take, i) in FISTS:
         other, j, at = FISTS[take, i]
         b = over(fist(body(other, j)[0], at, 8), b)
