@@ -269,12 +269,12 @@ def sliver(name, back=0.25):
     return mk(name, vs, [(0, 1, 2, 3)], None, flat_mat(name))
 
 
-def paper_picture(ink=(.80, .012, .012)):
-    """A paper talisman: cream, a border, brush marks (invented, no real writing). 48 x 112."""
+def paper_picture(ink=(.80, .012, .012), res=1, light=None):
+    """A paper talisman: cream, a border, brush marks (invented, no real writing). 48 x 112, times res. light: its colour once lit."""
     w, h = 48, 112
-    y, x = np.mgrid[:h, :w].astype(np.float32)
+    y, x = np.mgrid[:h * res, :w * res].astype(np.float32) / res
     r = np.random.default_rng(4)
-    red = np.zeros((h, w), bool)
+    red = np.zeros(x.shape, bool)
     red |= ((x < 6) & (x > 2)) | ((x > w - 7) & (x < w - 3)) | ((y < 6) & (y > 2)) | ((y > h - 7) & (y < h - 3))
 
     def stroke(x0, y0, x1, y1, t):
@@ -286,11 +286,12 @@ def paper_picture(ink=(.80, .012, .012)):
     for s in ((30, 41, 15, 52, 3.4), (15, 52, 33, 60, 3.4), (33, 60, 18, 76, 3.2), (18, 76, 27, 82, 2.6),
               (14, 98, 19, 86, 3), (23, 101, 28, 87, 3), (32, 100, 37, 89, 3)):
         red |= stroke(*s)
-    a = np.ones((h, w, 4), np.float32)
+    a = np.ones((*x.shape, 4), np.float32)
     a[..., :3] = (1.0, .86, .62)
     a[(y > h * .55) & ~red, :3] = (.96, .74, .48)      # one cel shade across the lower half
+    if light: a[..., :3] *= light
     a[red, :3] = ink
-    im = bpy.data.images.new('paper', w, h, alpha=True)
+    im = bpy.data.images.new('paper', w * res, h * res, alpha=True)
     im.pixels.foreach_set(a[::-1].ravel()); im.pack()
     return im
 
@@ -376,7 +377,8 @@ def write_sheet(var, sheet, nf, frame, w, h, ox=0, oz=0):
     ys, xs = np.nonzero(used)
     x0, x1 = max(0, xs.min() - 6), min(w, xs.max() + 7)
     y0, y1 = max(0, ys.min() - 6), min(h, ys.max() + 7)
-    x1 = x0 + (x1 - x0 + 1) // 2 * 2; y1 = y0 + (y1 - y0 + 1) // 2 * 2
+    x0 -= (x1 - x0) % 2 and x0 > 0; y0 -= (y1 - y0) % 2 and y0 > 0  # even sizes
+    x1 += (x1 - x0) % 2; y1 += (y1 - y0) % 2
     tiles = [tl[y0:y1, x0:x1] for tl in tiles]
     AX, AY = w / 2 + ox * PXU - x0, h / 2 - oz * PXU - y0  # the origin inside the cropped tile
     w, h = x1 - x0, y1 - y0

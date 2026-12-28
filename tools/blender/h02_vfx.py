@@ -27,9 +27,13 @@ SWINGS = {
     'nair': [((0, 1, 2, 3, 4, 5, 6, 7), 34, 0, (.15, .29, .43, .57, .71, .85, 1.01), .62)],
     'fair': [((0, 1, 2, 3), 50, 0, (.66, .90, .92, 1.01), None)],
     'uspecial': [((0, 1, 2, 3), 50, 0, (.62, 1.01), None), ((3, 4, 5, 6, 7), 30, 6, (.12, .28, .48, .62, .82, 1.01), .62)],
+    'nspecial': [((*range(8), *range(8), 0), 34, 0, tuple((i + 1) / 16 + .01 for i in range(16)), .30)],   # the wheel, turned twice
+    'dspecial': [((1, 2, 3), 52, 0, (.52, 1.01), None)],
 }
+THRUST = {'trail1': ('w0_jab', 2, 1.55), 'trail_sspecial': ('w0_sspecial', 2, 2.3)}   # the drawing that hits, how long the flash is
 P = {
     **{f'trail_{m}': dict(nf=max(t + len(h) for _, _, t, h, _ in v) + 6, S=1.0, papers=0, sparks=0, ink=0, bolts=0, seed=2) for m, v in SWINGS.items()},
+    'trail_sspecial': dict(nf=9, S=1.0, papers=0, sparks=0, ink=0, bolts=0, seed=2),
     'star': dict(nf=13, S=0.80, papers=4, sparks=14, ink=6, bolts=0, seed=3),
     'star_crit': dict(nf=18, S=1.20, papers=8, sparks=30, ink=8, bolts=5, seed=11),
     'cut': dict(nf=13, S=0.85, papers=3, sparks=18, ink=5, bolts=0, seed=5),
@@ -99,10 +103,10 @@ def swept(name, keys, w, seed, taper=1.0, born=None):
 # ------------------------------------------------------------------ the effect
 if KIND == 'trail':
     K = lambda m, i, da=0: glaive_at(m, i) + [0, 0, math.radians(da)]
-    if VAR == 'trail1':    # the thrust: a long flash along the shaft, with two speed lines
-        x, y, a = glaive_at('w0_jab', 2)
+    if VAR in THRUST:      # the thrust: a long flash along the shaft, with two speed lines
+        x, y, a = glaive_at(*THRUST[VAR][:2]); LONG = THRUST[VAR][2]
         tip = (np.array([x, y]) + 63 * np.array([math.cos(a), -math.sin(a)]) - FEET) / UNIT
-        TH = [lens('thrust', 1.55, .075, 0, LIGHT, 3)] + [lens(f'line{i}', (.95, .70)[i], .018, 0, BACK, 5 + i) for i in (0, 1)]
+        TH = [lens('thrust', LONG, .075, 0, LIGHT, 3)] + [lens(f'line{i}', (.95, .70)[i] * LONG / 1.55, .018, 0, BACK, 5 + i) for i in (0, 1)]
     elif VAR == 'trail2':  # the overhead cut: from behind her head down to the front
         SWEEP = [(swept('cut', [K('w0_jab2', 1, -8), K('w0_jab2', 2), K('w0_jab2', 3)], 50, 4, 1.0, 1), 0, [.52, 1.01, 1.01]),
                  (swept('echo', [K('w0_jab2', 1, -30), K('w0_jab2', 2), K('w0_jab2', 3)], 9, 9), 0, [.40, .97, 1.01])]
@@ -252,11 +256,11 @@ def frame(t):
 
 
 def trail(t):
-    if VAR == 'trail1':
+    if VAR in THRUST:
         for i, ob in enumerate(TH):
             q = t - (i > 0)
             if q < 0 or q > 6: continue
-            L = (1.55, .95, .70)[i]
+            L = (1.55, .95, .70)[i] * LONG / 1.55
             reach = (.22, .10, .02)[i] + .06 * eo(q / 3)
             off = (0, .10, -.085)[i]
             x = tip[0] + reach - L / 2 * (1 - .35 * clamp01((q - 1) / 5))  # the tail catches up with the point
