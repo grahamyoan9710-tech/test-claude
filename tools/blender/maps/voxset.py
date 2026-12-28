@@ -8,7 +8,7 @@
 import math, random
 import numpy as np
 
-B = 0.104       # near block: the main stage (-520..520 in game units) is 100 blocks wide
+B = 0.12        # near block: one 6x6 texture texel ~ one art pixel at 960 px (the stage is ~87 blocks wide)
 TEX, VAR = 6, 4  # texels per block side, texture variants per material
 
 # type: (pattern, base colour per shade dark -> light, glow strength). Colours: Abime Lunaire's purples, pushed brighter and
@@ -373,7 +373,7 @@ def cliff(g, side, seed):
     y0, y1 = -0.95, 3.6
     def fn(X, Y, Z):
         dw = (X - xw) * side                                     # depth behind the wall face
-        jag = 0.5 * fbm(X, 0 * Y, Z, 1.1, seed)
+        jag = 0.3 * fbm(X, 0 * Y, Z, 1.1, seed)
         front = y0 + jag * np.clip(dw / 0.6, 0, 1)                # the rock front bulges and dents; the wall edge stays straight
         inside = (dw >= 0) & (Y > front) & (Y < y1 - 0.4 * fbm(X, Y, 0 * Z, 0.8, seed + 2)) & (dw < 3.8)
         top = zt - np.where(dw < 0.3, 0.0, 0.12 * fbm(X, Y, 0 * Z, 0.5, seed + 3))

@@ -24,7 +24,7 @@ LOOK = {  # exposure, light band size (stops), outline depth limit, palette size
     "sakura": dict(expo=1.0, step=0.55, oline=34, colors=112),
     "falls": dict(expo=1.1, step=0.55, oline=30, colors=112),
     "bloodmoon": dict(expo=1.6, step=0.6, oline=40, colors=96),
-    "lunaire": dict(expo=1.25, step=0.5, oline=34, colors=192, crease=False),
+    "lunaire": dict(expo=1.25, step=0.8, oline=34, colors=64, crease=False),
 }[NAME.split("_")[0]]
 F = 1920 // W  # upscale to 1920 px wide
 
@@ -155,7 +155,10 @@ glow = np.clip(hot, 0, 3)[..., None] * np.clip(col, 0, 1)
 gim = Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8))
 g1 = np.asarray(gim.filter(ImageFilter.GaussianBlur(2)), np.float64) / 255
 g2 = np.asarray(gim.filter(ImageFilter.GaussianBlur(7)), np.float64) / 255
-col = 1 - (1 - col) * (1 - np.clip(g1 * 1.1 + g2 * 0.9, 0, 1))   # screen blend
+gl = np.clip(g1 * 1.1 + g2 * 0.9, 0, 1)
+if NAME.startswith("lunaire"):  # pixel-art glow: a few flat rings, not a soft haze
+    gl = np.floor(np.clip(g1 * 1.2 + g2 * 0.4, 0, 1) * 4) / 4
+col = 1 - (1 - col) * (1 - gl)   # screen blend
 
 # 6. small life: petals, spray, embers, lightning
 img = Image.fromarray((np.clip(col, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -184,7 +187,16 @@ if NAME == "bloodmoon":
     dr.line(pts, fill=(255, 120, 130), width=1)
 
 # 7. palette cut, then x3 nearest (640x360 -> 1920x1080)
-img = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+if NAME.startswith("lunaire"):  # small palette, plus 16 colours for the rare non-purple accents (lamps, moss, torii)
+    base = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT).getpalette()[:LOOK["colors"] * 3]
+    hsv = np.asarray(img.convert("HSV")).astype(int)
+    acc = np.asarray(img)[((hsv[..., 1] > 70) & ((hsv[..., 0] < 170) | (hsv[..., 0] > 235))) | (hot > 0.05)]
+    accp = Image.fromarray(acc.reshape(1, -1, 3)).quantize(colors=16, method=Image.Quantize.MEDIANCUT).getpalette()[:48]
+    pal = Image.new("P", (1, 1))
+    pal.putpalette((base + accp) + (base[:3] * 256)[:768 - len(base) - len(accp)])
+    img = img.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
+else:
+    img = img.quantize(colors=LOOK["colors"], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
 big = img.resize((W * F, H * F), Image.NEAREST)
 big.save(f"{OUT}/{NAME}_map.png")
 
