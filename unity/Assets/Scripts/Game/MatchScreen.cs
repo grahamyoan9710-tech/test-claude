@@ -22,6 +22,8 @@ namespace ClashHorizon.Game
         Vector2 shake;
         int endTimer;
         readonly Fx fx = new Fx();
+        readonly UltAura aura = new UltAura();
+        readonly WeaponDrops drops = new WeaponDrops();
         int shown;  // frames drawn, for « PRÊTS ? »
         readonly float[] popValue, seenPercent;  // « +14 % »: the damage a fighter took, summed over a combo
         readonly int[] popAge;
@@ -143,6 +145,8 @@ namespace ClashHorizon.Game
         {
             fx.OnEvents(m);
             fx.Update(m);
+            aura.Update(m, fx);
+            drops.Update(m, fx);
             TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
         }
 
@@ -219,11 +223,11 @@ namespace ClashHorizon.Game
                 GameEvent orb = null;  // won by breaking the Clash Orb: its spark flies to the winner first
                 foreach (var o in m.events) if (o.type == EvType.OrbBreak && o.a == e.a) orb = o;
                 if (orb != null) { starFrom = orb.pos; starTo = e.a; starT = 0; }
-                else UltReadyFx(e.a);
+                else aura.Burst(m.fighters[e.a], fx);
             }
-            if (starTo >= 0 && ++starT >= 36)  // there: its column of light
+            if (starTo >= 0 && ++starT >= 36)  // there: the ultimate's burst
             {
-                if (m.fighters[starTo].Active()) UltReadyFx(starTo);
+                if (m.fighters[starTo].Active()) aura.Burst(m.fighters[starTo], fx);
                 starTo = -1;
             }
         }
@@ -243,13 +247,6 @@ namespace ClashHorizon.Game
                 }
                 else if (age[i] < 1000) ++age[i];
             }
-        }
-
-        // The ultimate's column of light: the owner's ParticleFX one, else the shared one.
-        void UltReadyFx(int who)
-        {
-            Vec2 at = m.fighters[who].pos;
-            if (!fx.MoveFx(m, who, "pfx_ult_ready", at)) fx.MoveFx(m, who, "sys_ult_ready", at);
         }
 
         public void UpdateCamera(bool snap)
@@ -359,15 +356,19 @@ namespace ClashHorizon.Game
             Render.LightArena(m, cam);  // the effects' light on the platforms, the shadows
             var back = Render.BeforeFighters(m);
             Render.DrawOrb(m, time);
-            Render.DrawItems(m, time);
+            aura.DrawDim();
             fx.DrawBack();
+            drops.DrawBack(m, cam);
             // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 2; ++pass)
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    if ((pass == 1) == late && f.id != star) Render.DrawFighter(f, m, time, debug);
+                    if ((pass == 1) != late || f.id == star) continue;
+                    aura.Draw(f, m, false);
+                    Render.DrawFighter(f, m, time, debug);
+                    aura.Draw(f, m, true);
                 }
             if (star >= 0)
             {
@@ -378,6 +379,7 @@ namespace ClashHorizon.Game
             Render.DrawBeams(m);
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
+            drops.DrawFront(m);
             Render.DrawReflections(m, cam, back, time);
             if (debug)  // F1: the blast zone, the platforms and the ledges
             {
@@ -395,7 +397,7 @@ namespace ClashHorizon.Game
             DrawCallouts();
             Rl.EndMode2D();
             Render.DrawOffscreenBubbles(m, cam, time);
-            Render.DrawItemPrompts(m, cam, time);
+            drops.DrawPrompts(m, cam, f => f.cpu || (online != null && f.port != online.Port) ? -1 : Controls.PortDevice(f.port));
             Render.DrawHud(m, fx.hudHit, time);
             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();

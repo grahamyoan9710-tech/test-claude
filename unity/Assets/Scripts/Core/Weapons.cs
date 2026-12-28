@@ -11,8 +11,8 @@ namespace ClashHorizon.Core
     {
         const int kMaxItems = 4;  // two fighters, both weapons each
         const int kItemLife = 60 * 20;
-        const float kItemGravity = 0.45f;
-        const float kItemMaxFall = 9.0f;
+        public const float kItemGravity = 0.45f;
+        public const float kItemMaxFall = 9.0f;
         const int kWeaponBuffer = 45;  // frames a press waits for the fighter to be free (a move to end)
 
         static bool CanAct(Fighter f)

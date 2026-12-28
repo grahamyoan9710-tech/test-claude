@@ -117,16 +117,6 @@ namespace ClashHorizon.Game
             bool aura = fd != null && fd.aura != null && fd.aura.StartsWith("pfx_");
             if (aura) FxArt.Draw(fd.aura, FxArt.LoopTime(fd.aura, at), new Vector2(f.pos.x, f.pos.y), FxArt.Size(fd.aura, f.def), 0.0f, f.facing < 0, 0.95f);
             Vec2 Off(float ang, float r) => feet + new Vec2((float)(MathF.Cos(ang) * r), (float)(MathF.Sin(ang) * r));
-            if (f.finalSmash && !usingFs)  // the Clash Orb's prize: a white outline in a gold glow, everyone sees whom to flee
-            {
-                float beat = (float)(0.75f + (float)(0.25f * MathF.Sin((float)((float)(at * 2.0f * MathF.PI) / 1.4f))));
-                for (int i = 0; i < 16; ++i)
-                {
-                    float r = i < 8 ? 5.0f : 2.0f, ang = (float)((float)(i * MathF.PI) / 4.0f + (i < 8 ? 0.0f : MathF.PI / 8.0f));
-                    FighterArt.DrawCharacter(f.def, pose, Off(ang, r), f.facing, 1.0f, i < 8 ? (float)(alpha * 0.45f * beat) : alpha,
-                                             i < 8 ? Ui.kCream : Rl.WHITE, 1.0f, at);
-                }
-            }
             if (aura)  // the form's rim light: a crisp line hugging the body over a soft glow, in the aura's colours
             {
                 Hero h = f.def.hero;

@@ -32,6 +32,7 @@ namespace ClashHorizon.Game
         static Blend blend = Blend.Frame;
         static bool dirty = true;
         static Vector4 tint;  // BeginTint: rgb as raw bytes / 255, a the amount
+        static Vector4 main, hot;  // BeginPalette: raw bytes / 255 (none: main.w 0)
         static Vector4 clip;  // BeginClip: frame px x0, y0, x1, y1 (none: x1 <= x0)
         static Vector4 plane;  // BeginPlaneClip: a, b, c, 1 (none: w 0)
         static Material shader;  // BeginShaderMode: draws with it instead of Rl.shader
@@ -215,6 +216,8 @@ namespace ClashHorizon.Game
             m.mainTexture = t;
             m.SetFloat("_Font", font ? 1.0f : 0.0f);
             m.SetVector("_Tint", tint);  // a vector, not SetColor: no gamma conversion
+            m.SetVector("_Main", main);
+            m.SetVector("_Hot", hot);
             m.SetVector("_Clip", clip);
             m.SetVector("_Plane", plane);
             SetBlend(m, blend);
@@ -234,6 +237,21 @@ namespace ClashHorizon.Game
         public static void EndTint()
         {
             tint = Vector4.zero;
+            dirty = true;
+        }
+
+        // What is drawn in between has its red turned into c and its yellow into pale, everything between them too, the white
+        // kept: one crimson and gold sheet serves every fighter.
+        public static void BeginPalette(Color32 c, Color32 pale)
+        {
+            main = new Vector4(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f);
+            hot = new Vector4(pale.r / 255.0f, pale.g / 255.0f, pale.b / 255.0f, 1.0f);
+            dirty = true;
+        }
+
+        public static void EndPalette()
+        {
+            main = Vector4.zero;
             dirty = true;
         }
 
