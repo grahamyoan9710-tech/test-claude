@@ -110,10 +110,10 @@ def _tile(pat, col, face, v, seed):
     """One face texture: face 0 top, 1 side, 2 bottom; v = variant. Returns colour (6, 6, 3) and glow mask (6, 6)."""
     r = np.random.default_rng(seed)
     c = _hx(col)
-    t = np.ones((TEX, TEX, 1)) * c * (1 + (r.random((TEX, TEX, 1)) - 0.5) * 0.12)
+    t = np.ones((TEX, TEX, 1)) * c   # flat faces: per-texel noise reads as grain once point-sampled
     y, x = np.mgrid[0:TEX, 0:TEX]
     g = np.zeros((TEX, TEX))
-    lit, dim = 1.18, 0.74
+    lit, dim = 1.08, 0.88   # soft bevels: strong 1-px block edges read as grain
     if pat in ("tile", "inlay"):
         t[(y == 0) | (x == 0)] *= lit
         t[(y == 5) | (x == 5)] *= dim
@@ -126,7 +126,7 @@ def _tile(pat, col, face, v, seed):
             mort = (y == 2) | (y == 5) | ((y < 2) & (x == (5 if v % 2 else 2))) | ((y > 2) & (y < 5) & (x == (2 if v % 2 else 5)))
             if pat == "stone":
                 mort = (y % 3 == 2) | (x % 3 == (y // 3) % 3)
-            t[mort] *= 0.55
+            t[mort] *= 0.72
             t[(y == 0) | (y == 3)] *= 1.1
             if pat == "rune":
                 gl = np.array([[ch == "X" for ch in row] for row in GLYPHS[v]])
@@ -141,23 +141,21 @@ def _tile(pat, col, face, v, seed):
             t[(y == 0) | (x == 0)] *= lit; t[(y == 5) | (x == 5)] *= dim
     elif pat == "rock":
         t = np.ones((TEX, TEX, 1)) * c
-        t[(x + y + v) % 7 < 3] *= 1.08
         t[(y == 0) | (x == 0)] *= 1.12
         t[(y == 5) | (x == 5)] *= 0.8
         if v == 2:
             t[1 + (x % 2), x] *= 0.75
     elif pat == "moss":
-        rock = np.ones((TEX, TEX, 1)) * _hx("#45305e") * (1 + (r.random((TEX, TEX, 1)) - 0.5) * 0.1)
+        rock = np.ones((TEX, TEX, 1)) * _hx("#45305e")
         if face == 1:  # moss hangs over the top of the side, in drips
             drip = np.array([r.integers(1, 4) for _ in range(TEX)])
             t = np.where((y < drip[x])[..., None], t, rock)
         elif face == 2:
             t = rock
-        fl = r.random((TEX, TEX)) > 0.86
-        t[fl & (face == 0)] = _hx(["#f0a0e0", "#ffe0a0", "#a0e8ff", "#f0a0e0"][v])  # little flowers
+        if face == 0 and v == 1:  # one little flower on a quarter of the blocks
+            t[2, 3] = _hx("#f0a0e0")
     elif pat == "vine":
-        t[r.random((TEX, TEX)) > 0.6] *= 1.3
-        t[r.random((TEX, TEX)) > 0.75] *= 0.6
+        t[:, (x[0] + v) % 3 == 0] *= 0.8
         if v == 0:  # a glowing bud
             bx, by = r.integers(1, 5, 2)
             t[by, bx] = _hx("#ff8ee6"); g[by, bx] = 1
@@ -166,7 +164,7 @@ def _tile(pat, col, face, v, seed):
         g[:] = 0.7; g[(x + y) % 4 == 0] = 1
     elif pat == "wood":
         if face == 1:
-            t[:, (x[0] + v) % 3 == 0] *= 0.82; t[:, (x[0] + v) % 3 == 1] *= 1.08
+            t[:, 0] *= 1.08; t[:, 5] *= 0.88
         else:
             t[(y == 0) | (x == 0)] *= 1.1; t[2:4, 2:4] *= 0.85
     elif pat == "plank":

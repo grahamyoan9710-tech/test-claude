@@ -107,16 +107,13 @@ if NAME.split("_")[0] in ("bloodmoon", "lunaire"):  # stars
         sky[y, x] = sky[y, x] * (1 - a_) + a_ * np.array([1.0, 0.9, 0.97])
         if n % 25 == 0:  # a few bright twinkles
             sky[y, x + 1] = sky[max(y - 1, 0), x] = sky[y, x]
-if NAME.startswith("lunaire"):  # a milky way across the sky, and the void below the clouds is starry too
-    for n in range(900):
+if NAME.startswith("lunaire"):  # a sparse milky way (dense dots read as dust)
+    for n in range(300):
         t = rng.random()
         x = int(W * (0.08 + 0.62 * t) + rng.gauss(0, W * 0.035))
         y = int(hy * (0.05 + 0.9 * t) * 0.9 + rng.gauss(0, hy * 0.06))
         if 0 <= x < W and 0 <= y < hy:
             sky[y, x] = sky[y, x] * 0.7 + 0.3 * np.array([0.85, 0.75, 0.95])
-    for n in range(260):
-        x, y = rng.randrange(W - 1), rng.randrange(int(hy) + 4, H)
-        sky[y, x] = sky[y, x] * 0.5 + 0.5 * np.array([0.8, 0.7, 0.95])
 if "sun" in meta:  # big low sun with a soft halo, behind everything
     sx, sy, sr, sc = meta["sun"]
     if sr < 1:  # given as fractions of the width
@@ -141,12 +138,12 @@ a = np.clip((A - 0.15) / 0.7, 0, 1)[..., None]
 col = col * a + sky * (1 - a)
 
 if NAME.startswith("lunaire"):  # floating glowing motes, Minecraft Dungeons style
-    for n in range(110):
+    for n in range(30):
         x, y = rng.randrange(2, W - 2), rng.randrange(int(H * 0.12), H - 2)
         c = np.array(rng.choice([(1.0, 0.66, 0.94), (0.8, 0.64, 1.0), (1.0, 0.8, 0.55)]))
         col[y, x] = c
         hot[y, x] = 1.2
-        if n % 6 == 0:
+        if n % 2 == 0:
             col[y, x + 1] = col[y + 1, x] = c * 0.8
             hot[y, x + 1] = hot[y + 1, x] = 0.8
 
