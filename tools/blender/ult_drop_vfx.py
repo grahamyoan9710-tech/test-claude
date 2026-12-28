@@ -24,8 +24,8 @@ HOT, MAIN, DEEP, INK, SPARK = {
     'p02': ((.46, .90, 1.0), (.020, .36, 1.0), (.004, .035, .22), (0, .004, .020), (.75, .95, 1.0)),
 }[WHO]
 kit.CRIM, kit.PINK, kit.DEEP, kit.PLUM, kit.VIOLET, kit.STREAK, kit.EMBER = MAIN, HOT, DEEP, INK, DEEP, HOT, SPARK
-NF, W, H, OZ = {'ready': (34, 5.4, 3.88, -1.22), 'aura': (24, 3.0, 3.0, -1.25), 'tear': (16, 2.6, 2.4, 0), 'comet': (12, 1.6, 3.2, -1.25),
-                'land': (22, 4.0, 3.2, -1.10), 'planted': (30, 1.8, 2.6, -1.05), 'hold': (32, 2.4, 2.8, -1.0), 'take': (18, 3.8, 3.4, 0)}[KIND]
+NF, W, H, OZ = {'ready': (34, 5.4, 4.04, -1.14), 'aura': (24, 3.0, 3.0, -1.25), 'tear': (16, 2.6, 2.6, 0), 'comet': (12, 1.6, 3.4, -1.20),
+                'land': (22, 4.0, 3.4, -1.04), 'planted': (30, 1.8, 2.6, -1.05), 'hold': (32, 2.4, 2.8, -1.0), 'take': (18, 3.8, 3.4, 0)}[KIND]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, 0, OZ)
 kit.sc.camera.data.sensor_fit = 'HORIZONTAL'               # the kit's scale is the width's, also when the sheet is taller
@@ -191,7 +191,8 @@ def cracks(sets, t, grow, heat):
             place(ob, ang=a, s=s * grow, sy=s * (.35 + .65 * grow))
         setp(bed, col=INK, k=0, op=min(1, heat * 1.6))
         flick = 1 + .12 * math.sin(t * 2.1 + i * 1.7)
-        setp(lit, col=WHITE if heat > .8 else HOT if heat > .5 else MAIN, k=(1.6 + 3.4 * heat) * flick, op=min(1, heat * 2.2))
+        m = clamp01((.62 - heat) / .22)
+        setp(lit, col=WHITE if heat > .8 else tuple(h + (c - h) * m for h, c in zip(HOT, MAIN)), k=(1.6 + 3.4 * heat) * flick, op=min(1, heat * 2.2))
 
 
 def rock(name, seed):
@@ -428,7 +429,7 @@ elif KIND == 'land':
             if 0 <= j <= 11:
                 f = j / 11
                 w.at(.18 + (r1 - .18) * (1 - (1 - f) ** 3), h0 * (.6 + .4 * min(1, j)) * (1 - .55 * f), .35 + .5 * f, t=.22 * j, eat=-.12 + .50 * clamp01((f - .25) / .75) ** 1.3)
-        cracks(CRK, t, eo((t + 1) / 4), 1 - .55 * clamp01((t - 2) / 15))
+        cracks(CRK, t, eo((t + 1) / 4), 1 - .60 * clamp01((t - 2) / 12) - .40 * clamp01((t - 14) / 8))
         rocks(ROCK, far, t)
         sparks(SP, fly, t)
         if FRONT:
@@ -462,7 +463,8 @@ elif KIND == 'planted':
     SHAFT = mk('shaft', [(-.4, 0, 0), (.4, 0, 0), (.4, 0, 2.15), (-.4, 0, 2.15)], [(0, 1, 2, 3)], None, shaft_mat('shaft', 3))
     POOL = lying(disc('pool', MAIN, 1.6))
     CRK = [(crack(f'c{i}', 1.0, 70 + i, .075), a, s) for i, (a, s) in enumerate(((.15, .62), (2.3, .42), (3.0, .60), (3.9, .46), (5.5, .52)))]
-    LICK = flames('lick', 51, .27, .40, .5, fx=2.4, turns=3, hot=.2)
+    # three thin tongues (one low wide flame reads as a lump): x, seed, width, height
+    LICK = [(flames(f'lick{i}', sd, w, h, .6, fx=2.6, turns=2, hot=hot), x) for i, (x, sd, w, h, hot) in enumerate(((.02, 51, .13, .72, .15), (-.17, 57, .085, .42, 0), (.16, 64, .075, .34, 0)))]
     EMB = [sliver(f'e{i}', .7) for i in range(12)]
     rise = [(rng.uniform(-.34, .34), rng.uniform(.7, 1.7), rng.random(), rng.uniform(.5, 1.0), rng.uniform(-.08, .08)) for _ in EMB]
 
@@ -471,7 +473,7 @@ elif KIND == 'planted':
         beat = 1 + .12 * math.sin(math.tau * f)
         place(SHAFT, y=.6); setp(SHAFT, t=f)
         place(POOL, s=.62 * beat); setp(POOL, op=.7)
-        place(LICK, y=.3); setp(LICK, t=f)
+        for i, (ob, x) in enumerate(LICK): place(ob, pos=(x, 0), y=.3 + .1 * i); setp(ob, t=f)
         for i, ((bed, lit), a, s) in enumerate(CRK):
             for ob in (bed, lit): place(ob, ang=a, s=s, sy=s)
             setp(bed, col=INK, k=0, op=.9); setp(lit, col=HOT, k=2.6 + 1.3 * math.sin(math.tau * f + i * 1.9), op=1)
@@ -481,13 +483,15 @@ elif KIND == 'planted':
             setp(ob, col=(WHITE, SPARK, HOT)[i % 3], k=5, op=1)
 
 elif KIND == 'hold':
-    COIL = [(helix(f'h{i}', r, r * .62, z, z + .62, a, tw, w, 3 + i, FRONT), t0) for i, (r, z, a, tw, w, t0) in
-            enumerate(((.62, -.04, .5, 1.05, .070, .02), (.50, .10, 3.4, .95, .050, .14), (.66, .22, 1.9, 1.1, .062, .30), (.46, .36, 5.0, .95, .048, .42),
-                       (.58, .48, 2.8, 1.1, .062, .54), (.42, .60, .4, 1.0, .050, .64), (.62, -.02, 4.2, 1.2, .075, .60)))]
+    # short strokes, each on one side of it (a whole coil reads as a spring): radius, foot, side (1 before), start, width, when
+    COIL = [(helix(f'h{i}', r, r * .58, z, z + .30, (math.pi if side else 0) + a, .36, w, 3 + i, FRONT), t0) for i, (r, z, side, a, w, t0) in
+            enumerate(((.60, -.02, 1, .15, .036, .00), (.52, .10, 0, .40, .026, .10), (.44, .22, 1, .70, .030, .20), (.60, .20, 0, .10, .032, .30), (.50, .40, 1, .10, .026, .38),
+                       (.40, .52, 0, .55, .028, .46), (.62, .06, 1, .60, .038, .52), (.48, .66, 1, .35, .028, .60), (.56, .36, 0, .20, .034, .66), (.42, .80, 0, .60, .024, .74),
+                       (.54, .52, 1, .20, .036, .78))) if side == FRONT]
     SP = [sliver(f's{i}', .8) for i in range(22)]
     swirl = [(math.tau * rng.random(), rng.uniform(.65, 1.10), rng.uniform(0, .75), rng.uniform(.1, 1.3), rng.uniform(.6, 1.3)) for _ in SP]
     if FRONT:
-        LICK = flames('lick', 61, .48, .26, .5, fx=2.2, turns=3)
+        LICK = flames('lick', 61, .62, .20, .8, fx=2.6, turns=3)
     else:
         HALO, POOL = disc('halo', MAIN, 1.4), lying(disc('pool', MAIN, 1.7))
         FIRE = flames('fire', 62, .46, 1.55, .55, fx=1.4, turns=3, hot=.15)
@@ -495,8 +499,8 @@ elif KIND == 'hold':
     def frame(t):
         p = t / (NF - 1)
         for ob, t0 in COIL:                                                     # strokes run up round it and burn out behind them
-            q = (p - t0) / .40
-            if 0 < q < 1: place(ob); setp(ob, head=.08 + .94 * eo(q * 1.1), ero=-.55 + 1.9 * clamp01((q - .30) / .70), cool=.25 * q, scroll=.12 * t)
+            q = (p - t0) / .24
+            if 0 < q < 1: place(ob); setp(ob, head=.08 + .94 * eo(q * 1.3), ero=-.55 + 1.9 * clamp01((q - .25) / .75), cool=.25 * q, scroll=.12 * t)
         for i, (ob, (a0, r0, late, z0, s)) in enumerate(zip(SP, swirl)):       # sparks are drawn in
             j = (p * 1.9 - late) / .45
             j = j % 1.6 if j > 0 else -1
