@@ -15,8 +15,9 @@ from walkguide import SHANK, THIGH, swung
 HEAD = ("NOSE", "RIGHT EYE", "LEFT EYE", "RIGHT EAR", "LEFT EAR")
 
 
-def P(hip, lean, turn, near, far, nfoot, ffoot, head=0):
-    """hip: (right, down) from the guard. lean: degrees forward. turn: pixels the near shoulder comes forward."""
+def P(hip, lean, turn, near, far, nfoot, ffoot, head=0, across=False):
+    """hip: (right, down) from the guard. lean: degrees forward. turn: pixels the near shoulder comes forward.
+    across: the far arm is in front of the chest, not behind it."""
     return locals()
 
 
@@ -83,15 +84,26 @@ MOVES = {
         P((6, 4), 4, 1, (120, 170), (158, 180), (95, 234), (160, 231)),
         P((1, 1), 0, 0, (110, 166), (152, 182), (95, 234), (149, 232)),
     ],
-    # Glaive, 3. The glaive wheels in front of her, drops low behind, and comes up through the foe.
+    # Glaive, 3. The glaive wheels in front of her, she sinks with the blade low, and rips it up through the foe. The far
+    # hand leads: the near arm would lift its sleeve over her face.
     "w0_jab3": [
-        P((3, 8), 4, 2, (140, 170), (150, 166), (94, 234), (154, 232)),
-        P((-8, 14), 8, -7, (88, 194), (122, 186), (91, 234), (147, 232), 1),
-        P((16, 9), 7, 9, (186, 156), (152, 172), (95, 231), (180, 232)),
-        P((20, 5), 3, 9, (180, 136), (155, 162), (100, 229), (182, 232), -1),
-        P((14, 6), 4, 6, (164, 156), (146, 172), (96, 232), (174, 232)),
-        P((6, 4), 3, 1, (120, 168), (160, 176), (95, 234), (160, 231)),
+        P((3, 5), 3, 2, (140, 160), (152, 154), (94, 234), (154, 232)),
+        P((-6, 15), 10, -2, (104, 188), (146, 198), (91, 234), (149, 232), 1),
+        P((17, 10), 9, 5, (152, 178), (192, 153), (94, 231), (180, 232)),
+        P((20, 6), 5, 6, (152, 168), (190, 135), (98, 229), (182, 232), -1),
+        P((14, 6), 6, 3, (134, 170), (176, 156), (95, 232), (174, 232)),
+        P((6, 4), 3, 0, (118, 168), (160, 174), (95, 234), (160, 231)),
         P((1, 1), 0, 0, (110, 166), (152, 182), (95, 234), (149, 232)),
+    ],
+    # The wind-ups of 1 and 2 again, with both fists in sight: the far arm passes in front of the chest.
+    "w0_wind": [
+        P((-8, 6), -3, -5, (84, 178), (138, 172), (92, 234), (143, 232), 1, True),
+        P((-9, 7), -4, -5, (80, 176), (132, 168), (92, 234), (143, 232), 1, True),
+        P((4, 6), 4, 0, (102, 174), (154, 168), (92, 234), (162, 228), 0, True),
+        P((1, 5), 0, -4, (98, 124), (130, 160), (94, 234), (150, 232), 0, True),
+        P((-6, 5), -6, -6, (84, 124), (122, 156), (92, 234), (146, 231), 0, True),
+        P((-7, 6), -7, -6, (80, 130), (124, 160), (92, 234), (146, 231), 0, True),
+        P((-3, 5), -3, -5, (92, 120), (128, 162), (92, 234), (148, 231), 0, True),
     ],
 }
 
@@ -107,7 +119,7 @@ def knee(hip, ankle):
     return hip + v / d * along + np.array([v[1], -v[0]]) / d * side, ankle
 
 
-def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head):
+def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head, across):
     S = {j["label"]: np.array([j["x"], j["y"]]) * SIZE for j in src}
     mid = (S["RIGHT HIP"] + S["LEFT HIP"]) / 2
     at = mid + np.array(hip, float)
@@ -126,7 +138,9 @@ def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head):
         k, a = knee(hp, np.array(foot, float))
         for n, p in (("SHOULDER", sh), ("ELBOW", e), ("ARM", h), ("HIP", hp), ("KNEE", k), ("LEG", a)):
             out[f"{s} {n}"] = p
-    return [{**j, "x": round(float(out[j["label"]][0]) / SIZE, 4), "y": round(float(out[j["label"]][1]) / SIZE, 4)} for j in src]
+    z = {"LEFT ELBOW": 1, "LEFT ARM": 1} if across else {}
+    return [{**j, "z_index": z.get(j["label"], j["z_index"]), "x": round(float(out[j["label"]][0]) / SIZE, 4),
+             "y": round(float(out[j["label"]][1]) / SIZE, 4)} for j in src]
 
 
 if __name__ == "__main__":
