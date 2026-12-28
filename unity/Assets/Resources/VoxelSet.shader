@@ -1,7 +1,7 @@
-// VoxelSet.cs: a block map in 3D. Pass 0 draws the blocks (atlas x the light baked by tools/blender/maps/vox_export.py,
-// banded in steps, glow, tone, stepped fog) or a cloud layer (already finished, alpha cut); alpha keeps the view depth
-// (negative on a layer) for pass 1, which outlines the near silhouettes and makes alpha coverage again.
-// Gamma project: textures and the target are raw sRGB, the light maths is done in linear here.
+// VoxelSet.cs: a cube map in 3D, at the target's full resolution. Pass 0 draws the cubes: their colour x the light baked
+// by tools/blender/maps/vox_export.py, a thin bright rim on each cube's edges, glow, the effects' light, tone and fog. Pass 1 lays a
+// cloud layer (a finished premultiplied picture) over them. tools/blender/maps/vox_view.js is the same shading in WebGL.
+// Gamma project: colours and the target are raw sRGB, the light maths is done in linear here.
 Shader "Hidden/ClashHorizon/VoxelSet"
 {
     Properties
@@ -11,10 +11,13 @@ Shader "Hidden/ClashHorizon/VoxelSet"
     CGINCLUDE
     #include "UnityCG.cginc"
     sampler2D _MainTex;
-    float4 _MainTex_TexelSize;
     float4x4 _VP;
     float4 _Fog;
-    float _Expo, _Step, _FogK, _D0, _OLine, _Layer;
+    float _Expo, _FogK, _D0, _Edge;
+    float4 _Eye;           // the camera (BU)
+    float4 _LightP[16];    // the effects' lights: position (BU, on the fight plane), core radius
+    float4 _LightC[16];    // sRGB colour, strength
+    float _NL, _Gain;      // how many, the map's light gain (StageArt.LightGain)
 
     float3 ToLin(float3 c) { return lerp(pow((c + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045)); }
     float3 ToSrgb(float3 c) { c = saturate(c); return lerp(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, step(c, 0.0031308)); }
@@ -30,63 +33,71 @@ Shader "Hidden/ClashHorizon/VoxelSet"
             #pragma fragment frag
             #pragma target 3.0
 
-            struct appdata { float3 pos : POSITION; float2 uv : TEXCOORD0; float4 col : COLOR; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 light : TEXCOORD1; float d : TEXCOORD2; };
+            struct appdata { float3 pos : POSITION; float4 col : COLOR; float2 uv : TEXCOORD0; float4 alb : TEXCOORD1; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 light : TEXCOORD1; float4 alb : TEXCOORD2; float d : TEXCOORD3; float3 wp : TEXCOORD4; };
 
             v2f vert(appdata v)
             {
                 v2f o;
                 o.pos = mul(_VP, float4(v.pos, 1));
                 o.d = o.pos.w;  // the projection keeps the view depth (BU) in w
-                o.uv = v.uv;
+                o.uv = v.uv;  // the face's corner: 0..1 across the cube face
                 o.light = v.col.rgb * v.col.rgb * 8;  // stored as sqrt(light / 8)
+                o.alb = v.alb;  // sRGB colour, glow in alpha
+                o.wp = v.pos;
                 return o;
             }
 
             float4 frag(v2f i) : SV_Target
             {
-                float4 t = tex2D(_MainTex, i.uv);
-                if (_Layer > 0.5)
+                float2 e2 = min(i.uv, 1 - i.uv);
+                float e = min(e2.x, e2.y), fw = max(fwidth(i.uv.x), fwidth(i.uv.y));
+                // the rim fades out when a cube shrinks to a few pixels, so far cubes don't turn to grids
+                float rim = (1 - smoothstep(0.09 - fw, 0.09 + fw, e)) * (1 - smoothstep(0.12, 0.3, fw));
+                float3 a = ToLin(i.alb.rgb);
+                // The effects' light: a pool on what is near, and on the floors a soft sheen towards the eye.
+                float3 v = normalize(_Eye.xyz - i.wp), n = normalize(cross(ddx(i.wp), ddy(i.wp)));
+                n *= sign(dot(n, v));
+                float3 pool = 0, sheen = 0;
+                for (int k = 0; k < 16; ++k)
                 {
-                    clip(t.a - 0.5);
-                    return float4(t.rgb, -i.d);
+                    if (k >= (int)_NL) break;
+                    float3 l = _LightP[k].xyz - i.wp;
+                    float dist = length(l);
+                    l /= max(dist, 1e-4);
+                    float3 lc = ToLin(_LightC[k].rgb) * _LightC[k].a;
+                    float f = saturate(1 - (dist - _LightP[k].w) / 2.0), g = saturate(1 - (dist - _LightP[k].w) / 3.0);
+                    pool += lc * (f * f * saturate(dot(n, l) * 0.5 + 0.5));
+                    float s = saturate(dot(reflect(-v, n), l));
+                    sheen += lc * (s * s * s * s * g * g);
                 }
-                float lum = max(dot(i.light, float3(0.2126, 0.7152, 0.0722)), 1e-4);
-                float3 L = i.light * (exp2(round(log2(lum) / _Step) * _Step) / lum);  // light in bands, its hue kept
-                float3 c = ToLin(t.rgb) * L + ToLin(t.rgb * t.a) * 3.0;               // alpha = the texel's glow
-                c = ToSrgb(Tone(c * _Expo));
+                float3 lit = a * (i.light * (1 + _Edge * rim) + i.alb.a * 3.0 + pool * (6.0 * _Gain)) + sheen * (step(0.5, n.z) * 1.6 * _Gain);
+                float3 c = ToSrgb(Tone(lit * _Expo));
                 float f = 1 - exp(-max(i.d - _D0, 0) / _FogK);
-                c = lerp(c, _Fog.rgb, floor(f * 7) / 7 * 0.9);
-                return float4(c, i.d);
+                return float4(lerp(c, _Fog.rgb, f * 0.9), 1);
             }
             ENDCG
         }
         Pass
         {
-            Cull Off ZTest Always ZWrite Off Blend Off
+            Cull Off ZTest LEqual ZWrite Off Blend One OneMinusSrcAlpha
             CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
 
-            float4 frag(v2f_img i) : SV_Target
+            struct appdata { float3 pos : POSITION; float2 uv : TEXCOORD0; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+
+            v2f vert(appdata v)
             {
-                float4 s = tex2D(_MainTex, i.uv);
-                if (s.a == 0) return float4(0, 0, 0, 0);
-                float d = s.a, edge = 0;
-                if (d > 0 && d < _OLine)  // a near block's pixel: dark if a neighbour is empty or much deeper
-                {
-                    float2 t = _MainTex_TexelSize.xy;
-                    float2 o[4] = { float2(t.x, 0), float2(-t.x, 0), float2(0, t.y), float2(0, -t.y) };
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float n = tex2D(_MainTex, i.uv + o[k]).a;
-                        edge = max(edge, (n == 0 || abs(n) > d * 1.08 + 0.6) ? 1 : 0);
-                    }
-                }
-                float3 c = edge > 0 ? s.rgb * float3(0.42, 0.36, 0.48) + float3(0.02, 0, 0.04) : s.rgb;
-                return float4(c, 1);
+                v2f o;
+                o.pos = mul(_VP, float4(v.pos, 1));
+                o.uv = v.uv;  // Unity keeps a loaded picture's top row at v = 1: corner BL is (0, 0)
+                return o;
             }
+
+            float4 frag(v2f i) : SV_Target { return tex2D(_MainTex, i.uv); }
             ENDCG
         }
     }

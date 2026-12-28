@@ -1,25 +1,27 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using ClashHorizon.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace ClashHorizon.Game
 {
-    // A map built in small textured blocks (tools/blender/maps, Resources/Stages/<key>): drawn in 3D behind the fight
-    // into a 960 x 540 point-sampled target (one art pixel = 2 px at 1080p), then outlined. The camera is level with its
-    // lens shifted down, so the fight plane (depth 0) lands exactly where the 2D fight camera puts the world: the floors
-    // under the fighters' feet, the walls they bounce off. Blender units: x right, y depth, z up; 1 BU = 100 world units.
+    // A map built in small cubes (tools/blender/maps, Resources/Stages/<key>): drawn in 3D behind the fight at the fight
+    // target's own resolution with MSAA, so the cubes stay smooth and still when the camera moves or shakes. The camera
+    // is level with its lens shifted down, so the fight plane (depth 0) lands exactly where the 2D fight camera puts the
+    // world: the floors under the fighters' feet, the walls they bounce off. Blender units: x right, y depth, z up;
+    // 1 BU = 100 world units.
     public static class VoxelSet
     {
         [Serializable] class Layer { public string file; public float[] corners; }
-        [Serializable] class Meta { public float dist, eye, expo, step, oline, fogk, d0; public string fog; public Layer[] layers; }
-        sealed class Set { public Meta meta; public Mesh mesh; public Texture2D atlas; public Mesh[] quads; public Texture2D[] layers; }
+        [Serializable] class Meta { public float dist, eye, expo, fogk, d0, edge; public string fog; public Layer[] layers; }
+        sealed class Set { public Meta meta; public Mesh mesh; public Mesh[] quads; public Texture2D[] layers; }
 
-        public const int kW = 960, kH = 540;
         static readonly Dictionary<StageTheme, Set> sets = new Dictionary<StageTheme, Set>();
         static Material mat;
-        static RenderTexture rt, outline;
+        static RenderTexture rt;
 
         static string Key(StageTheme t) => t == StageTheme.Lunar ? "lunaire" : null;
         public static bool Has(StageTheme t) => Key(t) != null;
@@ -30,36 +32,43 @@ namespace ClashHorizon.Game
             return s;
         }
 
+        // A cloud layer: a finished premultiplied picture, smooth and mipmapped (it shrinks a lot at wide zoom).
         static Texture2D Png(string path)
         {
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             tex.LoadImage(Resources.Load<TextAsset>(path).bytes);
-            tex.filterMode = FilterMode.Point;
+            tex.filterMode = FilterMode.Trilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
+            tex.Apply(true, true);  // mipmaps, and the pixels leave main memory
             return tex;
         }
 
-        // mesh.bytes: "VOX1", vertex count, block size (BU); then per vertex int16 x3 (blocks), uint16 x2 (atlas texels x 64
-        // from its top left), the baked light rgba8. Four vertices per quad.
+        // mesh.bytes, gzip: "VOX2", face count, cube size (BU); per vertex int16 x3 (cubes), its baked light rgba8
+        // (sqrt(light / 8)); per face its colour rgba8 (sRGB, glow in alpha). Four vertices per face, corners in uv order.
         static Set Build(string dir)
         {
-            var s = new Set { meta = JsonUtility.FromJson<Meta>(Resources.Load<TextAsset>(dir + "meta").text), atlas = Png(dir + "atlas") };
-            byte[] b = Resources.Load<TextAsset>(dir + "mesh").bytes;
-            if (b[0] != 'V' || b[1] != 'O' || b[2] != 'X' || b[3] != '1') throw new FormatException(dir + "mesh: not a VOX1 file");
-            int n = (int)BitConverter.ToUInt32(b, 4);
+            var s = new Set { meta = JsonUtility.FromJson<Meta>(Resources.Load<TextAsset>(dir + "meta").text) };
+            byte[] b;
+            using (var z = new GZipStream(new MemoryStream(Resources.Load<TextAsset>(dir + "mesh").bytes), CompressionMode.Decompress))
+            using (var o = new MemoryStream()) { z.CopyTo(o); b = o.ToArray(); }
+            if (b[0] != 'V' || b[1] != 'O' || b[2] != 'X' || b[3] != '2') throw new FormatException(dir + "mesh: not a VOX2 file");
+            int nf = (int)BitConverter.ToUInt32(b, 4), n = nf * 4;
             float bu = BitConverter.ToSingle(b, 8);
-            int pos = 12, uv = pos + n * 6, col = uv + n * 4;
+            int pos = 12, lit = pos + n * 6, col = lit + n * 4;
             var v = new Vector3[n];
-            var t = new Vector2[n];
             var c = new Color32[n];
-            float aw = s.atlas.width * 64.0f, ah = s.atlas.height * 64.0f;
+            var t = new Vector2[n];
+            var a = new Vector4[n];
+            var corner = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
             for (int i = 0; i < n; i++)
             {
                 v[i] = new Vector3(BitConverter.ToInt16(b, pos + i * 6), BitConverter.ToInt16(b, pos + i * 6 + 2), BitConverter.ToInt16(b, pos + i * 6 + 4)) * bu;
-                t[i] = new Vector2(BitConverter.ToUInt16(b, uv + i * 4) / aw, 1.0f - BitConverter.ToUInt16(b, uv + i * 4 + 2) / ah);
-                c[i] = new Color32(b[col + i * 4], b[col + i * 4 + 1], b[col + i * 4 + 2], b[col + i * 4 + 3]);
+                c[i] = new Color32(b[lit + i * 4], b[lit + i * 4 + 1], b[lit + i * 4 + 2], b[lit + i * 4 + 3]);
+                t[i] = corner[i & 3];
+                int f = col + (i >> 2) * 4;
+                a[i] = new Vector4(b[f], b[f + 1], b[f + 2], b[f + 3]) / 255.0f;
             }
-            var tri = new int[n / 4 * 6];
+            var tri = new int[nf * 6];
             for (int q = 0, k = 0; q < n; q += 4)
             {
                 tri[k++] = q; tri[k++] = q + 1; tri[k++] = q + 2;
@@ -67,9 +76,11 @@ namespace ClashHorizon.Game
             }
             s.mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
             s.mesh.SetVertices(v);
-            s.mesh.SetUVs(0, t);
             s.mesh.SetColors(c);
+            s.mesh.SetUVs(0, t);
+            s.mesh.SetUVs(1, a);
             s.mesh.SetTriangles(tri, 0);
+            s.mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e5f);
             s.mesh.UploadMeshData(true);
             // Cloud layers: finished pictures on quads at their depth (corners BL, BR, TR, TL).
             int m = s.meta.layers.Length;
@@ -80,8 +91,7 @@ namespace ClashHorizon.Game
                 float[] k = s.meta.layers[i].corners;
                 var qv = new Vector3[4];
                 for (int j = 0; j < 4; j++) qv[j] = new Vector3(k[j * 3], k[j * 3 + 1], k[j * 3 + 2]);
-                s.quads[i] = new Mesh { vertices = qv, uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) },
-                                        colors32 = new Color32[4], triangles = new[] { 0, 1, 2, 0, 2, 3 } };
+                s.quads[i] = new Mesh { vertices = qv, uv = corner, colors32 = new Color32[4], triangles = new[] { 0, 1, 2, 0, 2, 3 } };
                 s.layers[i] = Png(dir + s.meta.layers[i].file);
             }
             return s;
@@ -111,43 +121,66 @@ namespace ClashHorizon.Game
 
         public static int VertexCount(StageTheme t) => Load(t)?.mesh.vertexCount ?? 0;
 
+        // The effects drawn the frame before light the cubes in 3D, as RenderWorld.LightArena lights the painted floors
+        // (at "Haute" quality): pools in their colour, and a soft sheen on the floors in front of them, never a mirror image.
+        const int kMaxLights = 16;
+        static readonly Vector4[] lightP = new Vector4[kMaxLights], lightC = new Vector4[kMaxLights];
+        static void SetLights(StageTheme theme, Rl.Camera2D cam)
+        {
+            int n = 0;
+            if (Settings.Current.highQuality)
+                foreach (var L in FxArt.LastLights())  // shortcut: the first 16 (they rarely pass 16), sort them if a fight does
+                {
+                    if (n == kMaxLights) break;
+                    if (L.k < 0.02f) continue;
+                    lightP[n] = new Vector4(L.at.x / 100.0f, 0.0f, -L.at.y / 100.0f, L.r / 100.0f);
+                    lightC[n++] = new Vector4(L.c.r / 255.0f, L.c.g / 255.0f, L.c.b / 255.0f, L.k);
+                }
+            mat.SetVectorArray("_LightP", lightP);  // always 16 long: the first set fixes the array's size
+            mat.SetVectorArray("_LightC", lightC);
+            mat.SetFloat("_NL", n);
+            mat.SetFloat("_Gain", StageArt.LightGain(theme));
+        }
+
         // Instead of the backdrop's platforms: the whole set, after the sky, before the fight.
         public static void Draw(StageTheme theme, Rl.Camera2D cam)
         {
             var s = Load(theme);
             if (s == null) return;
             if (mat == null) mat = new Material(Resources.Load<Shader>("VoxelSet"));
-            if (rt == null)
+            var prev = RenderTexture.active;
+            int w = prev != null ? prev.width : Screen.width, h = prev != null ? prev.height : Screen.height;
+            if (rt == null || rt.width != w || rt.height != h)
             {
-                rt = new RenderTexture(kW, kH, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Point };
-                outline = new RenderTexture(kW, kH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Point };
+                if (rt != null) rt.Release();
+                // shortcut: no MSAA past 2560 px wide (SSAA or a 4K screen already smooths the edges), memory over polish.
+                rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
+                     { antiAliasing = w > 2560 ? 1 : 4, filterMode = FilterMode.Bilinear };
             }
             var md = s.meta;
             ColorUtility.TryParseHtmlString(md.fog, out Color fog);
             mat.SetMatrix("_VP", GL.GetGPUProjectionMatrix(Projection(cam, md.dist, md.eye), true));
             mat.SetVector("_Fog", new Vector4(fog.r, fog.g, fog.b, 1));  // a vector: no gamma conversion
-            mat.SetFloat("_Expo", md.expo); mat.SetFloat("_Step", md.step); mat.SetFloat("_FogK", md.fogk);
-            mat.SetFloat("_D0", md.d0); mat.SetFloat("_OLine", md.oline);
-            var prev = RenderTexture.active;
+            mat.SetFloat("_Expo", md.expo); mat.SetFloat("_FogK", md.fogk); mat.SetFloat("_D0", md.d0); mat.SetFloat("_Edge", md.edge);
+            mat.SetVector("_Eye", new Vector4(cam.target.x / 100.0f, -md.dist, -cam.target.y / 100.0f + md.eye, 0));
+            SetLights(theme, cam);
             GL.PushMatrix();
             RenderTexture.active = rt;
             GL.Clear(true, true, new Color(0, 0, 0, 0));
-            mat.SetFloat("_Layer", 0);
-            mat.mainTexture = s.atlas;
             mat.SetPass(0);
             Graphics.DrawMeshNow(s.mesh, Matrix4x4.identity);
-            mat.SetFloat("_Layer", 1);
-            for (int i = 0; i < s.quads.Length; i++)
+            for (int i = s.quads.Length - 1; i >= 0; i--)  // far to near, over the cubes' depth
             {
                 mat.mainTexture = s.layers[i];
-                mat.SetPass(0);
+                mat.SetPass(1);
                 Graphics.DrawMeshNow(s.quads[i], Matrix4x4.identity);
             }
-            Graphics.Blit(rt, outline, mat, 1);
             RenderTexture.active = prev;
             GL.PopMatrix();
             Rl.Rebind();  // its bound material changed under it
-            Rl.DrawTexturePro(outline, new UnityEngine.Rect(0, 0, kW, kH), new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), Rl.WHITE);
+            Rl.BeginBlendMode(Rl.Blend.Premul);  // the set is premultiplied: smooth cloud edges over the sky
+            Rl.DrawTexturePro(rt, new UnityEngine.Rect(0, 0, w, h), new UnityEngine.Rect(0, 0, Rl.kScreenW, Rl.kScreenH), Rl.WHITE);
+            Rl.BeginBlendMode(Rl.Blend.Frame);
         }
     }
 }
