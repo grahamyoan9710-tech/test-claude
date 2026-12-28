@@ -1,15 +1,19 @@
 """Fuyuri's moves, from the PixelLab takes: python3 moveclips.py [MOVE ...]   (reads pxa/h02/<take>, writes pxa/h02/<move>)
 
+Bare hands: 256 x 256, soles on row 243. Glaive (w0_...): 320 x 320, the same picture with PAD more pixels on top and on
+the right for the blade, soles on row 307.
+
 Each move names the drawings kept, one per pose of movekeys.py. PixelLab closes her fists, and aikido strikes with an
 open hand: on the hit frames the fist is replaced by the open hand below, turned to follow her forearm.
 """
+import json
 import os
 import sys
 
 import numpy as np
 from PIL import Image
 
-from heldweapon import big, fist, outlined, over, sampled
+from heldweapon import big, fist, glaive, outlined, over, sampled
 from weaponclips import FLOOR, PXA, body
 
 SKIN = np.array([(251, 219, 180), (246, 186, 158), (240, 148, 134), (232, 116, 104), (170, 80, 82), (112, 50, 66)])
@@ -30,6 +34,28 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
              ("jab2_b1", 11), ("jab2_b1", 12), ("jab2_b1", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
+PAD = 64
+# Glaive: (take, drawing, rear fist, front fist[, options]). angle: where the blade points, else from fist to fist; at:
+# the front fist on the shaft; up: the edge leads upwards; head: the shaft passes behind her head; hidden: PixelLab hid
+# this fist (0 rear, 1 front), it is drawn again; swing: the
+# tassel drags behind the blade, in degrees; blot: a box of stray pixels to erase.
+GLAIVE = {
+    "w0_jab": [("w0_wind_a1", 7, (88, 176), (143, 169)), ("w0_wind_a1", 9, (105, 175), (158, 164)),
+               ("w0_jab_a1", 9, (155, 161), (200, 158), dict(swing=-40)), ("w0_jab_a1", 10, (157, 163), (203, 160), dict(swing=-18)),
+               ("w0_jab_a1", 11, (131, 165), (177, 164), dict(swing=14)), ("w0_jab_a1", 12, (118, 165), (163, 173)),
+               ("w0_jab_a1", 13, (110, 165), (155, 182))],
+    "w0_jab2": [("w0_wind_a1", 10, (141, 151), (97, 119), dict(head=1, swing=25)), ("w0_wind_a1", 12, (131, 151), (80, 123), dict(head=1, swing=10)),
+                ("w0_jab2_a1", 3, (174, 189), (185, 160), dict(at=-34, swing=-60)), ("w0_jab2_a1", 10, (178, 186), (179, 177), dict(angle=-10, swing=-100)),
+                ("w0_jab2_a1", 11, (163, 180), (170, 184), dict(angle=-15, swing=-25)), ("w0_jab2_a1", 12, (123, 168), (161, 181), dict(at=-32)),
+                ("w0_jab2_a1", 13, (110, 165), (155, 183))],
+    "w0_jab3": [("w0_jab3_b1", 7, (137, 155), (150, 153), dict(angle=270, at=-20)), ("w0_jab3_b1", 0, (137, 155), (150, 153), dict(angle=195, at=-20)),
+                ("w0_jab3_b1", 7, (137, 155), (150, 153), dict(angle=80, at=-20)),
+                ("w0_jab3_b1", 8, (105, 186), (149, 197), dict(up=1, hidden=1, blot=(78, 104, 95, 124))),
+                ("w0_jab3_b1", 2, (153, 176), (194, 149), dict(up=1, swing=-30)), ("w0_jab3_b1", 10, (150, 168), (188, 133), dict(up=1, swing=-12)),
+                ("w0_jab3_b1", 11, (135, 167), (177, 150), dict(up=1, swing=15)), ("w0_jab3_b1", 12, (120, 165), (162, 169), dict(up=1)),
+                ("w0_jab3_b1", 13, (110, 165), (155, 183))],
+}
+STAMPS = ("w0_jab_a1", 12, (118, 165)), ("w0_jab2_a1", 12, (161, 181))   # a clean near fist, a clean far fist
 FISTS = {  # a round stump: the fist of the same pose in the other take, and where it is
     ("jab_b2", 8): ("jab_b1", 8, (109, 178)), ("jab_b2", 9): ("jab_b1", 9, (112, 183)),
     ("jab_b2", 10): ("jab_b1", 10, (107, 184)), ("jab_b2", 11): ("jab_b1", 11, (114, 178)),
@@ -66,12 +92,41 @@ def frame(take, i, wrist=None, angle=0, where=""):
     return b.astype(np.uint8)
 
 
+def armed(take, i, rear, front, o={}):
+    b, _ = body(take, i)
+    if "blot" in o:
+        x0, y0, x1, y1 = o["blot"]
+        b[y0:y1, x0:x1] = 0
+    fists = []
+    for k, p in enumerate((rear, front)):
+        if o.get("hidden") == k:
+            t, j, q = STAMPS[k]
+            p, b0 = np.subtract(p, q), fist(body(t, j)[0], q)
+            fists.append(np.roll(b0, (p[1], p[0]), (0, 1)))
+        else:
+            fists.append(fist(b, p, 9))
+    d = np.subtract(front, rear)
+    wide = lambda a: np.pad(a, ((PAD, 0), (0, PAD), (0, 0)))
+    g = glaive(o.get("angle", np.degrees(np.arctan2(-d[1], d[0]))), np.add(front, (0, PAD)), o.get("at", min(np.hypot(*d) - 77, -18)),
+               256 + PAD, flip="up" in o, swing=o.get("swing", 0))
+    out = over(g, wide(b))
+    if "head" in o:
+        nose = next(j for j in json.load(open(f"{PXA}/skel/{take.rsplit('_', 1)[0]}.json"))["frames"][i] if j["label"] == "NOSE")
+        y, x = np.mgrid[:256, :256]
+        head = np.hypot((x - nose["x"] * 256 + 7) / 23, (y - nose["y"] * 256 + 13) / 25) < 1
+        out = over(wide(np.where(head[:, :, None], b, 0)), out)
+    for f in fists[::-1]:
+        out = over(wide(f), out)
+    return out.astype(np.uint8)
+
+
 if __name__ == "__main__":
-    for m in sys.argv[1:] or MOVES:
+    for m in sys.argv[1:] or [*MOVES, *GLAIVE]:
+        make, specs = (armed, GLAIVE[m]) if m in GLAIVE else (frame, MOVES[m])
         os.makedirs(os.path.join(PXA, m), exist_ok=True)
-        for n, spec in enumerate(MOVES[m]):
-            f = frame(*spec)
+        for n, spec in enumerate(specs):
+            f = make(*spec)
             y, x = np.nonzero(f[:, :, 3])
-            assert y.max() == FLOOR and y.min() > 0 and 0 < x.min() and x.max() < 255, (m, n)
+            assert y.max() == FLOOR + (PAD if m in GLAIVE else 0) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
             Image.fromarray(f).save(os.path.join(PXA, m, f"f_{n:02d}.png"))
-        print(m, len(MOVES[m]))
+        print(m, len(specs))
