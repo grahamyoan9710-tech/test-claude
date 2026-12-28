@@ -31,7 +31,7 @@ namespace ClashHorizon.Game
         internal static float Ease(float x) { x = 1.0f - Clampf(x, 0.0f, 1.0f); return 1.0f - x * x * x; }
 
         // Frames until the match lands it, falling as Match.UpdateItems does; a large number with no platform under it.
-        internal static int FramesToLand(Match m, WeaponItem it, out float floor)
+        public static int FramesToLand(Match m, WeaponItem it, out float floor)
         {
             floor = float.MaxValue;
             foreach (var p in m.platforms)
@@ -102,6 +102,7 @@ namespace ClashHorizon.Game
                         d.gone = 0;
                         fx.Fire("pfx_drop_take", d.at + new Vec2(17.0f, -63.0f), kPx * 0.76f, Roster.All()[key / 2], false);  // smaller than drawn: it must not hide the fighter
                         fx.Shake(5.0f);
+                        fx.Unname(Roster.All()[key / 2].weapons[key & 1].name);
                     }
                 }
                 if (d.gone < 0 || d.gone > 16) dead.Add(key);
@@ -121,7 +122,7 @@ namespace ClashHorizon.Game
             string name = Roster.All()[key / 2].id + ((key & 1) != 0 ? "_icon_b" : "_icon_a");
             if (!StageArt.PictureSize(name, out float w, out float h) || w <= 0.0f || h <= 0.0f) return;
             bool blade = HasBlade(key);
-            float k = length / MathF.Sqrt(w * w + h * h), a = blade ? lean - MathF.Atan2(0.86f * w, h) : 0.0f, c = MathF.Cos(a), s = MathF.Sin(a);
+            float k = length * (blade ? 1.0f : 0.75f) / MathF.Sqrt(w * w + h * h), a = blade ? lean - MathF.Atan2(0.86f * w, h) : 0.0f, c = MathF.Cos(a), s = MathF.Sin(a);
             Vector2 P(float x, float y)
             {
                 float lx = (x - (blade ? 0.03f : 0.5f) * w) * k, ly = (y - 0.985f * h) * k;
@@ -215,7 +216,7 @@ namespace ClashHorizon.Game
                 if (f != null && near > 0.0f && MathF.Abs(f.pos.x - d.at.x) < 90.0f) y = Lerpf(y, Minf(y, Render.TagTop(m, f.id) - 4.0f), near);  // over the « J1 »
                 Vector2 foot = Rl.GetWorldToScreen2D(new Vector2(d.at.x + 12.0f, y), cam);
                 float s = 1.25f * Clampf(cam.zoom, 0.72f, 1.0f) * (0.8f + 0.2f * Ease((d.land - 16) / 8.0f));
-                foot = new Vector2(Clampf(foot.x, 150.0f * s, Rl.kScreenW - 150.0f * s), Maxf(foot.y + 3.0f * MathF.Sin(m.frame * 0.09f), 125.0f * s));
+                foot = new Vector2(Clampf(foot.x, 150.0f * s, Rl.kScreenW - 150.0f * s), Maxf(foot.y + 3.0f * MathF.Sin(m.frame * 0.09f), (45.0f + 80.0f * near) * s));
                 Rl.PushMatrix(Matrix4x4.TRS(new Vector3(foot.x, foot.y, 0.0f), Quaternion.identity, new Vector3(s, s, 1.0f)));
                 var def = Roster.All()[key / 2];
                 if (BeginFaded(left * Ease((d.land - 16) / 8.0f)))
@@ -255,8 +256,9 @@ namespace ClashHorizon.Game
         static (Color32 main, Color32 pale) FireColors(CharacterDef d)
         {
             if (d.hero == Hero.H01) return (new Color32(232, 28, 40, 255), new Color32(255, 196, 96, 255));
+            if (d.id == "h02") return (new Color32(4, 226, 132, 255), new Color32(168, 255, 216, 255));  // the jade of her own effects (FxH02)
             Color.RGBToHSV(AuraColor(d.hero), out float h, out _, out _);
-            return (Color.HSVToRGB(h, 0.95f, 0.95f), Color.HSVToRGB(h, 0.42f, 1.0f));
+            return (Color.HSVToRGB(h, 0.97f, 0.92f), Color.HSVToRGB(h, 0.35f, 1.0f));
         }
 
         public static void BeginFire(CharacterDef d)

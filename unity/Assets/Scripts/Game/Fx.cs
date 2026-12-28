@@ -100,6 +100,7 @@ namespace ClashHorizon.Game
         }
 
         internal void Shake(float px) => shake = Maxf(shake, px);
+        internal void Unname(string weapon) => texts.RemoveAll(t => t.text == weapon && t.t <= 1);  // just taken: its plate is still there, naming it
 
         internal bool MoveFx(Match m, int who, string name, Vec2 at, float size = 1.0f)
         {
