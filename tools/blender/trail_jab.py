@@ -10,7 +10,7 @@ import numpy as np
 # frames; the first frames stop at the impact blade, while that sprite frame shows.
 JABS = {
     'jab': ((200, 301), [((226.3, 168.0), (206.3, 87.9)), ((283.3, 235.1), (359.2, 267.3)), ((267.0, 236.5), (336.0, 282.0))], 4, 17),  # end: hands halfway back, all the way hooks the trail
-    'jab2': ((200, 301), [((238.5, 240.4), (299.8, 295.6)), ((268.2, 183.7), (343.5, 150.1)), ((264.2, 153.9), (307.9, 83.9))], 4, 17),
+    'jab2': ((200, 301), [((253.5, 213.5), (335.9, 210.6)), ((268.2, 183.7), (343.5, 150.1)), ((264.2, 153.9), (307.9, 83.9))], 4, 17),  # from the frame before the impact: the wind-up is too low, it straightens the arc
     'jab3': ((128, 243), [((122.7, 82.5), (92.2, 7.0)), ((186.7, 142.4), (268.1, 139.6)), ((170.4, 186.5), (245.5, 218.0))], 3, 17),
 }
 K = 170 / 156  # fx px per sprite px (sheets.txt: an fx pixel is height/170, her sprites' height/156)
