@@ -13,7 +13,7 @@ Shader "Hidden/ClashHorizon/VoxelSet"
     sampler2D _MainTex;
     float4x4 _VP;
     float4 _Fog;
-    float _Expo, _FogK, _D0, _Edge;
+    float _Expo, _FogK, _D0, _Edge, _Unit;  // _Unit: BU per snorm16 unit of a vertex position
     float4 _Eye;           // the camera (BU)
     float4 _LightP[16];    // the effects' lights: position (BU, on the fight plane), core radius
     float4 _LightC[16];    // sRGB colour, strength
@@ -33,18 +33,20 @@ Shader "Hidden/ClashHorizon/VoxelSet"
             #pragma fragment frag
             #pragma target 3.0
 
-            struct appdata { float3 pos : POSITION; float4 col : COLOR; float2 uv : TEXCOORD0; float4 alb : TEXCOORD1; };
+            struct appdata { float4 pos : POSITION; float4 col : COLOR; float4 alb : TEXCOORD0; };  // snorm16 cubes + corner
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 light : TEXCOORD1; float4 alb : TEXCOORD2; float d : TEXCOORD3; float3 wp : TEXCOORD4; };
 
             v2f vert(appdata v)
             {
                 v2f o;
-                o.pos = mul(_VP, float4(v.pos, 1));
+                float3 p = v.pos.xyz * _Unit;
+                float k = round(v.pos.w * 32767);  // the face's corner, 0..3 in uv order
+                o.pos = mul(_VP, float4(p, 1));
                 o.d = o.pos.w;  // the projection keeps the view depth (BU) in w
-                o.uv = v.uv;  // the face's corner: 0..1 across the cube face
+                o.uv = float2(step(0.5, k) * step(k, 2.5), step(1.5, k));  // 0..1 across the cube face
                 o.light = v.col.rgb * v.col.rgb * 8;  // stored as sqrt(light / 8)
                 o.alb = v.alb;  // sRGB colour, glow in alpha
-                o.wp = v.pos;
+                o.wp = p;
                 return o;
             }
 

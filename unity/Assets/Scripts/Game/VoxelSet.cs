@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace ClashHorizon.Game
 {
     // A map built in small cubes (tools/blender/maps, Resources/Stages/<key>): drawn in 3D behind the fight at the fight
-    // target's own resolution with MSAA, so the cubes stay smooth and still when the camera moves or shakes. The camera
+    // target's own resolution (no pixel grid to crawl), so the cubes stay smooth and still when the camera moves or shakes. The camera
     // is level with its lens shifted down, so the fight plane (depth 0) lands exactly where the 2D fight camera puts the
     // world: the floors under the fighters' feet, the walls they bounce off. Blender units: x right, y depth, z up;
     // 1 BU = 100 world units.
@@ -17,7 +17,9 @@ namespace ClashHorizon.Game
     {
         [Serializable] class Layer { public string file; public float[] corners; }
         [Serializable] class Meta { public float dist, eye, expo, fogk, d0, edge; public string fog; public Layer[] layers; }
-        sealed class Set { public Meta meta; public Mesh mesh; public Mesh[] quads; public Texture2D[] layers; }
+        sealed class Set { public Meta meta; public Mesh mesh; public float unit; public Mesh[] quads; public Texture2D[] layers; }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct Vertex { public short x, y, z, corner; public Color32 light, alb; }
 
         static readonly Dictionary<StageTheme, Set> sets = new Dictionary<StageTheme, Set>();
         static Material mat;
@@ -55,18 +57,19 @@ namespace ClashHorizon.Game
             int nf = (int)BitConverter.ToUInt32(b, 4), n = nf * 4;
             float bu = BitConverter.ToSingle(b, 8);
             int pos = 12, lit = pos + n * 6, col = lit + n * 4;
-            var v = new Vector3[n];
-            var c = new Color32[n];
-            var t = new Vector2[n];
-            var a = new Vector4[n];
-            var corner = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            // 16 bytes a vertex (a fill-rate and bandwidth budget for integrated GPUs): the position in cubes as snorm16
+            // with the face corner (0..3) in w, the light and the face's colour as rgba8.
+            var vb = new Vertex[n];
             for (int i = 0; i < n; i++)
             {
-                v[i] = new Vector3(BitConverter.ToInt16(b, pos + i * 6), BitConverter.ToInt16(b, pos + i * 6 + 2), BitConverter.ToInt16(b, pos + i * 6 + 4)) * bu;
-                c[i] = new Color32(b[lit + i * 4], b[lit + i * 4 + 1], b[lit + i * 4 + 2], b[lit + i * 4 + 3]);
-                t[i] = corner[i & 3];
                 int f = col + (i >> 2) * 4;
-                a[i] = new Vector4(b[f], b[f + 1], b[f + 2], b[f + 3]) / 255.0f;
+                vb[i] = new Vertex
+                {
+                    x = BitConverter.ToInt16(b, pos + i * 6), y = BitConverter.ToInt16(b, pos + i * 6 + 2), z = BitConverter.ToInt16(b, pos + i * 6 + 4),
+                    corner = (short)(i & 3),
+                    light = new Color32(b[lit + i * 4], b[lit + i * 4 + 1], b[lit + i * 4 + 2], b[lit + i * 4 + 3]),
+                    alb = new Color32(b[f], b[f + 1], b[f + 2], b[f + 3]),
+                };
             }
             var tri = new int[nf * 6];
             for (int q = 0, k = 0; q < n; q += 4)
@@ -74,14 +77,19 @@ namespace ClashHorizon.Game
                 tri[k++] = q; tri[k++] = q + 1; tri[k++] = q + 2;
                 tri[k++] = q; tri[k++] = q + 2; tri[k++] = q + 3;
             }
-            s.mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
-            s.mesh.SetVertices(v);
-            s.mesh.SetColors(c);
-            s.mesh.SetUVs(0, t);
-            s.mesh.SetUVs(1, a);
-            s.mesh.SetTriangles(tri, 0);
-            s.mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e5f);
+            const MeshUpdateFlags keep = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
+            s.mesh = new Mesh();
+            s.mesh.SetVertexBufferParams(n, new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.SNorm16, 4),
+                                         new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+                                         new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.UNorm8, 4));
+            s.mesh.SetVertexBufferData(vb, 0, 0, n, 0, keep);
+            s.mesh.SetIndexBufferParams(tri.Length, IndexFormat.UInt32);
+            s.mesh.SetIndexBufferData(tri, 0, 0, tri.Length, keep);
+            s.mesh.SetSubMesh(0, new SubMeshDescriptor(0, tri.Length), keep);
+            s.mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2.0f);  // snorm space; drawn unculled by DrawMeshNow anyway
             s.mesh.UploadMeshData(true);
+            s.unit = bu * 32767.0f;
+            var corner = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
             // Cloud layers: finished pictures on quads at their depth (corners BL, BR, TR, TL).
             int m = s.meta.layers.Length;
             s.quads = new Mesh[m];
@@ -153,15 +161,15 @@ namespace ClashHorizon.Game
             if (rt == null || rt.width != w || rt.height != h)
             {
                 if (rt != null) rt.Release();
-                // shortcut: no MSAA past 2560 px wide (SSAA or a 4K screen already smooths the edges), memory over polish.
-                rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
-                     { antiAliasing = w > 2560 ? 1 : 4, filterMode = FilterMode.Bilinear };
+                // no MSAA: the fight's own FXAA or SSAA (Graphismes) smooths these edges with the rest, at no extra cost
+                rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear };
             }
             var md = s.meta;
             ColorUtility.TryParseHtmlString(md.fog, out Color fog);
             mat.SetMatrix("_VP", GL.GetGPUProjectionMatrix(Projection(cam, md.dist, md.eye), true));
             mat.SetVector("_Fog", new Vector4(fog.r, fog.g, fog.b, 1));  // a vector: no gamma conversion
             mat.SetFloat("_Expo", md.expo); mat.SetFloat("_FogK", md.fogk); mat.SetFloat("_D0", md.d0); mat.SetFloat("_Edge", md.edge);
+            mat.SetFloat("_Unit", s.unit);
             mat.SetVector("_Eye", new Vector4(cam.target.x / 100.0f, -md.dist, -cam.target.y / 100.0f + md.eye, 0));
             SetLights(theme, cam);
             GL.PushMatrix();

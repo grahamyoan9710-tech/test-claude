@@ -63,6 +63,9 @@ def write_mesh(path, parts):
     (sqrt(light / 8)); per face rgba8 colour (sRGB) with the glow in alpha."""
     P = np.concatenate([p[0] for p in parts]); L = np.concatenate([p[1] for p in parts])
     C = np.concatenate([p[2] for p in parts]); G = np.concatenate([p[3] for p in parts])
+    order = np.argsort(P[:, 1].reshape(-1, 4).mean(1), kind="stable")   # near faces first: the depth test skips what they hide
+    vo = (order[:, None] * 4 + np.arange(4)).ravel()
+    P, L, C, G = P[vo], L[vo], C[order], G[order]
     u = voxset.B
     pi = np.round(P / u)
     assert np.abs(pi * u - P).max() < 1e-6 and np.abs(pi).max() < 32767, "vertices off the cube lattice"
@@ -113,6 +116,48 @@ def sky(path, W=1920, H=1080):
     Image.fromarray(np.round(np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
 
 
+def haze_below(png):
+    """Under the horizon's cloud banks the eye looks down past every cloud into the painted sky, which leaves flat holes
+    with straight edges between the nearer clouds. Fill it in this farthest layer instead: an opaque haze continuing the
+    banks' lowest colour downwards, darkening slowly, behind the clouds (so it follows the 3D horizon as the camera moves)."""
+    im = np.asarray(Image.open(png)).astype(np.float64) / 255
+    a = im[:, :, 3]
+    H, W = a.shape
+    rows = np.flatnonzero((a > 0.99).mean(1) > 0.02)            # rows the banks really cover
+    r0 = int(np.percentile(rows, 90))                             # the banks' bottom
+    band = im[r0 - 12:r0][a[r0 - 12:r0] > 0.99][:, :3]
+    top = np.median(band, 0)
+    deep = top * 0.55 + np.array([0.07, 0.04, 0.2]) * 0.45
+    t = np.clip((np.arange(H) - r0 + 6) / (H - r0), 0, 1)[:, None] ** 0.8
+    fill = (top * (1 - t) + deep * t)[:, None, :]                # (H, 1, 3)
+    rng = np.random.default_rng(3)                                # faint long streaks, as a far cloud sea
+    streak = np.asarray(Image.fromarray(rng.normal(0, 1, (max(H // 10, 2), max(W // 80, 2))).astype(np.float32)).resize((W, H), Image.BICUBIC))
+    fill = fill * (1 + 0.05 * np.clip(streak, -2, 2))[..., None]
+    k = np.clip((np.arange(H) - (r0 - 30)) / 48, 0, 1)[:, None]   # it fades in softly from behind the banks: no hard line
+    out = im.copy()
+    out[:, :, :3] = im[:, :, :3] + (1 - a[..., None]) * fill * k[..., None]
+    out[:, :, 3] = a + (1 - a) * k
+    Image.fromarray(np.round(np.clip(out, 0, 1) * 255).astype(np.uint8)).save(png)
+
+
+def trim(png, L, pad=4):
+    """Crops a cloud layer to its clouds (most of each picture is empty air the game would still blend over the frame)
+    and moves the quad's corners (BL, BR, TR, TL) to match."""
+    im = Image.open(png)
+    a = np.asarray(im)[:, :, 3]
+    rows, cols = np.flatnonzero(a.any(1)), np.flatnonzero(a.any(0))
+    H, W = a.shape
+    r0, r1 = max(rows[0] - pad, 0), min(rows[-1] + 1 + pad, H)
+    c0, c1 = max(cols[0] - pad, 0), min(cols[-1] + 1 + pad, W)
+    im.crop((c0, r0, c1, r1)).save(png)
+    k = L["corners"]
+    xl, xr, y, zb, zt = k[0], k[3], k[1], k[2], k[8]
+    x = lambda u: xl + (xr - xl) * u
+    z = lambda v: zb + (zt - zb) * v
+    u0, u1, vb, vt = c0 / W, c1 / W, 1 - r1 / H, 1 - r0 / H
+    L["corners"] = [x(u0), y, z(vb), x(u1), y, z(vb), x(u1), y, z(vt), x(u0), y, z(vt)]
+
+
 def main(wdir, udir, sky_png):
     os.makedirs(wdir, exist_ok=True); os.makedirs(udir, exist_ok=True)
     groups = voxset.build_lunaire()
@@ -136,7 +181,11 @@ def main(wdir, udir, sky_png):
     for L in layers:   # each cloud layer drawn alone from the reference eye, onto its quad
         subprocess.run(["node", f"{here}/vox_view.js", "layer", f"{wdir}/{L['file']}.vox", f"{udir}/meta.json",
                         L["file"], f"{udir}/{L['file']}.png"], check=True)
+        if L is layers[-1]:
+            haze_below(f"{udir}/{L['file']}.png")
+        trim(f"{udir}/{L['file']}.png", L)
         os.replace(f"{udir}/{L['file']}.png", f"{udir}/{L['file']}.bytes")   # PNG bytes: the game decodes them
+    json.dump(meta, open(f"{udir}/meta.json", "w"), indent=1)   # with the trimmed corners
     sky(sky_png)
     print("ok", n, "faces,", os.path.getsize(f"{udir}/mesh.bytes") // 1024, "KB mesh")
 
