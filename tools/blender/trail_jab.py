@@ -9,6 +9,8 @@ import numpy as np
 # (anchor, keys, impact fx frames, frames): keys = blade (guard, tip) in sprite px, y down, on the wind-up, impact and end
 # frames; the first frames stop at the impact blade, while that sprite frame shows.
 JABS = {
+    'jab': ((200, 301), [((226.3, 168.0), (206.3, 87.9)), ((283.3, 235.1), (359.2, 267.3)), ((267.0, 236.5), (336.0, 282.0))], 4, 17),  # end: hands halfway back, all the way hooks the trail
+    'jab2': ((200, 301), [((238.5, 240.4), (299.8, 295.6)), ((268.2, 183.7), (343.5, 150.1)), ((264.2, 153.9), (307.9, 83.9))], 4, 17),
     'jab3': ((128, 243), [((122.7, 82.5), (92.2, 7.0)), ((186.7, 142.4), (268.1, 139.6)), ((170.4, 186.5), (245.5, 218.0))], 3, 17),
 }
 K = 170 / 156  # fx px per sprite px (sheets.txt: an fx pixel is height/170, her sprites' height/156)
@@ -18,13 +20,17 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 name, out = argv[0], os.path.abspath(argv[1])
 (ax, ay), keys, IMP, NF = JABS[name]
 ang = [math.atan2(t[1] - h[1], t[0] - h[0]) for h, t in keys]
-for i in (1, 2):
-    while ang[i] < ang[i - 1]: ang[i] += 2 * math.pi  # the blade always falls forward
+for i in (1, 2): ang[i] = ang[i - 1] + math.remainder(ang[i] - ang[i - 1], 2 * math.pi)  # the short way: jab 2 rises
 row = [(h[0], h[1], a, math.dist(h, t)) for (h, t), a in zip(keys, ang)]
 U = (ang[1] - ang[0]) / (ang[2] - ang[0])  # the impact's place along the arc
 
 
 def pose(u):  # the parabola through the three keys: no kink at the impact
+    if U > 0.85:  # too close to the end: the parabola overshoots the reach, so the hands ease out to the impact, then back
+        k, e = (0, math.sin(math.pi / 2 * u / U)) if u < U else (1, 1 - math.cos(math.pi / 2 * (u - U) / (1 - U)))
+        q = [a + (b - a) * e for a, b in zip(row[k], row[k + 1])]
+        q[2] = ang[0] + (ang[2] - ang[0]) * u
+        return q
     w = ((u - U) * (u - 1) / U, u * (u - 1) / (U * (U - 1)), u * (u - U) / (1 - U))
     return [sum(w[k] * row[k][j] for k in range(3)) for j in range(4)]
 
