@@ -29,7 +29,7 @@ KIND, CRIT = VAR.split('_')[0].rstrip('123'), VAR.endswith('crit')
 S, NF = P['S'], P['nf']
 PXU = 150      # sheet px per fighter height; the game scales by height / PXU
 UNIT = 150.0   # px of her 256 / 320 canvas per fighter height
-W = H = int((3.0 if KIND == 'trail' else 3.6 * S) * PXU) // 2 * 2  # render canvas; the sheet is cropped to what is used
+W = H = int((3.0 if KIND == 'trail' else 3.8 * S) * PXU) // 2 * 2  # render canvas; the sheet is cropped to what is used
 OUT = os.path.splitext(SHEET)[0] + '_tmp'
 os.makedirs(OUT, exist_ok=True)
 rng = random.Random(P['seed'])
@@ -40,6 +40,8 @@ CRIM = (1.0, 0.07, 0.03)
 DEEP = (0.24, 0.005, 0.01)
 GOLD = (1.0, 0.55, 0.12)
 RIM = GOLD if CRIT else PINK
+PLUM = (0.012, 0.0, 0.012)  # the inside of a cut, once the white has burnt out
+VIOLET = (0.11, 0.008, 0.36)   # the inlay of her blade
 
 OX, OZ = (-0.45, -0.72) if KIND == 'trail' else (0, 0)  # origin on the picture: her feet are low, the blade reaches far
 
@@ -125,6 +127,15 @@ class G:
         return s.m
 
 
+def flow(g, along, across, seed):
+    """The dark inside of a blade cut: plum, with fine red, violet and white-hot streaks along the swing."""
+    a = g.noise(g.op('MULTIPLY', along, 0.9), across, 1.0, 1.5, 0.5, seed)
+    b = g.noise(g.op('MULTIPLY', along, 0.7), across, 0.8, 1.5, 0.5, seed + 31.0)
+    col = g.mixc(g.op('GREATER_THAN', b, 0.585), PLUM, VIOLET)
+    col = g.mixc(g.op('GREATER_THAN', a, 0.605), col, CRIM)
+    return g.mixc(g.op('GREATER_THAN', a, 0.665), col, (1.0, 0.62, 0.40))
+
+
 def ribbon_mat(name, seed):
     """u along the ribbon (0 tail .. 1 head), v across (0 inner .. 1 outer = leading, white-hot edge).
     head: drawn up to u<head; ero: eaten from the tail with ragged streak noise; cool: white-hot -> crimson;
@@ -143,18 +154,20 @@ def ribbon_mat(name, seed):
     hot = g.op('ADD', g.op('MULTIPLY', v, 0.56), g.op('MULTIPLY', n, 0.30))
     hot = g.op('ADD', hot, g.op('MULTIPLY', g.op('GREATER_THAN', u, g.op('SUBTRACT', head, 0.10)), 0.12))
     col = g.bands(hot, [(0.0, DEEP), (0.36, CRIM), (0.58, PINK), (0.68, WHITE)])
-    colc = g.bands(hot, [(0.0, (0.07, 0.0, 0.01)), (0.42, DEEP), (0.62, CRIM)])
+    vn = g.op('ADD', v, g.op('MULTIPLY', g.op('SUBTRACT', n, 0.5), 0.10))
+    colc = g.mixc(g.op('GREATER_THAN', vn, 0.86), flow(g, g.op('SUBTRACT', g.op('MULTIPLY', u, 2.0), scroll), g.op('MULTIPLY', v, 15.0), seed + 3.0), CRIM)
+    colc = g.mixc(g.op('GREATER_THAN', vn, 0.92), colc, (1.0, 0.86, 0.74))
     col = g.mixc(cool, col, colc)
     col = g.mixc(ink, col, (0.0, 0.0, 0.0))
     k = g.op('ADD', 1.3, g.op('MULTIPLY', hot, 3.0))
-    k = g.op('MULTIPLY', k, g.op('SUBTRACT', 1.0, g.op('MULTIPLY', cool, 0.7)))
+    k = g.op('ADD', g.op('MULTIPLY', k, g.op('SUBTRACT', 1.0, cool)), g.op('MULTIPLY', cool, g.op('ADD', 1.7, g.op('MULTIPLY', g.op('GREATER_THAN', vn, 0.92), 2.2))))
     k = g.op('MULTIPLY', k, g.op('SUBTRACT', 1.0, ink))
     return g.out(col, k, alpha)
 
 
 def cel_mat(name, stops, seed=0.0):
     """Bands that follow the outline of the shape. UV.x: 0 in the middle .. 1 on the outline, UV.y: 0 .. 1 along a cut.
-    head: drawn up to it; inner: hollowed from the middle, ragged; gash: the middle turns to black ink; cool: -> crimson."""
+    head: drawn up to it; inner: hollowed from the middle, ragged; gash: the middle turns dark, with streaks; cool: -> crimson."""
     g = G(name)
     tc = g.N.new('ShaderNodeTexCoord')
     sp = g.N.new('ShaderNodeSeparateXYZ'); g.L.new(tc.outputs['UV'], sp.inputs[0])
@@ -166,7 +179,7 @@ def cel_mat(name, stops, seed=0.0):
     alpha = g.op('MULTIPLY', g.op('LESS_THAN', u, head), g.op('GREATER_THAN', g.op('ADD', r, g.op('MULTIPLY', n, 0.6)), inner))
     col = g.mixc(cool, g.bands(rn, stops), CRIM)
     dark = g.op('MULTIPLY', gash, g.op('LESS_THAN', rn, 0.66))
-    col = g.mixc(dark, col, (0.0, 0.0, 0.0))
+    col = g.mixc(dark, col, flow(g, ob.outputs[0], g.op('MULTIPLY', ob.outputs[2], 62.0), seed + 5.0))
     k = g.op('MULTIPLY', g.op('ADD', 1.5, g.op('MULTIPLY', g.op('SUBTRACT', 1.0, r, True), 2.6)), g.op('SUBTRACT', 1.0, g.op('MULTIPLY', cool, 0.4)))
     return g.out(col, k, g.op('MULTIPLY', alpha, g.op('MINIMUM', op, 1.0)))
 
@@ -292,7 +305,10 @@ def glaive_at(move, i):
 FEET = np.array([128.0, moveclips.FLOOR + moveclips.PAD])
 
 
-def swept(name, keys, w, seed, taper=1.0):
+LEFT = []  # thin slivers that a sweep leaves behind: (mesh, centre, angle, drift, first frame)
+
+
+def swept(name, keys, w, seed, taper=1.0, born=None):
     """The path of the blade through keys [ring x, ring y, angle]: its tip outside, the tail thin."""
     keys, vs, uvs, fs, n = np.array(keys, float), [], [], [], 96
     keys[:, 2] = np.unwrap(keys[:, 2])
@@ -308,6 +324,13 @@ def swept(name, keys, w, seed, taper=1.0):
             q = (tips[i] + (ring[i] - tips[i]) * off - FEET) / UNIT
             vs.append((q[0], 0, -q[1])); uvs.append((u, v))
         if i: k = 2 * (i - 1); fs.append((k, k + 2, k + 3, k + 1))
+    for j in range(7 if born is not None else 0):
+        i = int((.30 + .62 * rng.random()) * n)
+        d = (ring[i] - tips[i]) / np.hypot(*(ring[i] - tips[i]))
+        q = (tips[i] + d * rng.uniform(w * .7, w * 1.25) - FEET) / UNIT
+        t = tips[min(i + 1, n)] - tips[i - 1]
+        L = rng.uniform(.10, .30)
+        LEFT.append((lens(f'{name}s{j}', L, L * .055 + .004, .02, LIGHT, seed + j), q, math.atan2(-t[1], t[0]), d, born + rng.choice((0, 1, 1, 2))))
     return mk(name, vs, fs, uvs, ribbon_mat(name, seed))
 
 
@@ -380,12 +403,12 @@ if KIND == 'trail':
         tip = (np.array([x, y]) + 63 * np.array([math.cos(a), -math.sin(a)]) - FEET) / UNIT
         TH = [lens('thrust', 1.55, .075, 0, LIGHT, 3)] + [lens(f'line{i}', (.95, .70)[i], .018, 0, BACK, 5 + i) for i in (0, 1)]
     elif VAR == 'trail2':  # the overhead cut: from behind her head down to the front
-        SWEEP = [(swept('cut', [K('w0_jab2', 1, -8), K('w0_jab2', 2), K('w0_jab2', 3)], 50, 4), 0, [.52, 1.01, 1.01]),
+        SWEEP = [(swept('cut', [K('w0_jab2', 1, -8), K('w0_jab2', 2), K('w0_jab2', 3)], 50, 4, 1.0, 1), 0, [.52, 1.01, 1.01]),
                  (swept('echo', [K('w0_jab2', 1, -30), K('w0_jab2', 2), K('w0_jab2', 3)], 9, 9), 0, [.40, .97, 1.01])]
         SWEEP[1][0].scale = (1.05, 1, 1.05)
     else:                  # the wheel, then the big rising cut
         SWEEP = [(swept('wheel', [K('w0_jab3', 0, -30), K('w0_jab3', 1), K('w0_jab3', 2), K('w0_jab3', 3)], 22, 4, 1.4), 0, [.30, .72, 1.01]),
-                 (swept('rise', [K('w0_jab3', 3, -22), K('w0_jab3', 3), K('w0_jab3', 4), K('w0_jab3', 5)], 50, 6, .8), 3, [.80, 1.01, 1.01]),
+                 (swept('rise', [K('w0_jab3', 3, -22), K('w0_jab3', 3), K('w0_jab3', 4), K('w0_jab3', 5)], 50, 6, .8, 4), 3, [.80, 1.01, 1.01]),
                  (swept('echo', [K('w0_jab3', 3, -6), K('w0_jab3', 4), K('w0_jab3', 5)], 9, 9), 3, [.8, 1.01, 1.01])]
         SWEEP[2][0].scale = (1.05, 1, 1.05)
 else:
@@ -396,11 +419,13 @@ else:
     glint = burst('glint', 4, .035, LIGHT, 1, 2.5)
 CUTS = []
 if KIND == 'cut':  # (mesh, turn, offset, first frame)
-    CUTS = [(lens('c0', 2.35 if CRIT else 2.05, .105, .05, LIGHT, 3), 0.0, (0, 0), 0), (lens('c1', 1.25, .030, .03, BACK, 4), .02, (.12, .17), 1),
+    CUTS = [(lens('c0', 2.35 if CRIT else 2.05, .125, .05, LIGHT, 3), 0.0, (0, 0), 0), (lens('c1', 1.25, .030, .03, BACK, 4), .02, (.12, .17), 1),
             (lens('c2', 1.0, .022, .02, BACK, 5), -.02, (-.10, -.15), 1)]
     if CRIT: CUTS += [(lens('c3', 1.75, .075, -.05, LIGHT, 6), math.radians(34), (.10, .02), 1), (lens('c4', 1.50, .065, .05, LIGHT, 7), math.radians(-27), (-.06, .02), 2)]
 TIPS = list(zip(*[iter(front['tips'])] * 2)) if KIND == 'star' else []
 SHARD = [sliver(f'sh{i}', .5) for i in range(len(TIPS))]
+RAY = [sliver(f'ray{i}', .7) for i in range(12 if CRIT else 9)]
+DASH = [sliver(f'da{i}', 1.0) for i in range(28 if CRIT else 20)] if KIND == 'star' else []
 SPARK = [sliver(f'sp{i}') for i in range(P['sparks'])]
 INK = [sliver(f'ink{i}', 0.6) for i in range(P['ink'])]
 BOLT = [(bolt(f'b{i}{j}', 1.0, 10 * i + j + P['seed']), i, j) for i in range(P['bolts']) for j in (0, 1)]
@@ -408,6 +433,13 @@ IMG = paper_picture()
 PAPER = [paper(f'pa{i}', IMG, 7.0 + 3 * i, (0, 4) if KIND == 'cut' and i % 2 else (4, 8) if KIND == 'cut' else (0, 8)) for i in range(P['papers'])]
 
 sparks, inks, papers = [], [], []
+rays = [dict(a=rng.gauss(0, .42 if KIND == 'star' else .13) + (math.pi if KIND == 'cut' and i % 4 == 3 else 0), L=rng.uniform(.26, .56), far=rng.uniform(.75, 1.25),
+             w=rng.uniform(.020, .042), z=rng.uniform(-.06, .06), col=(CRIM, (0, 0, 0), CRIM, RIM)[i % 4], born=1 + i % 2) for i in range(len(RAY))]
+dashes = []
+for i in range(len(DASH) // 4):               # uneven rays: a few long ones, mostly ahead of the hit
+    a, far = math.tau * (i + rng.uniform(.15, .85)) / (len(DASH) // 4), rng.uniform(.70, 1.15)
+    step = [rng.uniform(.13, .24) for _ in range(4)]
+    dashes += [(a, sum(step[:j]), far * (1 + .15 * math.cos(a)), step[j] * rng.uniform(.18, .34)) for j in range(4)]
 for i in range(P['sparks']):
     a = rng.gauss(0, 0.34) + (math.pi if KIND == 'cut' and i % 5 == 0 else 0) if KIND == 'cut' else rng.gauss(0, 1.0)
     spd = rng.uniform(0.07, 0.20) * S
@@ -460,11 +492,22 @@ def frame(t):
         q = c - t0
         if q < 0: continue
         big = ob.name in ('c0', 'c3', 'c4')
-        life = 7 if big else 5
+        life = 8 if big else 5
         if q > life: continue
-        thin = [.75, 1.2, 1.1][min(q, 2)] * (1 - clamp01((q - 2) / (life - 2 + .6)) ** 1.5)
-        place(ob, pos=(x * S, z * S), ang=ang, s=S * (1 + .05 * eo(q / 4)), sy=S * thin, y=-.05 - .02 * t0)
-        setp(ob, head=.72 if q == 0 and t0 == 0 else 2.0, gash=1.0 if big and q >= 3 else 0.0, cool=0 if q < 3 else clamp01((q - 2) / 5))
+        thin = [.14, 1.25, 1.15][min(q, 2)] * (1 - clamp01((q - 2) / (life - 2 + .6)) ** 1.5)
+        place(ob, pos=(x * S, z * S), ang=ang, s=S * ((1.25 if big else 1) if q == 0 else 1 + .06 * eo(q / 4)), sy=S * thin, y=-.05 - .02 * t0)
+        setp(ob, gash=1.0 if big and q >= 2 else 0.0, cool=0 if q < 5 else clamp01((q - 4) / 5), inner=-1 if q < 6 else .05)
+    for ob, d in zip(RAY, rays):               # red and black shards thrown along the hit
+        q = c - d['born']
+        if not 0 <= q <= 6: continue
+        x = S * d['far'] * (.25 + .85 * eo((q + 1) / 5))
+        place(ob, pos=(x * math.cos(d['a']), x * math.sin(d['a']) + d['z'] * S), ang=d['a'], s=S * d['L'] * (1 - q / 8), sy=S * d['w'] * 2 * (1 - q / 7), y=-.12)
+        setp(ob, col=d['col'], k=0.0 if d['col'] == (0, 0, 0) else 3.2 - .3 * q, op=1)
+    for ob, (a, off, far, L) in zip(DASH, dashes):  # long thin rays, broken into dashes that shrink where they are
+        if not 1 <= c <= 6: continue
+        r0 = S * (far * .78 + off + .06 * eo((c - 1) / 4))
+        place(ob, pos=(r0 * math.cos(a), r0 * math.sin(a)), ang=a, s=S * L * (1.7 if c == 1 else 1 - (c - 1) / 6), sy=S * .020, y=-.05)
+        setp(ob, col=RIM if c < 3 else CRIM, k=4.5, op=1)
     for ob, i, j in BOLT:
         if not 0 <= c <= 6 or (c + i) % 2 != j or (c > 3 and (i + c) % 3 == 0): continue
         a = math.tau * i / P['bolts'] + .5 if KIND == 'star' else (.38, math.pi - .3, 1.75, -1.35)[i]
@@ -513,15 +556,20 @@ def trail(t):
             x = tip[0] + reach - L / 2 * (1 - .35 * clamp01((q - 1) / 5))  # the tail catches up with the point
             place(ob, pos=(x, -tip[1] + off + math.sin(a) * (x - tip[0])), ang=a, s=1 - .35 * clamp01((q - 1) / 5),
                   sy=[.8, 1.1, .8, .55, .35, .2, .1][q])
-            setp(ob, cool=clamp01((q - 1) / 4))
+            setp(ob, gash=float(i == 0 and q >= 2), cool=clamp01((q - 3) / 3))
         return
     for ob, t0, heads in SWEEP:
         q = t - t0
         life = 3 if ob.name == 'wheel' else 7
         if q < 0 or q > life: continue
         ob.hide_render, ob.location.y = False, (.1 if ob.name == 'wheel' else 0)
-        setp(ob, head=heads[min(q, 2)], ero=-0.6 if q < 2 else -0.45 + 2.0 * clamp01((q - 1) / life) ** 1.1, cool=clamp01((q - 1) / 3),
-             ink=0.0, scroll=0.15 * q)
+        setp(ob, head=heads[min(q, 2)], ero=-0.6 if q < 2 else -0.45 + 2.0 * clamp01((q - 1) / life) ** 1.1, cool=(0, .0, .85, 1)[min(q, 3)],
+             ink=0.0, scroll=0.22 * q)
+    for ob, (x, z), ang, (dx, dz), t0 in LEFT:
+        q = t - t0
+        if 0 <= q <= 5:
+            place(ob, pos=(x + .012 * q * dx, -z - .012 * q * dz), ang=ang, s=1, sy=(1, 1.1, .9, .7, .45, .2)[q], y=-.1)
+            setp(ob, cool=min(1, q / 3))
 
 
 # ------------------------------------------------------------------ post: bloom baked into straight RGBA
