@@ -66,7 +66,7 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
     "shield": [("ward_a2", 8), ("ward_a2", 9)],
     "spotdodge": [("ward_a1", 3), ("ward_a1", 4), ("ward_a1", 12)], "airdodge": [("ward_a1", 13), ("air_a2", 10)],
     "roll": [("glide_a1", 7), ("glide_a1", 8), ("glide_a1", 9), ("glide_a2", 9), ("glide_a1", 4), ("glide_a1", 12)],
-    "hurt": [("pain_a1", 0), ("pain_a1", 1), ("pain_a1", 2)], "airhurt": [("pain_a1", 10)], "dizzy": [("pain_a1", 5), ("pain_a1", 12)],
+    "hurt": [("pain_a1", 0), ("pain_a1", 1), ("pain_a1", 2)], "airhurt": [("pain_a1", 10)], "dizzy": [("pain_a1", 5), ("pain_a1", 12), ("pain_a1", 5), ("pain_a1", 12), ("pain_a1", 5), ("pain_a1", 12)],
     "grabbed": [("pain_a1", 6)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
@@ -89,6 +89,7 @@ FEET = {  # a foot drawn flat, as on a floor: the hanging foot of another drawin
         (("air_a2", 8), 105, 229), (("air_a2", 9), 97, 230), (("air_a2", 11), 97, 232), (("air_a2", 12), 96, 231))}
 FEET["air_a2", 8].append((("air_a2", 12), (141, 224, 160, 240), (127, 226), (125, 227, 148, 250)))
 FELT = {**{("pain_a1", i): "hurt" for i in (0, 1, 2, 6, 10)}, ("pain_a1", 5): "dazed", ("pain_a1", 12): "dazed"}
+SWAY = {"dizzy": (0, 4, 5, 0, -4, -5)}         # pixels her head leans, her feet stay
 PAD = 64
 # Glaive: (take, drawing, rear fist, front fist[, options]). angle: where the blade points, else from fist to fist; at:
 # the front fist on the shaft; up: the edge leads upwards; head: the shaft passes behind her head; hidden: PixelLab hid
@@ -232,6 +233,8 @@ if __name__ == "__main__":
         os.makedirs(os.path.join(PXA, m), exist_ok=True)
         for n, spec in enumerate(specs):
             f = make(*spec)
+            if m in SWAY:
+                f = np.stack([np.roll(row, round(SWAY[m][n] * (FLOOR - y) / 130), 0) for y, row in enumerate(f)])
             y, x = np.nonzero(f[:, :, 3])
             assert (y.max() == FLOOR + (PAD if m in GLAIVE else 0) or specs[n][:2] in FLYING or m in AIR and y.max() < FLOOR + 5) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
             Image.fromarray(f).save(os.path.join(PXA, m, f"f_{n:02d}.png"))
