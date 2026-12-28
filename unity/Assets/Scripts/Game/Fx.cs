@@ -129,15 +129,24 @@ namespace ClashHorizon.Game
                     r0 + 2.0f * kPi * i / rays + rng.Range(-0.2f, 0.2f);
         }
 
-        // Hakuen's hit (Blender, tools/blender/hit_r11.py): star, crimson crescents orbiting the foe, black ink.
-        // Light, heavy (big) and crit sheets; crit = a kill or a critical hit.
-        void H01Hit(Vec2 pos, Vec2 dir, bool big, bool crit, float height)
+        // Hakuen's hit (Blender, tools/blender/h01_vfx_v2.py): a star for the fists, a cut along the swing for a weapon,
+        // and flames that always rise. A crit (a kill or a critical hit) plays the _crit sheets.
+        void H01Hit(Fighter a, Vec2 pos, Vec2 dir, bool big, bool crit, float height)
         {
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
-            string fx = crit && FxArt.InfoOf("pfx_h01_hit_crit") != null ? "pfx_h01_hit_crit"
-                      : big && FxArt.InfoOf("pfx_h01_hit_heavy") != null ? "pfx_h01_hit_heavy" : "pfx_h01_hit";
-            float pxPerHeight = fx == "pfx_h01_hit_crit" ? 110.0f : 150.0f, k = fx == "pfx_h01_hit_heavy" ? 0.45f : 0.5f;
-            PlayFx(fx, pos, height / pxPerHeight * k, MathF.Atan2(dir.y, dir.x));
+            bool blade = a.weapon >= 0;
+            // Angles in degrees with the attacker facing right, y down (+ = clockwise): the knockback, or the jab's swing.
+            float sw = MathF.Atan2(dir.y, dir.x * a.facing) * 180.0f / kPi, z = big ? (blade ? 0.70f : 0.74f) : (blade ? 0.62f : 0.58f);
+            if (a.move == MoveId.Jab) { z = blade ? 0.58f : 0.56f; if (blade) sw = 50.0f; }
+            else if (a.move == MoveId.Jab2) { z = blade ? 0.60f : 0.58f; if (blade) sw = -50.0f; }
+            else if (a.move == MoveId.Jab3) { z = blade ? 0.66f : 0.74f; if (blade) sw = 80.0f; }
+            bool flip = blade && sw < 0.0f;  // an upward cut is mirrored and turned over, so its bulge still faces forward
+            float rot = flip ? sw + 180.0f : sw;
+            if (a.facing < 0) { flip = !flip; rot = -rot; }
+            string fx = (blade ? "pfx_h01_cut" : "pfx_h01_star") + (crit ? "_crit" : "");
+            float k = height / 150.0f;  // the sheets are drawn at 150 px per fighter height; the crit ones bigger
+            PlayFx(fx, pos, k * z * (crit ? (blade ? 0.65f : 0.72f) : 1.0f), rot * kPi / 180.0f, flip);
+            PlayFx(crit ? "pfx_h01_flames_crit" : "pfx_h01_flames", pos, k * z * (crit ? 0.72f : 1.0f), 0.0f, a.facing < 0);  // never turned
         }
 
         // h01Height > 0: Hakuen's floor crack (bolt, white-hot crack cooling to crimson, debris, smoke) instead of the wave
@@ -227,16 +236,15 @@ namespace ClashHorizon.Game
                         Color32 hitCol = e.fx == HitFx.Normal ? new Color32(255, 196, 72, 255) : Common.HitFxColor(e.fx);
                         Color32 tint = Common.MixColor(Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol, Rl.WHITE, 0.35f);
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
-                        bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_hit") != null;
+                        bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_star") != null;
                         float hh = Has(e.b) ? F[e.b].Height() : Has(e.a) ? F[e.a].Height() : 150.0f;
-                        if (h01 && Has(e.b))  // a swing reports its first touch (above the head on a down cut): the star stays on the body
+                        if (h01 && Has(e.b))  // a swing reports its first touch (above the head on a down cut): the hit stays on the chest
                         {
                             Vec2 c = F[e.b].Center();
                             float w = F[e.b].def.width * 0.5f;
-                            pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.2f, c.y + hh * 0.2f));
-                            if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // jab 1 stops with the blade at the legs
+                            pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
-                        if (h01) H01Hit(pos, e.dir, big, lethal || e.crit, hh);
+                        if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
