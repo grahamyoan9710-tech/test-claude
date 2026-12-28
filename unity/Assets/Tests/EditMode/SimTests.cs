@@ -165,7 +165,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void TestSmashKills()
         {
-            var m = new Match(Duel(0, 2, 0, false, false));
+            var m = new Match(Duel(3, 2, 0, false, false));  // no side walls: Abîme Lunaire's cliffs bounce the victim back
             SkipCountdown(m);
             m.fighters[0].pos = new Vec2(200, 0); m.fighters[0].facing = 1;
             m.fighters[1].pos = new Vec2(270, 0); m.fighters[1].percent = 150;
@@ -617,6 +617,7 @@ namespace ClashHorizon.Tests
             p.Idle(1);
             Assert.IsTrue(f.weapon == 0 && f.weapons == 1, $"with weapon A only, the button does not switch (weapon {f.weapon})");
             m.DropWeaponFor(0, 1);  // weapon B, its own item
+            m.items[m.items.Count - 1].pos = new Vec2(0, -300);  // over the plateau, clear of the ledges
             for (int i = 0; i < 120 && m.items.Count > 0 && !m.items[m.items.Count - 1].grounded; ++i) p.Idle(1);
             if (m.items.Count > 0) f.pos.x = m.items[m.items.Count - 1].pos.x;
             p.Idle(3);
