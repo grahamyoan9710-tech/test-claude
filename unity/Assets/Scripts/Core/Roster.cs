@@ -9,7 +9,7 @@ using static ClashHorizon.Core.Moves;
 namespace ClashHorizon.Core
 {
     // Port of src/core/roster.cpp. Built once, on the first All(): set rawHitboxes before it.
-    public static class Roster
+    public static partial class Roster
     {
         public static bool rawHitboxes = false;
         static List<CharacterDef> all;
@@ -221,34 +221,6 @@ namespace ClashHorizon.Core
 
         static Palette Colours(Color3 coat, Color3 trim, Color3 accent, Color3 hair, Color3 eyes) =>
             Pal(coat, trim, accent, C(238, 204, 178), hair, eyes);
-
-        static CharacterDef Make02()
-        {
-            Builder k = Start(2, "Givre", BuildSize.Light, HitFx.Ice,
-                              Colours(C(34, 32, 42), C(230, 232, 240), C(110, 170, 240), C(214, 218, 232), C(150, 130, 220)),
-                              Colours(C(200, 220, 245), C(60, 80, 130), C(110, 170, 240), C(214, 218, 232), C(150, 130, 220)));
-            HitFx e = k.e;
-            k.P = 1.16f;      // balance (sim_test balance)
-            k.c.weight += 4;  // balance
-            Skills(k, -1, Shot("Sphère de givre", e, ProjVisual.Orb, k.Pfx("orbe"), 9, 16, 7),
-                   Rush("Glissade gelée", e, k.Pfx("x_s"), 13, 0, 9, Limb.LegFront),
-                   Staying(Rise("Pilier de glace", e, k.Pfx("x_u"), 15.5f, 3, Limb.Body)),
-                   Counter("Miroir de glace", e, k.Pfx("x_d"), true, Limb.ArmFront));
-            UltimateOf(k, -1, Ult.Awaken("GIVRE CÉLESTE", Ult.Form(k.c, k.Pfx("aura"), e, 15, 1.15f, 0.9f), e, k.Pfx("eveil")));
-            Arm(k, 0, "Lance argentée", "Lance à rubans blancs", WeaponVisual.Held, KitShape.Lance, 110, 1.0f,
-                new[] { "Estoc", "Double estoc", "Balayage circulaire" });
-            Skills(k, 0, Boomerang(Shot("Lance de givre", e, ProjVisual.Spear, k.Pfx("lance"), 11, 18, 8, 50)),
-                   Rush("Charge polaire", e, k.Pfx("a_s"), 15, 2, 9), Rise("Spirale céleste", e, k.Pfx("a_u"), 15.5f, 4),
-                   Pillar("Pieux de glace", e, k.Pfx("pilier"), 80, 11));
-            UltimateOf(k, 0, Ult.Storm("ZÉRO ABSOLU", e, k.Fx("a", "ult"), 120, 320));
-            Arm(k, 1, "Sceptre-étoile", "Bâton à l'étoile de cristal", WeaponVisual.Held, KitShape.Blade, 90, 0.95f,
-                new[] { "Coup de sceptre", "Revers", "Éclat d'étoile" });
-            Skills(k, 1, Lob(Shot("Étoile filante", e, ProjVisual.Star, k.Pfx("etoile"), 8, 18, 9, 60), -6, 0.3f),
-                   Spread(Shot("Constellation", e, ProjVisual.Star, k.Pfx("etoile"), 8, 14, 5, 50), 3, 20),
-                   Blink("Saut stellaire", e, k.Pfx("b_u")), Counter("Dôme astral", e, k.Pfx("b_d"), true, Limb.Body));
-            UltimateOf(k, 1, Ult.Rain("PLUIE D'ÉTOILES", e, k.Fx("b", "ult"), ProjVisual.Star, 8));
-            return k.c;
-        }
 
         static CharacterDef Make03()
         {
@@ -544,7 +516,7 @@ namespace ClashHorizon.Core
 
         static List<CharacterDef> Build()
         {
-            var v = new List<CharacterDef> { MakeH01(), Make02(), Make03(), Make07(), Make08() };  // Hakuen took the old 01's place
+            var v = new List<CharacterDef> { MakeH01(), MakeH02(), Make03(), Make07(), Make08() };  // the real roster takes the old one's places
             if (!rawHitboxes) ApplyHitFit(v);
             ApplyTempo(v);
             return v;

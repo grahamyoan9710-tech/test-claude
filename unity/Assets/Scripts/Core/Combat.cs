@@ -17,6 +17,9 @@ namespace ClashHorizon.Core
         // Ultimates: a little more damage, less knockback (they KO'd far too early), and they crush shields.
         const float kUltDamageMul = 1.1f;
         const float kUltKnockbackMul = 0.8f;
+        public const int kMarksMax = 5;
+        const int kMarkTime = 60 * 8;     // the spirit marks fade 8 s after the last one
+        const float kMarkDamage = 1.5f;   // what each adds to the blow that sets them off
         const float kUltShieldMul = 2.5f;  // shield cost per damage (an ordinary blow: 1.1)
 
         // Below 100 % the launches are softened, so that nobody flies out at 50-60 %: the knockback beyond a light hit
@@ -218,7 +221,9 @@ namespace ClashHorizon.Core
                 }  // (a shield stops the catch: the blow lands on the shield below)
                 if (!ult && TryCounter(v, a)) continue;  // ultimates cannot be countered
                 int dir = ph.h.reverse ? -a.facing : a.facing;
-                ApplyHit(a, v, ph.h, ph.pos, dir, ph.mul, false, ult);
+                HitboxDef mh = ph.h;
+                Marks(ref mh, v, a.id);
+                ApplyHit(a, v, mh, ph.pos, dir, ph.mul, false, ult);
                 MoveDef am = a.CurrentMove();
                 if (am != null && am.fillsWill && am.counterStart < 0 && !a.willGiven)
                 {
@@ -244,6 +249,23 @@ namespace ClashHorizon.Core
                 v.hitstun = 0;
                 v.ledge = -1;
                 Emit(EvType.Grab, v.Center(), ai, vi);
+            }
+        }
+
+        // The spirit marks of a blow that lands: put on its victim, or all blown up in the blow's damage.
+        void Marks(ref HitboxDef h, Fighter v, int by)
+        {
+            if (h.marks == 0 || v.state == FState.Shield || v.state == FState.ShieldStun) return;
+            if (h.marks > 0)
+            {
+                v.marks = Math.Min(kMarksMax, v.marks + h.marks);
+                v.markTimer = kMarkTime;
+            }
+            else if (v.marks > 0)
+            {
+                h.damage += v.marks * kMarkDamage;
+                Emit(EvType.MarksBurst, v.Center(), by, v.id, v.marks, default, h.fx);
+                v.marks = 0;
             }
         }
 
@@ -436,9 +458,21 @@ namespace ClashHorizon.Core
                 if (v.state == FState.Captured && v.captor != pr.owner) continue;
                 if (v.state == FState.Captured) v.captor = -1;  // the explosion launches it out of the hold
                 bool wasShielding = !pr.ult && (v.state == FState.Shield || v.state == FState.ShieldStun);
-                ApplyHit(null, v, pr.explode, pr.pos, v.Center().x >= pr.pos.x ? 1 : -1, 1.0f, false, pr.ult);
-                CreditProjectile(pr.owner, v, pr.explode.damage, wasShielding, pr.ult);
+                HitboxDef h = pr.explode;
+                Marks(ref h, v, pr.owner);
+                ApplyHit(null, v, h, pr.pos, v.Center().x >= pr.pos.x ? 1 : -1, 1.0f, false, pr.ult);
+                CreditProjectile(pr.owner, v, h.damage, wasShielding, pr.ult);
             }
+        }
+
+        // The top of the first floor under p (1e9: none).
+        float FloorUnder(Vec2 p)
+        {
+            float floor = 1e9f;
+            foreach (Platform pl in platforms)
+                if (p.x >= pl.rect.Left() && p.x <= pl.rect.Right() && pl.rect.Top() >= p.y - 1.0f)
+                    floor = Minf(floor, pl.rect.Top());
+            return floor;
         }
 
         public void SpawnProjectiles(Fighter f, ProjectileDef p)
@@ -468,6 +502,11 @@ namespace ClashHorizon.Core
                 if (t == -2)
                 {
                     origin = f.Center() + new Vec2(p.spawnOffset.x * f.facing, p.spawnOffset.y);
+                    if (p.fuse > 0)
+                    {  // a trap opens on the floor (where it is thrown when nothing is under it)
+                        float floor = FloorUnder(new Vec2(origin.x, f.pos.y));
+                        if (floor < 1e8f) origin.y = floor;
+                    }
                 }
                 else if (t >= 0)
                 {
@@ -476,10 +515,7 @@ namespace ClashHorizon.Core
                     side = o.pos.x >= f.pos.x ? 1 : -1;  // strikes come from the user's side
                     if (p.column)
                     {  // lands on the first floor under them (kept at their height when nothing is under them)
-                        float floor = 1e9f;
-                        foreach (Platform pl in platforms)
-                            if (o.pos.x >= pl.rect.Left() && o.pos.x <= pl.rect.Right() && pl.rect.Top() >= o.pos.y - 1.0f)
-                                floor = Minf(floor, pl.rect.Top());
+                        float floor = FloorUnder(o.pos);
                         if (floor < 1e8f) origin.y = floor + p.spawnOffset.y;
                     }
                 }
@@ -517,6 +553,7 @@ namespace ClashHorizon.Core
                     pr.armDelay = p.armDelay;
                     pr.ignoreGround = p.ignoreGround;
                     pr.column = p.column;
+                    pr.fuse = p.fuse;
                     pr.ult = ult;
                     pr.hit.damage *= dmgMul;
                     pr.explode.damage *= dmgMul;
@@ -581,7 +618,7 @@ namespace ClashHorizon.Core
                 if (--pr.life <= 0)
                 {
                     pr.alive = false;
-                    ExplodeProjectile(pr);
+                    if (pr.fuse == 0 || pr.lit) ExplodeProjectile(pr);  // a trap nobody stepped on just fades
                     continue;
                 }
                 if (!pr.boomerang && !pr.ignoreGround && pr.stuckTo < 0)
@@ -607,7 +644,7 @@ namespace ClashHorizon.Core
                     continue;
                 }
                 // Vortex: drags the fighters around it
-                if (pr.pull > 0.0f)
+                if (pr.pull > 0.0f && (pr.fuse == 0 || pr.lit))
                 {
                     foreach (Fighter v in fighters)
                     {
@@ -622,7 +659,8 @@ namespace ClashHorizon.Core
                         if (!v.grounded) v.vel.y += a.y;
                     }
                 }
-                if (orb.active && (pr.pos - orb.pos).Len() < pr.radius + orb.radius && !pr.hitList.Contains(63))
+                if (pr.lit) continue;
+                if (orb.active && pr.fuse == 0 && (pr.pos - orb.pos).Len() < pr.radius + orb.radius && !pr.hitList.Contains(63))
                 {
                     pr.hitList.Add(63);
                     HitOrb(pr.owner, pr.hit.damage, pr.pos - pr.vel, pr.hit.fx);
@@ -649,6 +687,13 @@ namespace ClashHorizon.Core
                     }
                     Rect sky = new Rect(pr.pos.x - pr.radius, pr.pos.y - 4000.0f, 2.0f * pr.radius, 4000.0f + pr.radius);
                     if (pr.column ? !sky.Overlaps(v.Hurtbox()) : !CircleRect(pr.pos, pr.radius, v.Hurtbox())) continue;
+                    if (pr.fuse > 0)
+                    {
+                        pr.lit = true;
+                        pr.life = pr.fuse;
+                        Emit(EvType.TrapLit, pr.pos, pr.owner, v.id, 0.0f, default, pr.explode.fx);
+                        break;
+                    }
                     if (pr.rehit > 0)
                     {
                         int li = pr.lastHit.FindIndex(e => e.id == v.id);
@@ -683,8 +728,10 @@ namespace ClashHorizon.Core
                     if (pr.stuckTo >= 0 || MathF.Abs(pr.vel.x) < 0.5f) dir = v.Center().x >= pr.pos.x ? 1 : -1;
                     bool wasShielding = v.state == FState.Shield || v.state == FState.ShieldStun;
                     if (v.state == FState.Captured) v.captor = -1;  // the user's own shot launches it out of the hold
-                    ApplyHit(null, v, pr.hit, pr.pos, dir, 1.0f, false, pr.ult);
-                    CreditProjectile(pr.owner, v, pr.hit.damage, wasShielding, pr.ult);
+                    HitboxDef h = pr.hit;
+                    Marks(ref h, v, pr.owner);
+                    ApplyHit(null, v, h, pr.pos, dir, 1.0f, false, pr.ult);
+                    CreditProjectile(pr.owner, v, h.damage, wasShielding, pr.ult);
                     if (pr.follow && pr.stuckTo < 0 && v.Active())
                     {  // latches on
                         pr.stuckTo = v.id;

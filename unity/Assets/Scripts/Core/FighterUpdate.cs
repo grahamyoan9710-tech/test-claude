@@ -115,6 +115,10 @@ namespace ClashHorizon.Core
                 {
                     // the next blink cut of their combo
                 }
+                else if (w.tilts && w.moves.Exists(x => x.first == id))
+                {
+                    // a move of its own
+                }
                 else if (id == FTilt || id == UTilt || id == DTilt || id == DashAttack)
                     id = Jab;
                 else if (id == FSmash || id == USmash || id == DSmash)  // the heavy attack: the combo's finisher at once
@@ -402,6 +406,7 @@ namespace ClashHorizon.Core
             for (int c = 0; c < f.moveCooldown.Length; ++c)
                 if (f.moveCooldown[c] > 0) --f.moveCooldown[c];
             if (f.stringRest > 0 && f.state != FState.Attack) --f.stringRest;
+            if (f.marks > 0 && --f.markTimer <= 0) f.marks = 0;
             if (f.ledgeCooldown > 0) f.ledgeCooldown--;
             if (f.dropThrough > 0) f.dropThrough--;
             if (f.techWindow > 0) f.techWindow--;
@@ -1050,7 +1055,7 @@ namespace ClashHorizon.Core
             f.vel = f.kbVel = new Vec2(0, 0);
             if (m.holdInPlace)
             {
-                f.pos = f.capturePos;
+                f.pos = new Vec2(f.capturePos.x, Maxf(f.capturePos.y + m.holdAt.y, f.pos.y - 0.4f));  // lifted slowly by holdAt
             }
             else
             {

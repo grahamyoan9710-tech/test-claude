@@ -567,8 +567,8 @@ namespace ClashHorizon.Tests
         [Test, OldGame]
         public void TestWeapons()
         {
-            int lancer = CharIndex("N° 02"), other = CharIndex("N° 07");
-            var cfg = Duel(0, lancer, other, false, false);
+            int fuyuri = CharIndex("Fuyuri"), other = CharIndex("N° 07");
+            var cfg = Duel(0, fuyuri, other, false, false);
             cfg.items = false;
             cfg.weapons = false;  // no random drops: the test drops them itself
             var m = new Match(cfg);
@@ -592,7 +592,7 @@ namespace ClashHorizon.Tests
             p.Idle(1);
             Assert.IsTrue(f.weapon < 0 && m.items.Count == 1, $"another character's weapon cannot be taken (weapon {f.weapon})");
             m.items.Clear();
-            m.DropWeaponFor(0, 0);  // the silver spear
+            m.DropWeaponFor(0, 0);  // the glaive
             m.items[m.items.Count - 1].pos = new Vec2(f.pos.x + 60, -300);
             for (int i = 0; i < 120 && m.items.Count > 0 && !m.items[m.items.Count - 1].grounded; ++i) p.Idle(1);
             p.Run(20, Key(1, 0));
@@ -641,12 +641,16 @@ namespace ClashHorizon.Tests
             bool switched = false;
             for (int i = 0; i < 40 && !switched; ++i) { p.Idle(1); switched = f.weapon != w0; }
             Assert.IsTrue(switched, $"the press is kept until the move ends (weapon {f.weapon}, state {(int)f.state})");
-            // The weapon's own skills: the silver spear is thrown and comes back.
+            // The weapon's own skills.
             if (f.weapon != 0) { p.Idle(10); p.Run(1, press); }
             p.Idle(20);
             f.facing = 1;
             p.Run(1, Key(0, 0, false, false, false, true));
-            Assert.IsTrue(f.state == FState.Attack && f.MoveDef(f.move).name == "Lance de givre", "the spear throw replaces the neutral special");
+            Assert.IsTrue(f.state == FState.Attack && f.MoveDef(f.move).name == "Roue du glaive", "the wheel replaces the neutral special");
+            p.Idle(60);
+            ProjectileDef spear = ProjectileDef.Default;  // a thrown weapon that comes back
+            spear.velocity = new Vec2(11, 0); spear.lifetime = 50; spear.boomerang = spear.piercing = true;
+            m.SpawnProjectiles(f, spear);
             bool thrown = false, back = false;
             for (int i = 0; i < 200; ++i)
             {
@@ -683,7 +687,7 @@ namespace ClashHorizon.Tests
             for (int k = 0; k < 2; ++k) both[k] = seen[k, 0] && seen[k, 1];
             Assert.IsTrue(armed[0] && armed[1], $"the CPUs take their weapons ({armed[0]} {armed[1]})");
             {  // both weapons of a fighter drop, one after the other (not one item giving both)
-                var c3 = Duel(0, lancer, other, false, false);
+                var c3 = Duel(0, fuyuri, other, false, false);
                 c3.items = false;
                 var m3 = new Match(c3);
                 bool[] dropped = { false, false };
@@ -692,7 +696,7 @@ namespace ClashHorizon.Tests
                 {
                     m3.Step(idle);
                     foreach (var e in m3.events)
-                        if (e.type == EvType.WeaponSpawn && (int)e.strength == lancer) dropped[e.b & 1] = true;
+                        if (e.type == EvType.WeaponSpawn && (int)e.strength == fuyuri) dropped[e.b & 1] = true;
                 }
                 Assert.IsTrue(dropped[0] && dropped[1], $"weapons A and B both drop on the stage ({dropped[0]} {dropped[1]})");
             }
@@ -1092,9 +1096,9 @@ namespace ClashHorizon.Tests
             for (int c = 0; c < nChars; ++c) TestContext.WriteLine($"  wins {roster[c].name,-6} {wins[c]}");
         }
 
-        // 800 CPU duels. Every line must match the C++ one exactly (sim_test balance, run by scripts/unity_parity.sh):
-        // one flipped duel moves a rate. Unity stops a test after 180 s by default: this one may need longer.
-        [Test, Timeout(600000), OldGame]
+        // 1100 CPU duels: nobody wins or loses nearly all of theirs. Unity stops a test after 180 s by default: this one may
+        // need longer.
+        [Test, Timeout(600000)]
         public void TestBalance()
         {
             var roster = Roster.All();
@@ -1102,12 +1106,13 @@ namespace ClashHorizon.Tests
             var wins = new int[n]; var games = new int[n];
             var koAt = new List<float>[n];  // per fighter: the victim's percent at each of its KOs
             for (int c = 0; c < n; ++c) koAt[c] = new List<float>();
-            int timeouts = 0, earlyUlt = 0;
+            int timeouts = 0, earlyUlt = 0, duels01 = 0, wins01 = 0;
             for (int a = 0; a < n; ++a)
                 for (int b = 0; b < n; ++b)
                 {
                     if (a == b) continue;
-                    for (uint seed = 0; seed < 40; ++seed)  // 3 duels on one stage were noise (a fighter at 33 or 67 %)
+                    bool shipped = a + b == 1;  // the two fighters the game ships: five times the duels
+                    for (uint seed = 0; seed < (shipped ? 200 : 40); ++seed)  // 3 duels on one stage were noise (a fighter at 33 or 67 %)
                     {
                         var cfg = Duel((int)(seed % (uint)Stage.List().Count), a, b, true, true);
                         cfg.seed = 50 + seed;
@@ -1131,15 +1136,23 @@ namespace ClashHorizon.Tests
                                     if (pct[e.a] < 70.0f && m.frame <= ultUntil[1 - e.a]) ++earlyUlt;
                                 }
                         }
-                        games[a]++; games[b]++;
                         if (!m.finished) ++timeouts;
-                        else if (m.winner == 0) wins[a]++;
-                        else if (m.winner == 1) wins[b]++;
+                        int won = !m.finished ? -1 : m.winner == 0 ? a : m.winner == 1 ? b : -1;
+                        if (shipped) { ++duels01; wins01 += won == 1 ? 1 : 0; }
+                        if (seed >= 40) continue;
+                        games[a]++; games[b]++;
+                        if (won >= 0) wins[won]++;
                     }
                 }
-            var lines = new List<string>();  // sim_test's lines, as its printf writes them; (float) as Mono keeps doubles
+            var lines = new List<string>();
+            var rate = new float[n];
             for (int c = 0; c < n; ++c)
-                lines.Add($"  {Name6(roster[c].name)} win rate {Pct((float)(100.0f * wins[c] / Math.Max(1, games[c])), 3)}%");
+            {
+                rate[c] = 100.0f * wins[c] / Math.Max(1, games[c]);
+                lines.Add($"  {Name6(roster[c].name)} win rate {Pct(rate[c], 3)}%");
+            }
+            float rate01 = 100.0f * wins01 / Math.Max(1, duels01);
+            lines.Add($"  {roster[1].name} beats {roster[0].name} in {Pct(rate01, 3)}% of {duels01} duels");
             int early = 0, all = 0;
             for (int c = 0; c < n; ++c)
             {
@@ -1154,15 +1167,15 @@ namespace ClashHorizon.Tests
             }
             lines.Add($"  {all} KOs, {Pct((float)(100.0f * early / Math.Max(1, all)), 0)}% of them under 70% ({earlyUlt} of those by an ultimate)");
             foreach (var l in lines) TestContext.WriteLine(l);
-            CollectionAssert.AreEqual(Array.FindAll(Parity.Expected("balance"), l => l.StartsWith("  ", StringComparison.Ordinal)), lines,
-                                      "balance differs from C++ (sim_test balance)");
+            for (int c = 0; c < n; ++c) Assert.IsTrue(rate[c] >= 25.0f && rate[c] <= 70.0f, $"{roster[c].name} wins {rate[c]:F0}% of its duels");
+            Assert.IsTrue(rate01 >= 35.0f && rate01 <= 65.0f, $"{roster[1].name} wins {rate01:F0}% against {roster[0].name}");
             Assert.IsTrue(timeouts <= 8, $"{timeouts} duels timed out");
         }
 
         // printf's %*.0f: glibc rounds the exact value, ties to even (Mono's F0 rounds 52.5 up).
         static string Pct(float v, int width) =>
             Math.Round((double)v, MidpointRounding.ToEven).ToString("F0", CultureInfo.InvariantCulture).PadLeft(width);
-        // printf's %-6s pads by bytes: "N° 02" is 6 bytes in UTF-8.
+        // printf's %-6s pads by bytes: "N° 03" is 6 bytes in UTF-8.
         static string Name6(string s) => s + new string(' ', Math.Max(0, 6 - System.Text.Encoding.UTF8.GetByteCount(s)));
 
         [Test]
@@ -1331,6 +1344,105 @@ namespace ClashHorizon.Tests
                 Assert.IsTrue(m.projectiles[0].pos.x == spot && v.percent == before, $"the bolt stays on its spot and misses ({v.percent - before:F0}%)");
                 for (int i = 0; i < 30; ++i) m.Step(@in);
                 Assert.IsTrue(v.percent > before, $"the next bolt falls where he stands now ({v.percent - before:F0}%)");
+            }
+        }
+
+        [Test]
+        public void TestFuyuri()
+        {
+            int fu = CharIndex("Fuyuri");
+            Assert.IsTrue(Roster.All()[fu].name == "Fuyuri", "Fuyuri is in the roster");
+            var @in = new InputState[4];
+            Match Fresh(float gap, int slot)
+            {
+                var cfg = Duel(0, fu, CharIndex("N° 08"), false, false);
+                cfg.items = cfg.weapons = false;
+                var m = new Match(cfg);
+                SkipCountdown(m);
+                (m.fighters[0].pos, m.fighters[0].facing) = (new Vec2(0, 0), 1);
+                (m.fighters[1].pos, m.fighters[1].facing) = (new Vec2(gap, 0), -1);
+                if (slot >= 0) m.EquipWeapon(m.fighters[0], slot);
+                @in[0] = @in[1] = new InputState();
+                for (int i = 0; i < 20; ++i) m.Step(@in);
+                return m;
+            }
+            // Plays a move to its end (and its shots): the hits, the most marks the foe carried, the marks blown up.
+            (int hits, int marks, int blown) Play(Match m, int id, int frames = 120)
+            {
+                int hits = 0, marks = 0, blown = 0;
+                m.StartMove(m.fighters[0], id);
+                Assert.AreEqual(id, m.fighters[0].move, "the move plays, not the kit's M1");
+                for (int i = 0; i < frames; ++i)
+                {
+                    m.Step(@in);
+                    marks = Math.Max(marks, m.fighters[1].marks);
+                    foreach (var e in m.events)
+                    {
+                        if (e.type == EvType.Hit && e.b == 1) ++hits;
+                        if (e.type == EvType.MarksBurst) blown += (int)e.strength;
+                    }
+                }
+                return (hits, marks, blown);
+            }
+            foreach (var (slot, id, gap, hits, marks) in new[]
+            {
+                (-1, NSpecial, 150.0f, 1, 1), (0, NSpecial, 70.0f, 4, 3), (0, SSpecial, 130.0f, 1, 2), (0, USpecial, 60.0f, 1, 1),
+                (0, FTilt, 80.0f, 1, 1), (0, UTilt, 60.0f, 1, 1), (0, DTilt, 80.0f, 1, 1), (1, NSpecial, 200.0f, 1, 2)
+            })
+            {
+                var r = Play(Fresh(gap, slot), id);
+                Assert.IsTrue(r.hits == hits && r.marks == marks && r.blown == 0, $"weapon {slot}, move {id}: {r.hits} hits and {r.marks} marks, not {hits} and {marks}");
+            }
+            foreach (var (slot, id, gap) in new[] { (-1, SSpecial, 140.0f), (-1, USpecial, 50.0f), (0, DSpecial, 75.0f), (1, SSpecial, 150.0f), (1, DSpecial, 82.0f) })
+            {
+                float plain = 0.0f;
+                foreach (int carried in new[] { 0, 5 })
+                {
+                    var m = Fresh(gap, slot);
+                    (m.fighters[1].marks, m.fighters[1].markTimer) = (carried, 400);
+                    var r = Play(m, id);
+                    float dealt = m.fighters[1].percent;
+                    Assert.IsTrue(r.hits > 0 && r.blown == carried && m.fighters[1].marks == 0, $"weapon {slot}, move {id}: {r.hits} hits, {r.blown} of {carried} marks blown up");
+                    if (carried == 0) plain = dealt;
+                    else Assert.IsTrue(dealt > plain + 5.0f, $"weapon {slot}, move {id}: five marks hurt more ({dealt:F1}% against {plain:F1}%)");
+                }
+            }
+            {  // the marks: five at most, gone after a while
+                var m = Fresh(200, 1);
+                for (int i = 0; i < 3; ++i) { m.fighters[0].moveCooldown[NSpecial] = 0; m.fighters[1].pos = new Vec2(200, 0); Play(m, NSpecial, 60); }
+                Assert.AreEqual(kMarksMax, m.fighters[1].marks, "five marks at most");
+                for (int i = 0; i < 600; ++i) m.Step(@in);
+                Assert.AreEqual(0, m.fighters[1].marks, "they fade");
+            }
+            {  // the trap: nothing happens until a foe steps on it; then it pulls it in and explodes
+                var m = Fresh(300, 1);
+                var v = m.fighters[1];
+                var r = Play(m, DSpecial, 60);
+                Assert.IsTrue(r.hits == 0 && m.projectiles.Count == 1, "the trap waits");
+                var trap = m.projectiles[0];
+                Assert.IsTrue(MathF.Abs(trap.pos.y) < 0.01f, $"on the floor ({trap.pos.y})");
+                v.pos = new Vec2(trap.pos.x + 40.0f, 0);
+                m.Step(@in);
+                Assert.IsTrue(trap.lit && v.percent == 0.0f, "a foe steps on it");
+                float x = v.pos.x;
+                for (int i = 0; i < 9; ++i) m.Step(@in);
+                Assert.IsTrue(v.pos.x < x - 5.0f, $"it pulls ({x - v.pos.x:F0})");
+                for (int i = 0; i < 4; ++i) m.Step(@in);
+                Assert.IsTrue(v.percent > 0.0f && m.projectiles.Count == 0, "and explodes");
+                m = Fresh(300, 1);
+                Play(m, DSpecial, 400);
+                Assert.IsTrue(m.projectiles.Count == 0 && m.fighters[1].percent == 0.0f, "nobody steps on it: it fades");
+            }
+            {  // the counter answers a blow, and only then
+                var m = Fresh(60, -1);
+                Assert.AreEqual(0, Play(m, DSpecial).hits, "no blow, no answer");
+                m.fighters[0].moveCooldown[DSpecial] = 0;
+                m.fighters[1].pos = m.fighters[0].pos + new Vec2(60, 0);
+                m.StartMove(m.fighters[0], DSpecial);
+                for (int i = 0; i < 8; ++i) m.Step(@in);
+                m.StartMove(m.fighters[1], Jab);
+                for (int i = 0; i < 40; ++i) m.Step(@in);
+                Assert.IsTrue(m.fighters[1].percent > 0.0f && m.fighters[0].percent == 0.0f, "she turns the blow against its author");
             }
         }
     }

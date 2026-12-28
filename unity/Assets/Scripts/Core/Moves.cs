@@ -22,6 +22,7 @@ namespace ClashHorizon.Core
         public bool reverse, impact, swing;
         public float a0, a1, reach0, reach1;
         public bool capture, launch;
+        public int marks;  // spirit marks: puts n on its victim (at most Match.kMarksMax), or blows up all it carries (-1)
 
         public static readonly HitboxDef Default = new HitboxDef
         {
@@ -61,6 +62,7 @@ namespace ClashHorizon.Core
         public int armDelay;
         public bool ignoreGround, column;
         public Vec2 jitter;
+        public int fuse;  // a trap: the first foe on it lights it; it pulls from then on and explodes this many frames later
 
         public static readonly ProjectileDef Default = new ProjectileDef
         {
@@ -210,7 +212,7 @@ namespace ClashHorizon.Core
         };
     }
 
-    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, Count }
+    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, H02, Count }
 
     public enum WeaponVisual : byte { None, Held, Floating, Count }
 
@@ -226,6 +228,7 @@ namespace ClashHorizon.Core
         public float blade = 0.0f;
         public List<(int first, MoveDef second)> moves = new List<(int first, MoveDef second)>();
         public bool kit = false;
+        public bool tilts = false;  // the kit's own tilts and forward air play (the others fall back on its M1)
 
         public WeaponDef Clone()
         {
@@ -270,7 +273,7 @@ namespace ClashHorizon.Core
         public float width = 50, height = 100;
         public float weight = 100;
         public float walkSpeed = 4.0f, runSpeed = 8.0f, groundAccel = 1.2f, friction = 0.6f;
-        public float walkStride = 0.8f;
+        public float walkStride = 0.8f, runStride = 1.4f;  // heights covered by a cycle of the clip
         public float airSpeed = 5.0f, airAccel = 0.45f, airFriction = 0.06f;
         public float gravity = 0.55f, maxFall = 9.0f, fastFall = 14.0f;
         public float jumpVel = 14.0f, shortHopVel = 9.5f, airJumpVel = 13.0f;
