@@ -1,0 +1,4 @@
+. ./gen.sh
+B=$OUT/ftilt2_a/f_00.png
+g12(){ python3 $T/tools/pxcli.py image $OUT/jab12_$1 --model pro --w 256 --h 256 --style $REF --ref "$REF|the character: keep her face, hair, outfit, colours, proportions and size exactly" --ref "$S/pg/r_jab12.png|the legs, torso, hair, size and position: copy them" --ref "$B|the arms and hands: copy how both arms reach down in front of her and how the two fists touch" --desc "The same character, full body, facing right in three-quarter view, face fully visible, small head, lots of empty space around her. Deep forward lunge at the end of a downward strike, torso bent forward, both arms straight, reaching down and forward together, both fists touching each other low in front of her front knee, the front fist lower than the back fist. Hair and coat swinging. Exactly two arms and two legs. The hands hold nothing. Crisp dark outline, detailed pixel art, empty background." >gen_jab12_$1.log 2>&1; }
+for s in t u v;do g12 $s & done;wait

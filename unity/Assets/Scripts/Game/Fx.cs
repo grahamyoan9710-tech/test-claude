@@ -129,13 +129,15 @@ namespace ClashHorizon.Game
                     r0 + 2.0f * kPi * i / rays + rng.Range(-0.2f, 0.2f);
         }
 
-        // Hakuen's hit (Blender, tools/blender/slash_hit.py sheet hit): flash, rings, lightning, sparks, its bloom baked in;
-        // the sheet is 100 px per fighter height, a heavy hit at full size.
-        void H01Hit(Vec2 pos, Vec2 dir, float kb, bool big, float height)
+        // Hakuen's hit (Blender, tools/blender/hit_r11.py): star, crimson crescents orbiting the foe, black ink.
+        // Light, heavy (big) and crit sheets; crit = a kill now, and the critical hits later.
+        void H01Hit(Vec2 pos, Vec2 dir, bool big, bool crit, float height)
         {
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
-            float heavy = Clampf(kb / 120.0f, 0.12f, 1.6f) * (big ? 1.3f : 1.0f);
-            PlayFx("pfx_h01_hit", pos, height / 100.0f * (0.5f + 0.4f * Minf(heavy, 1.3f)), MathF.Atan2(dir.y, dir.x));
+            string fx = crit && FxArt.InfoOf("pfx_h01_hit_crit") != null ? "pfx_h01_hit_crit"
+                      : big && FxArt.InfoOf("pfx_h01_hit_heavy") != null ? "pfx_h01_hit_heavy" : "pfx_h01_hit";
+            float pxPerHeight = fx == "pfx_h01_hit_crit" ? 110.0f : 150.0f, k = fx == "pfx_h01_hit_heavy" ? 0.45f : 0.5f;
+            PlayFx(fx, pos, height / pxPerHeight * k, MathF.Atan2(dir.y, dir.x));
         }
 
         // h01Height > 0: Hakuen's floor crack (bolt, white-hot crack cooling to crimson, debris, smoke) instead of the wave
@@ -227,7 +229,14 @@ namespace ClashHorizon.Game
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
                         bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_hit") != null;
                         float hh = Has(e.b) ? F[e.b].Height() : Has(e.a) ? F[e.a].Height() : 150.0f;
-                        if (h01) H01Hit(pos, e.dir, kb, big, hh);
+                        if (h01 && Has(e.b))  // a swing reports its first touch (above the head on a down cut): the star stays on the body
+                        {
+                            Vec2 c = F[e.b].Center();
+                            float w = F[e.b].def.width * 0.5f;
+                            pos = new Vec2(Clampf(pos.x, c.x - w, c.x + w), Clampf(pos.y, c.y - hh * 0.2f, c.y + hh * 0.2f));
+                            if (F[e.a].weapon == 0 && F[e.a].move == MoveId.Jab) pos.y = c.y + hh * 0.25f;  // shortcut: the jab 1 hitbox reports its first touch above the head; fix the hitbox when jab 1 is redrawn
+                        }
+                        if (h01) H01Hit(pos, e.dir, big, lethal, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
