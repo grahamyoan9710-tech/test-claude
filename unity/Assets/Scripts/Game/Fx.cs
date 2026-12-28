@@ -529,6 +529,7 @@ namespace ClashHorizon.Game
         // The techniques' effects behind the fighters.
         public void DrawBack()
         {
+            if (match != null) H02Dusk();
             foreach (var s in sprites)
                 if (s.follow != -1 && !s.front) DrawSprite(s);
             H02Marks(true);

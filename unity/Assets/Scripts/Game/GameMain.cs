@@ -16,6 +16,7 @@ namespace ClashHorizon.Game
         int recFrom, recTo = -1, recEvery = 1, ultShow = -2, weaponShow = -1;  // --record, --ult, --weapon
         string recDir;
         char skillShow;
+        float skillGap = 300.0f;
         bool uncapped, teams;  // --uncapped, --teams (this run only, never saved)
         OnlineFight online;  // the connection to the other player, from the online menu to the results
         OnlineScreen room;
@@ -94,6 +95,7 @@ namespace ClashHorizon.Game
                 else if (a == "--ult" && i + 1 < args.Length) ultShow = Int(args[++i]);
                 else if (a == "--weapon" && i + 1 < args.Length) weaponShow = Int(args[++i]);
                 else if (a == "--skill" && i + 1 < args.Length) skillShow = args[++i][0];
+                else if (a == "--gap" && i + 1 < args.Length) skillGap = Int(args[++i]);  // how far the foe stands
             }
             if (recDir != null) Directory.CreateDirectory(recDir);
             if (host > 0 || join != null) screen = "online";
@@ -125,7 +127,7 @@ namespace ClashHorizon.Game
                 NewMatch();
                 if (ultShow >= -1) match.ShowUltimate(ultShow);
                 if (weaponShow >= 0) match.ShowWeapon(weaponShow);
-                if (skillShow != 0) match.ShowSkill(skillShow);
+                if (skillShow != 0) match.ShowSkill(skillShow, skillGap);
             }
             if (screen == "loading") loading = new LoadingScreen(kShipped);
             if (screen == "title") title = new TitleScreen();

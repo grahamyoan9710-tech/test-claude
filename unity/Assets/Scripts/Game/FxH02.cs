@@ -183,6 +183,16 @@ namespace ClashHorizon.Game
             return f.pos + H02At(62.0f * MathF.Cos(a), 84.0f + 14.0f * s, 1);
         }
 
+        // The stage goes dark under her ultimate, so the papers and the spirits stand out; the fighters stay lit.
+        void H02Dusk()
+        {
+            float k = 0.0f;
+            foreach (var f in match.fighters)
+                if (f.def.hero == Hero.H02 && f.move == FinalSmash && f.CurrentMove() is MoveDef mv)
+                    k = Maxf(k, Minf(1.0f, (f.moveFrame - 24) / 8.0f) * Minf(1.0f, (mv.duration - f.moveFrame) / 12.0f));
+            if (k > 0.0f) Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.5f * k));
+        }
+
         void H02Marks(bool back)
         {
             if (match == null) return;
