@@ -68,6 +68,16 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
     "roll": [("glide_a1", 7), ("glide_a1", 8), ("glide_a1", 9), ("glide_a2", 9), ("glide_a1", 4), ("glide_a1", 12)],
     "hurt": [("pain_a1", 0), ("pain_a1", 1), ("pain_a1", 2)], "airhurt": [("pain_a1", 10)], "dizzy": [("pain_a1", 5), ("pain_a1", 12), ("pain_a1", 5), ("pain_a1", 12), ("pain_a1", 5), ("pain_a1", 12)],
     "grabbed": [("pain_a1", 6)],
+    "tumble": [("down_a1", 7), ("down_a1", 8)] * 4, "knockdown": [("down_a1", 8)] + [("down_a1", 10)] * 3,
+    "getup": [("down_a1", 10), ("down_a1", 11), ("down_a1", 12), ("down_a1", 13), ("ward_a1", 7)],
+    "ledge": [("hang_a1", 7)] * 4, "climb": [("hang_a1", 7), ("hang_a1", 9), ("hang_a1", 3), ("hang_a2", 11), ("ward_a1", 7)],
+    "ledgeattack": [("hang_a2", 3), ("hang_a2", 11), ("hang_a1", 13), ("hang_a1", 6), ("dtilt_a1", 12), ("dtilt_a1", 6)],
+    "grab": [("throwb_a1", 7), ("throwa_a2", 7), ("throwa_a2", 1), ("throwb_a2", 13)], "hold": [("throwa_a2", 1), ("throwa_a2", 8)],
+    "pummel": [("throwa_a2", 8), ("throwa_a1", 9), ("throwa_a1", 2), ("throwa_a2", 1)],
+    "fthrow": [("throwa_a2", 3), ("throwa_a1", 3), ("throwa_a2", 11), ("throwa_a1", 4), ("throwa_a2", 1), ("throwb_a2", 13)],
+    "bthrow": [("throwb_a1", 7), ("throwb_a1", 1), ("throwb_a1", 2), ("throwb_a1", 8), ("throwa_a2", 3), ("throwb_a2", 13)],
+    "uthrow": [("throwa_a2", 8), ("throwb_a1", 12), ("throwa_a1", 6), ("throwa_a1", 13), ("throwb_a2", 13)],
+    "dthrow": [("throwb_a1", 3), ("throwb_a1", 10), ("throwb_a2", 11), ("throwb_a1", 12), ("throwb_a1", 5), ("down_a1", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
 TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1, y1) or outlines to erase
@@ -79,17 +89,32 @@ TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1,
     ("dsmash_a1", 8): [(166, 206, 172, 203, 172, 226, 160, 230, 157, 226)], ("dsmash_a1", 12): [(165, 211, 173, 211, 173, 232, 160, 231, 160, 222)],
     ("nair_a1", 12): [(158, 183, 168, 183)], ("bair_a1", 12): [(133, 227, 139, 231)],
     ("air_a2", 13): [(150, 157, 171, 184)], ("run_a1", 6): [(146, 214, 151, 232)], ("glide_a1", 9): [(161, 227, 175, 242)],
+    ("down_a1", 10): [(110, 160, 130, 160, 142, 185, 139, 200, 128, 200, 120, 185)], **{("hang_a1", i): [(134, 178, 149, 175, 149, 198, 139, 198, 139, 191, 134, 186)] for i in (6, 13)}, ("hang_a2", 11): [(92, 118, 98, 129)], ("throwb_a1", 12): [(138, 227, 151, 240)],
+    ("throwa_a2", 11): [(122, 161, 136, 172), (80, 135, 88, 148)], ("throwa_a1", 4): [(164, 184, 179, 183, 179, 193, 167, 194)],
     ("ftilt_a1", 4): [(112, 181, 119, 191), (189, 150, 204, 169)], ("ftilt_a1", 11): [(189, 150, 204, 169)],
 }
 AIR = "nair", "fair", "bair", "uair", "dair"          # these takes keep the height they were drawn at, and so do these drawings
-FLYING = {("run_a1", 3), ("run_a1", 7), ("ward_a1", 13), ("pain_a1", 10), *(("air_a2", i) for i in range(8, 13))}
+FLYING = {("run_a1", 3), ("run_a1", 7), ("ward_a1", 13), ("pain_a1", 10), *(("air_a2", i) for i in range(8, 13)), ("down_a1", 7), ("down_a1", 8),
+          ("hang_a1", 3), ("hang_a1", 7), ("hang_a1", 9), ("hang_a2", 3)}
 FEET = {  # a foot drawn flat, as on a floor: the hanging foot of another drawing, its box, and where that goes; below: what to erase
     k: [(("uair_a1", 8), (96, 225, 110, 242), (x, y), (x - 5, y, x + 17, 250))] for k, x, y in (
         (("uair_a1", 9), 97, 230), (("uair_a1", 10), 97, 230), (("uair_a1", 11), 96, 232), (("uair_a1", 12), 96, 232),
-        (("air_a2", 8), 105, 229), (("air_a2", 9), 97, 230), (("air_a2", 11), 97, 232), (("air_a2", 12), 96, 231))}
+        (("air_a2", 8), 105, 229), (("air_a2", 9), 97, 230), (("air_a2", 11), 97, 232), (("air_a2", 12), 96, 231), (("hang_a1", 7), 98, 228))}
 FEET["air_a2", 8].append((("air_a2", 12), (141, 224, 160, 240), (127, 226), (125, 227, 148, 250)))
 FELT = {**{("pain_a1", i): "hurt" for i in (0, 1, 2, 6, 10)}, ("pain_a1", 5): "dazed", ("pain_a1", 12): "dazed"}
 SWAY = {"dizzy": (0, 4, 5, 0, -4, -5)}         # pixels her head leans, her feet stay
+SWING = {"ledge": (0, 2, 3, 1)}                # pixels her feet swing, her hand on the ledge stays
+LIFT = {"knockdown": (0, -6, 1, -6), "getup": (-6, 0, 0, 0, 0)}   # she bounces once on her back; her sleeve lies nearer to us
+SPIN = {"tumble": (0, 0, 1, 1, 2, 2, 3, 3)}    # quarter turns backwards round her belt: no pixel is redrawn
+BELT = {("down_a1", 7): (113, 171), ("down_a1", 8): (112, 200)}
+PAINT = {  # eyes shut, mouth open, on the faces that lie too far back for FACES: colour of INKS, then its pixels
+    ("down_a1", 7): dict(s="90,140 91,140 90,142 91,142 92,142 90,143 91,143 92,143 98,140 99,140 100,140 98,141 99,141 100,141 95,146",
+                         k="90,141 91,141 92,141 93,140 98,139 99,139 100,139 96,145 98,145", d="97,145 96,146 97,146"),
+    ("down_a1", 8): dict(s="79,184 80,184 81,185 81,186 81,187 80,188 81,188 86,180 84,182 85,182 86,182 86,187 86,188 85,188 87,188",
+                         k="80,185 80,186 80,187 79,188 84,181 85,181 86,181 88,185 87,187", d="88,186 87,186"),
+    ("down_a1", 10): dict(s="81,209 81,210 83,210 81,211 83,211 81,212 83,212 78,217 79,217 78,218 79,218 78,219 77,219 79,220 78,220 85,215 83,219 84,219 83,218",
+                          k="82,209 82,210 82,211 82,212 79,216 80,217 80,218 79,219 85,216 84,218", d="85,217 84,217"),
+}
 PAD = 64
 # Glaive: (take, drawing, rear fist, front fist[, options]). angle: where the blade points, else from fist to fist; at:
 # the front fist on the shaft; up: the edge leads upwards; head: the shaft passes behind her head; hidden: PixelLab hid
@@ -119,6 +144,14 @@ FISTS = {  # a round stump: the fist of the same pose in the other take, and whe
 _art = np.zeros((256, 256), int)
 _art[:len(HAND), :len(HAND[0])] = HAND
 _art = big(_art)
+
+
+def toned(a):
+    """PixelLab draws the poses a little paler than the guard: the same blacks and whites again. For the game and the previews."""
+    lut = np.interp(np.arange(256), [0, 22, 41, 72, 119, 160, 201, 231, 255], [0, 10, 33, 69, 121, 169, 214, 241, 255])
+    a = a.copy()
+    a[:, :, :3] = lut[a[:, :, :3]].round()
+    return a
 
 
 def open_hand(wrist, angle, far):
@@ -180,6 +213,10 @@ def frame(take, i, wrist=None, angle=0, where=""):
     if (take, i) in FISTS:
         other, j, at = FISTS[take, i]
         b = over(fist(body(other, j)[0], at, 8), b)
+    for ink, dots in PAINT.get((take, i), {}).items():
+        for dot in dots.split():
+            x, y = map(int, dot.split(","))
+            b[y + drop, x, :3] = INKS[ink]
     if (take, i) in FELT:
         b = faced(b, FELT[take, i])
     if wrist:                                 # the fist is all there is past the wrist, but the sleeve under it stays
@@ -194,8 +231,9 @@ def frame(take, i, wrist=None, angle=0, where=""):
         else:
             b[(fist(b, wrist + 8 * np.array([np.cos(t), -np.sin(t)]), 11)[:, :, 3] > 0)] = HAIR
         b = over(hand, b)
+    if wrist is not None or (take, i) in FEET:
         lab, n = nd.label(b[:, :, 3], np.ones((3, 3)))
-        b[lab != 1 + np.argmax(nd.sum(b[:, :, 3] > 0, lab, range(1, n + 1)))] = 0     # crumbs of the fist
+        b[lab != 1 + np.argmax(nd.sum(b[:, :, 3] > 0, lab, range(1, n + 1)))] = 0     # crumbs of the fist or of the foot
     return b.astype(np.uint8)
 
 
@@ -235,7 +273,14 @@ if __name__ == "__main__":
             f = make(*spec)
             if m in SWAY:
                 f = np.stack([np.roll(row, round(SWAY[m][n] * (FLOOR - y) / 130), 0) for y, row in enumerate(f)])
+            if m in SWING:
+                f = np.stack([np.roll(row, round(SWING[m][n] * max(0, y - 110) / 130), 0) for y, row in enumerate(f)])
+            if m in LIFT:
+                f = np.roll(f, -LIFT[m][n], 0)
+            if m in SPIN:
+                bx, by = BELT[spec]
+                f = np.roll(np.rot90(np.roll(f, (128 - by, 128 - bx), (0, 1)), SPIN[m][n]), 42, 0)
             y, x = np.nonzero(f[:, :, 3])
-            assert (y.max() == FLOOR + (PAD if m in GLAIVE else 0) or specs[n][:2] in FLYING or m in AIR and y.max() < FLOOR + 5) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
+            assert (y.max() == FLOOR + (PAD if m in GLAIVE else 0) - LIFT.get(m, [0] * 9)[n] or m in SPIN or specs[n][:2] in FLYING or m in AIR and y.max() < FLOOR + 5) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
             Image.fromarray(f).save(os.path.join(PXA, m, f"f_{n:02d}.png"))
         print(m, len(specs))
