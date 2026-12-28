@@ -30,7 +30,7 @@ namespace ClashHorizon.Game
             Trail(DSpecial, 13, "trail_dspecial"),
             new Cue { slot = 0, move = DSpecial, from = 16, name = "slam", x = 104, up = 2, stays = true },
             new Cue { slot = -1, move = NSpecial, from = 5, until = 14, name = "palm", x = 16, up = 74, grow0 = 0.12f, grow = 0.022f },
-            new Cue { slot = -1, move = SSpecial, from = 5, name = "slide", x = 119, up = 2, stays = true },
+            new Cue { slot = -1, move = SSpecial, from = 5, name = "slide", x = 130, up = 2, stays = true },
             new Cue { slot = -1, move = USpecial, from = 4, name = "spiral", size = 1.05f, rise = 0.55f, behind = true },
             new Cue { slot = -1, move = USpecial, from = 4, name = "spiral_front", size = 1.05f, rise = 0.55f },
             new Cue { slot = -1, move = DSpecial, from = 2, until = 26, name = "ward", up = 2, size = 0.78f },
@@ -117,7 +117,7 @@ namespace ClashHorizon.Game
             if (e.a < 0)  // what she threw (the trap has its own seal)
             {
                 int with = h02Shot[by & 3];
-                if (with != DSpecial) H02Fx("pop", pos, with == SSpecial ? 0.60f : f.weapon == 1 ? 1.05f : 0.95f, 0.0f, side);
+                if (with != DSpecial) H02Fx("pop", e.b >= 0 ? new Vec2(F[e.b].pos.x, pos.y) : pos, with == SSpecial ? 0.60f : f.weapon == 1 ? 1.05f : 0.95f, 0.0f, side);
             }
             else if (mv == FinalSmash)
             {
