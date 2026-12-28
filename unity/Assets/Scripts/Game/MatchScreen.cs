@@ -361,13 +361,13 @@ namespace ClashHorizon.Game
             Render.DrawOrb(m, time);
             Render.DrawItems(m, time);
             fx.DrawBack();
-            // Grabbed fighters and victims are drawn late so they stay visible, then Hakuen's blade over them while its hit freezes; a final smash darkens the scene behind its user.
+            // Grabbed fighters and victims are drawn late so they stay visible, then Hakuen over them during its weapon attacks (the blade stays in sight); a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 3; ++pass)
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    bool blade = !late && f.hitlag > 0 && f.weapon >= 0 && f.def.hero == Hero.H01;
+                    bool blade = f.state == FState.Attack && f.weapon >= 0 && f.def.hero == Hero.H01;
                     if (pass == (blade ? 2 : late ? 1 : 0) && f.id != star) Render.DrawFighter(f, m, time, debug);
                 }
             if (star >= 0)
