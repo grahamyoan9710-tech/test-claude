@@ -28,6 +28,13 @@ HAND = [list(map(int, r)) for r in (          # pointing right, seen from its ba
     "222223344444430",
     "333333333333300",
     "004444000000000")]
+FACES = {  # over her eyes and mouth: k ink, s skin, p its shade, d the dark of the mouth, w teeth, . as drawn
+    "hurt": ("kksssssss.....", ".skkssssssskks", "..sskkssskksss", ".sskkssssskkss", ".sksssssssss..", "...sssssssss..", "...sskkkkss...",
+             "...skwwwwks...", "...kddddddk...", "...skkkkkks..."),
+    "dazed": ("sssssssss.....", ".sssssssssssss", ".sssssssssssss", ".kkkkksssskkks", ".sssssssssss..", "...sssssssss..", "...sssssssss..",
+              "...sskkssss...", "...skddksss...", "....skksss...."),
+}
+INKS = {"k": (30, 12, 28), "s": (253, 217, 184), "p": (190, 66, 72), "d": (92, 10, 34), "w": (255, 246, 240)}
 MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker hand, hair: in front of her hair, add: a hand PixelLab left out]]) for each frame
     "jab": [("jab_b2", 7), ("jab_b2", 8), ("jab_b2", 9, (197, 151), 40, "far"), ("jab_b2", 10, (199, 153), 36, "far"),
             ("jab_b2", 11, (185, 157), 36, "far"), ("jab_b2", 12), ("jab_b2", 13)],
@@ -52,6 +59,7 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
     "bair": [("bair_a1", 7), ("bair_a1", 8), ("bair_a1", 9), ("bair_a1", 3), ("bair_a1", 4), ("bair_a1", 12), ("nair_a1", 13)],
     "uair": [("uair_a1", 7), ("uair_a1", 8), ("uair_a1", 9, (145, 100), 90, "far"), ("uair_a1", 10, (145, 100), 90, "far"), ("uair_a1", 11),
              ("uair_a1", 12), ("nair_a1", 13)],
+    "dair": [("dair_b1", 7), ("dair_b2", 8), ("dair_b1", 9), ("dair_b1", 10), ("dair_b1", 11), ("dair_b1", 12), ("nair_a1", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
 TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1, y1) or outlines to erase
@@ -123,9 +131,25 @@ def degreyed(b):
     """PixelLab leaves olive grey patches, a colour she does not have: they take the colour around them."""
     c = b[:, :, :3].astype(int)
     grey = (b[:, :, 3] > 0) & (abs(c[:, :, 0] - c[:, :, 1]) < 24) & (c[:, :, 0] >= c[:, :, 2]) & (abs(c.sum(2) - 320) < 110)
+    lab, n = nd.label(b[:, :, 3] == 0)
+    grey |= np.isin(lab, 1 + np.nonzero(nd.sum(lab > 0, lab, range(1, n + 1)) < 4)[0])            # and pinholes: the same
+    b[grey, 3] = 255
     known = (b[:, :, 3] > 0) & ~grey
     b[:, :, :3] = b[(*nd.distance_transform_edt(~known, return_distances=False, return_indices=True), )][:, :, :3]
     b[b[:, :, 3] == 0] = 0
+    return b
+
+
+def faced(b, kind):
+    """Another face. PixelLab gives her the same one in every drawing: find it, then draw over it."""
+    model, d = body("pain_a1", 0)
+    model = np.roll(model, -d, 0)[133:147, 109:125, :3].astype(int)
+    at = min(((y, x) for y in range(95, 165) for x in range(85, 165)),
+             key=lambda p: abs(b[p[0]:p[0] + 14, p[1]:p[1] + 16, :3].astype(int) - model).sum())
+    for y, row in enumerate(FACES[kind]):
+        for x, c in enumerate(row):
+            if c != ".":
+                b[at[0] + 3 + y, at[1] + 1 + x, :3] = INKS[c]
     return b
 
 
