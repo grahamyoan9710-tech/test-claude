@@ -115,7 +115,7 @@ namespace ClashHorizon.Core
                     {
                         foreach (var p in platforms)
                         {
-                            if (!p.solid) continue;
+                            if (!p.solid && (oldGame || f.state != FState.Hitstun)) continue;  // a launched fighter bounces off a ledge's underside
                             if (f.pos.x < p.rect.Left() - w * 0.4f || f.pos.x > p.rect.Right() + w * 0.4f) continue;
                             float headPrev = prevFeet - h, headNew = f.pos.y - h;
                             if (headPrev >= p.rect.Bottom() - 1.0f && headNew < p.rect.Bottom())

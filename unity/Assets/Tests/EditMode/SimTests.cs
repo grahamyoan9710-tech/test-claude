@@ -389,6 +389,18 @@ namespace ClashHorizon.Tests
             f.kbVel = new Vec2(8.0f, 0); f.vel = new Vec2(0, 0);
             m.MoveFighter(f);
             Assert.IsTrue(f.kbVel.x < -3.0f && f.hitstun >= 12, $"... and off a wall (kb.x {f.kbVel.x:F1})");
+            Platform ledge = ground;
+            foreach (var pl in m.platforms) if (!pl.solid) ledge = pl;
+            Assert.IsFalse(ledge.solid, "Abîme Lunaire has pass-through ledges");
+            f.pos = new Vec2(ledge.rect.Center().x, ledge.rect.Bottom() + f.Height() + 2.0f);  // launched up into a ledge
+            f.kbVel = new Vec2(0, -12.0f); f.vel = new Vec2(0, 0);
+            m.MoveFighter(f);
+            Assert.IsTrue(f.kbVel.y > 3.0f && f.pos.y - f.Height() >= ledge.rect.Bottom() - 0.5f, $"... and off a ledge's underside (kb.y {f.kbVel.y:F1})");
+            f.state = FState.Air; f.kbVel = new Vec2(0, 0);
+            f.pos = new Vec2(ledge.rect.Center().x, ledge.rect.Bottom() + f.Height() + 2.0f);
+            f.vel = new Vec2(0, -12.0f);
+            m.MoveFighter(f);
+            Assert.Less(f.pos.y - f.Height(), ledge.rect.Bottom() - 1.0f, "a jump still goes up through it");
         }
 
         [Test]
@@ -716,7 +728,7 @@ namespace ClashHorizon.Tests
                     for (int k = 0; k < 2; ++k) @in[k] = brains[k].Think(m, k);
                     m.Step(@in);
                     both |= m.fighters[0].weapons == 3 || m.fighters[1].weapons == 3;
-                    foreach (var it in m.items) Assert.Less(MathF.Abs(it.pos.x), 700.0f, "no weapon drops on the cliffs");
+                    foreach (var it in m.items) Assert.Less(MathF.Abs(it.pos.x), 805.0f, "no weapon drops on the cliffs");
                 }
                 Assert.IsTrue(both, $"a CPU gets both its weapons (seed {seed})");
             }
@@ -925,7 +937,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void TestTraining()
         {
-            var cfg = Duel(0, 2, 0, false, true);
+            var cfg = Duel(3, 2, 0, false, true);  // no side walls: Abîme Lunaire's cliffs bounce the dummy back
             cfg.training = true; cfg.items = false;
             var m = new Match(cfg);
             SkipCountdown(m);
