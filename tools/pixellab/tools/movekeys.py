@@ -15,9 +15,10 @@ from walkguide import SHANK, THIGH, swung
 HEAD = ("NOSE", "RIGHT EYE", "LEFT EYE", "RIGHT EAR", "LEFT EAR")
 
 
-def P(hip, lean, turn, near, far, nfoot, ffoot, head=0, across=False):
+def P(hip, lean, turn, near, far, nfoot, ffoot, head=0, across=False, spin=0):
     """hip: (right, down) from the guard. lean: degrees forward. turn: pixels the near shoulder comes forward.
-    across: the far arm is in front of the chest, not behind it."""
+    across: the far arm is in front of the chest, not behind it. spin: then the whole of her falls backwards round her
+    hips, in degrees (90: flat on her back)."""
     return locals()
 
 
@@ -273,6 +274,47 @@ MOVES = {
         P((4, 11), 15, 0, (116, 204), (152, 202), (94, 234), (147, 232), 4),
         P((-3, -7), -7, 0, (126, 158), (150, 154), (108, 234), (138, 232), -1),
     ],
+    # Knocked down and back up: thrown on her back, flat, flat, sits up on one hand, kneels, rises.
+    "down": [
+        P((-6, 4), -14, 0, (78, 146), (160, 140), (124, 220), (158, 210), 0, spin=26),
+        P((0, 28), -4, 0, (92, 150), (160, 146), (134, 236), (160, 224), 0, spin=60),
+        P((8, 42), 0, 0, (126, 166), (156, 190), (126, 270), (130, 254), 0, spin=90),
+        P((8, 43), 0, 0, (126, 172), (150, 196), (126, 271), (130, 256), 0, spin=91),
+        P((-8, 50), -26, -2, (66, 230), (148, 206), (150, 233), (172, 232), 2),
+        P((-2, 22), 14, 0, (104, 200), (154, 196), (80, 230), (152, 232), 2),
+        P((0, 13), 8, 0, (108, 188), (156, 180), (92, 234), (150, 232), 1),
+    ],
+    # The ledge: hangs by her leading hand, twice; pulls up, presses down on it, crouches on top; then a low sweep of the leg.
+    "hang": [
+        P((-6, -4), -6, 0, (92, 186), (164, 98), (106, 234), (130, 226), -2),
+        P((-8, -3), -10, 0, (86, 182), (162, 99), (112, 232), (140, 222), -2),
+        P((-2, -4), 6, 0, (138, 176), (170, 134), (108, 224), (146, 212)),
+        P((2, -8), 22, 2, (156, 206), (174, 202), (106, 218), (142, 206), 1),
+        P((0, 21), 26, 2, (140, 214), (166, 214), (80, 231), (144, 232), 2),
+        P((-4, 25), -10, -4, (76, 218), (124, 202), (82, 230), (184, 230), 1),
+        P((-3, 23), -4, -2, (84, 212), (138, 198), (82, 231), (178, 231), 1),
+    ],
+    # Grabs: reaches, holds, drives her knee up; then forward: gathers, enters with the near arm; up: scoops, lifts.
+    "throwa": [
+        P((12, 6), 12, 2, (178, 168), (204, 152), (94, 231), (166, 232)),
+        P((4, 4), 4, 0, (156, 170), (178, 158), (94, 234), (154, 232)),
+        P((8, -1), -6, 0, (152, 180), (174, 172), (108, 234), (158, 206)),
+        P((-6, 11), -4, -6, (100, 182), (150, 184), (92, 234), (146, 232)),
+        P((20, 11), 16, 10, (204, 164), (134, 192), (96, 230), (178, 232)),
+        P((4, 21), 26, 2, (152, 212), (172, 206), (92, 233), (156, 232), 2),
+        P((3, -7), -9, 0, (100, 112), (172, 92), (108, 234), (140, 231), -2),
+    ],
+    # Back: turns the foe round her, throws behind, follows through. Down: lifts the wrist, folds to one knee, pins.
+    # Then her victory: she stands tall and signs a seal.
+    "throwb": [
+        P((2, 8), 4, 6, (146, 182), (166, 170), (94, 233), (150, 232), 0, True),
+        P((-9, 9), -14, -8, (56, 164), (106, 176), (88, 233), (146, 230), 0, True),
+        P((-12, 14), -18, -9, (50, 190), (98, 192), (86, 233), (146, 230), 1, True),
+        P((4, 0), 0, 2, (166, 156), (182, 116), (96, 234), (152, 232), -1),
+        P((8, 26), 32, 4, (170, 224), (186, 220), (86, 229), (160, 232), 3),
+        P((8, 28), 35, 4, (166, 229), (183, 226), (86, 229), (160, 232), 3),
+        P((-1, -7), -3, 0, (142, 160), (168, 178), (112, 234), (134, 232), -1),
+    ],
 }
 
 
@@ -302,7 +344,7 @@ def knee(hip, ankle):
     return hip + v / d * along + np.array([v[1], -v[0]]) / d * side, ankle
 
 
-def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head, across):
+def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head, across, spin):
     S = {j["label"]: np.array([j["x"], j["y"]]) * SIZE for j in src}
     mid = (S["RIGHT HIP"] + S["LEFT HIP"]) / 2
     at = mid + np.array(hip, float)
@@ -321,6 +363,8 @@ def pose(src, hip, lean, turn, near, far, nfoot, ffoot, head, across):
         k, a = knee(hp, np.array(foot, float))
         for n, p in (("SHOULDER", sh), ("ELBOW", e), ("ARM", h), ("HIP", hp), ("KNEE", k), ("LEG", a)):
             out[f"{s} {n}"] = p
+    if spin:
+        out = {n: at + [f[0], -f[1]] for n, p in out.items() for f in [swung(spin, ((p - at)[0], -(p - at)[1]))]}
     z = {"LEFT ELBOW": 1, "LEFT ARM": 1} if across else {}
     return [{**j, "z_index": z.get(j["label"], j["z_index"]), "x": round(float(out[j["label"]][0]) / SIZE, 4),
              "y": round(float(out[j["label"]][1]) / SIZE, 4)} for j in src]
@@ -336,6 +380,6 @@ if __name__ == "__main__":
         for i, (f, p) in enumerate(zip(frames, MOVES[name])):
             got = {j["label"]: (j["x"] * SIZE, j["y"] * SIZE) for j in f}
             off = [f"{n} short by {d:.0f}" for n, w in (("RIGHT ARM", "near"), ("LEFT ARM", "far"), ("RIGHT LEG", "nfoot"),
-                   ("LEFT LEG", "ffoot")) if (d := np.hypot(*np.subtract(got[n], p[w]))) > 1]
+                   ("LEFT LEG", "ffoot")) if not p["spin"] and (d := np.hypot(*np.subtract(got[n], p[w]))) > 1]
             off += [f"{n} under the floor" for n in ("RIGHT KNEE", "LEFT KNEE") if got[n][1] > 239]
             print(name, i, *off)
