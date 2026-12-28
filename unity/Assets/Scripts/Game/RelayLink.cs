@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using ClashHorizon.Core;
 using Unity.Networking.Transport;
@@ -6,8 +7,10 @@ using Unity.Networking.Transport.Relay;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Multiplayer;
+using Unity.Services.Qos;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
+using UnityEngine;
 
 namespace ClashHorizon.Game
 {
@@ -25,13 +28,28 @@ namespace ClashHorizon.Game
         public static async Task<RelayLink> Host(string profile = null)
         {
             await SignIn(profile);
-            var room = await RelayService.Instance.CreateAllocationAsync(1);
+            var room = await RelayService.Instance.CreateAllocationAsync(1, await Nearest());
             string code = await RelayService.Instance.GetJoinCodeAsync(room.AllocationId);
-            UnityEngine.Debug.Log("online: relay in " + room.Region);
+            Debug.Log("online: relay in " + room.Region);
             var link = new RelayLink(Driver(room.ToRelayServerData(RelayProtocol.DTLS))) { Code = code };
             if (link.driver.Bind(NetworkEndpoint.AnyIpv4) == 0 && link.driver.Listen() == 0) return link;
             link.Dispose();
             throw new InvalidOperationException("Relay: no free network port");
+        }
+
+        // The region with the best ping. Left to itself, Unity takes the first of its list (the US) when all its pings are lost.
+        static async Task<string> Nearest()
+        {
+            try
+            {
+                var pings = await QosService.Instance.GetSortedRelayQosResultsAsync(null);  // only the regions that answered
+                Debug.Log("online: pings " + string.Join(", ", pings.Select(p => $"{p.Region} {p.AverageLatencyMs} ms")));
+                if (pings.Count > 0) return pings[0].Region;
+            }
+            catch (Exception e) { Debug.LogWarning("online: no pings, " + e.Message); }
+            double utc = TimeZoneInfo.Local.BaseUtcOffset.TotalHours;
+            if (utc < -1.0 || utc > 4.0) return null;  // Unity's default
+            return (await RelayService.Instance.ListRegionsAsync()).Find(r => r.Id.StartsWith("europe", StringComparison.Ordinal))?.Id;
         }
 
         // A wrong code throws RelayServiceException.
