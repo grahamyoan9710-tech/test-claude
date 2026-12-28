@@ -11,14 +11,16 @@ namespace ClashHorizon.Game
     {
         public enum Result { Running, Finished, Quit, Options }
 
-        const int kCutHold = 66, kCutOut = 14;  // frames a final smash's cut-in holds the fight, then slides out
-        readonly Match m;
+        const int kCutHold = Match.kCutHold, kCutOut = 14;  // frames a final smash's cut-in holds the fight, then slides out
+        Match m;  // online, another object after each rollback
+        readonly OnlineFight online;  // null: both players are here
+        readonly bool onlineCpu;      // --demo: a CPU plays this machine's side
         readonly List<CpuBrain> brains = new List<CpuBrain>();
         readonly InputState[] inputs = new InputState[4];  // reused: no garbage per frame
         Vec2 camPos = new Vec2(0.0f, -150.0f);
         float camZoom = 0.8f, finishZoom = 1.0f, time;
         Vector2 shake;
-        int endTimer, cutT = -1;
+        int endTimer;
         readonly Fx fx = new Fx();
         int shown;  // frames drawn, for « PRÊTS ? »
         readonly float[] popValue, seenPercent;  // « +14 % »: the damage a fighter took, summed over a combo
@@ -28,9 +30,13 @@ namespace ClashHorizon.Game
 
         public Match Match => m;
 
-        public MatchScreen(MatchConfig cfg, bool debug = false)
+        public MatchScreen(OnlineFight online, bool cpu, bool debug) : this(online.Match, debug) => (this.online, onlineCpu) = (online, cpu);
+        public MatchScreen(MatchConfig cfg, bool debug = false) : this(new Match(cfg), debug) { }
+
+        MatchScreen(Match m, bool debug)
         {
-            m = new Match(cfg);
+            this.m = m;
+            var cfg = m.cfg;
             this.debug = debug || Settings.Current.showHitboxes;
             foreach (var f in m.fighters)
             {
@@ -52,6 +58,7 @@ namespace ClashHorizon.Game
             time += 1.0f / 60.0f;
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (!catchUp && kb != null && kb.f1Key.wasPressedThisFrame) debug = !debug;
+            if (online != null) return UpdateOnline(catchUp);
             foreach (var f in m.fighters)  // a pad unplugged mid-fight pauses it
             {
                 int dev = Controls.PortDevice(f.port);
@@ -73,10 +80,14 @@ namespace ClashHorizon.Game
                 }
             }
             if (!anyHuman && !catchUp && Controls.AnyPausePressed()) { OpenPause(-1); return Result.Running; }
-            bool held = cutT >= 0 && cutT < kCutHold;
             bool slow = m.finished && endTimer < 36 && endTimer % 3 != 0;  // « GAME »: the fight's last blow at a third of the speed
-            if (!held && !slow) StepFight();
-            cutT = m.freezeTimer > 0 ? cutT + 1 : -1;
+            if (!m.CutHeld && !slow) StepFight();
+            m.CountCut();
+            return AfterStep();
+        }
+
+        Result AfterStep()
+        {
             UpdateCamera(false);
             shake = fx.ShakeOffset() * Settings.Current.ShakeScale;  // shortcut: no attract-mode halving until an attract fight is ported
             if (m.finished)
@@ -85,6 +96,33 @@ namespace ClashHorizon.Game
                 if (++endTimer > 87) return Result.Finished;
             }
             return Result.Running;
+        }
+
+        // No pause and no slowed end online: the fight runs on for the other player.
+        int leaveAsk;  // frames left to press it again
+        Result UpdateOnline(bool catchUp)
+        {
+            bool playing = online.State == OnlineFight.Status.Playing, quit = !catchUp && Controls.AnyPausePressed();
+            if (leaveAsk > 0) --leaveAsk;
+            else if (quit) (quit, leaveAsk) = (false, 180);
+            if (!m.finished && (!playing || quit))
+            {
+                Debug.Log($"online: {(playing ? "quit" : online.State.ToString())} at frame {online.Frame}");
+                return Result.Quit;
+            }
+            if (online.Update(onlineCpu ? brains[online.Port].Think(m, online.Port) : Controls.ReadOnline(online.Port)))
+            {
+                m = online.Match;
+                Show();
+            }
+            if (!m.finished && endTimer > 0)  // the last blow was a wrong guess
+            {
+                endTimer = 0;
+                Audio.SetMusic(2);
+            }
+            var r = AfterStep();
+            if (r == Result.Finished) Debug.Log($"online: finished at frame {online.Frame}, winner {m.winner}, {online.Rollbacks} rollbacks, longest {online.LongestRollback}");
+            return r;
         }
 
         void StepFight()
@@ -98,6 +136,11 @@ namespace ClashHorizon.Game
             }
             DemoShows();
             m.Step(inputs);
+            Show();
+        }
+
+        void Show()  // the last step's effects and sounds
+        {
             fx.OnEvents(m);
             fx.Update(m);
             TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
@@ -283,7 +326,7 @@ namespace ClashHorizon.Game
 
         public Rl.Camera2D Camera()
         {
-            Vector2 go = Render.GoShake(m), cut = cutT >= 0 ? Ui.Slam((float)((float)(cutT / 60.0f) - 0.6f)) : Vector2.zero;
+            Vector2 go = Render.GoShake(m), cut = m.cutT >= 0 ? Ui.Slam((float)((float)(m.cutT / 60.0f) - 0.6f)) : Vector2.zero;
             Vec2 target = camPos;
             float zoom = camZoom, k = fx.Punch;
             if (k > 0.0f)  // impact: the camera punches in on the blow (shortcut: no attract mode until the menus, P4)
@@ -358,6 +401,11 @@ namespace ClashHorizon.Game
             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();
             if (m.finished) DrawGame();  // shortcut: shown in every fight, until attract mode (which skips it) comes with the menus (P4)
+            if (leaveAsk > 0 && !m.finished)
+            {
+                string ask = (Controls.PadPrompts() ? "START" : "ÉCHAP") + " encore une fois : quitter le combat";
+                Common.DrawTextOutlined(ask, (Rl.kScreenW - Common.TextWidth(ask, 22)) * 0.5f, 84, 22, Rl.WHITE, Ui.kInk);
+            }
             if (debug) Common.DrawTextOutlined("F1 : zones de coup", 10, Rl.kScreenH - 150, 16, Rl.WHITE, Ui.kInk);
             if (paused) DrawPause();
         }
@@ -365,7 +413,7 @@ namespace ClashHorizon.Game
         // drawUltCutIn: a final smash's cut-in, held kCutHold frames, then slid out in kCutOut.
         void DrawUltCutIn()
         {
-            int c = cutT;
+            int c = m.cutT;
             if (c < 0 || c >= kCutHold + kCutOut || m.freezeOwner < 0 || m.freezeOwner >= m.fighters.Count) return;
             Fighter f = m.fighters[m.freezeOwner];
             var (fill, deep) = Ui.Flood(f.def.hero);

@@ -238,8 +238,8 @@ namespace ClashHorizon.Game
             return new Rect(56, b.top, b.nameX + Ui.BigWidth(kTabs[i], i == tab ? 76 : 46, Ui.Face.Cond) - 56, b.h);
         }
         static readonly Rect kClose = new Rect(1200, 40, 40, 40);
-        static Rect RowRect(int r) => new Rect(kX, kRowsY + r * kRowH, kR - kX, kRowH);
-        static float RowCy(int r) => kRowsY + r * kRowH + 26.0f;
+        internal static Rect RowRect(int r) => new Rect(kX, kRowsY + r * kRowH, kR - kX, kRowH);
+        internal static float RowCy(int r) => kRowsY + r * kRowH + 26.0f;
 
         static float SegWidth(string s) => MathF.Max(64.0f, Ui.CapsWidth(s, 10, 0.1f) + 1.0f + 24.0f);
         static float TogWidth(string[] opts)
@@ -248,7 +248,7 @@ namespace ClashHorizon.Game
             foreach (string o in opts) w += SegWidth(o);
             return w;
         }
-        static Rect TogSeg(string[] opts, float cy, int k)
+        internal static Rect TogSeg(string[] opts, float cy, int k)
         {
             float x = kR - TogWidth(opts) + 1.0f;
             for (int i = 0; i < k; ++i) x += SegWidth(opts[i]);
@@ -259,8 +259,8 @@ namespace ClashHorizon.Game
             float w = 32.0f + MathF.Max(196.0f, Ui.CapsWidth(text, 10, 0.12f) + 1.2f) + 32.0f + 2.0f;
             return new Rect(kR - w, cy - 17, w, 34);
         }
-        static Rect SelPrev(string text, float cy) => new Rect(SelBox(text, cy).x + 1, cy - 16, 32, 32);
-        static Rect SelNext(string text, float cy) => new Rect(SelBox(text, cy).xMax - 33, cy - 16, 32, 32);
+        internal static Rect SelPrev(string text, float cy) => new Rect(SelBox(text, cy).x + 1, cy - 16, 32, 32);
+        internal static Rect SelNext(string text, float cy) => new Rect(SelBox(text, cy).xMax - 33, cy - 16, 32, 32);
         static Rect NumPrev(float cy) => new Rect(kR - 120, cy - 16, 32, 32);
         static Rect NumNext(float cy) => new Rect(kR - 32, cy - 16, 32, 32);
         static Rect SliderPrev(float cy) => new Rect(kR - 362, cy - 16, 32, 32);
@@ -770,7 +770,7 @@ namespace ClashHorizon.Game
         }
 
         // ---- Drawing ----
-        static void Hair(Rect r, float a) => Rl.DrawRectangleLinesEx(r.x, r.y, r.width, r.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
+        internal static void Hair(Rect r, float a) => Rl.DrawRectangleLinesEx(r.x, r.y, r.width, r.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
         static void Skewed(Rect r, Color32 c)  // leaning like the blade (CSS skewX(-12deg) around its centre)
         {
             float k = r.height * 0.5f * Ui.kLean;
@@ -778,7 +778,7 @@ namespace ClashHorizon.Game
         }
         static void Chevron(Rect r, int dir, float size, float a) =>
             Ui.DrawIcon(dir < 0 ? Icon.ChevronL : Icon.ChevronR, r.center, size, Rl.WithAlpha(Ui.Hovered(r) ? Ui.kSilver : Ui.kMist, a), 2.0f);
-        static void Toggle(string[] opts, int chosen, float cy, float a)
+        internal static void Toggle(string[] opts, int chosen, float cy, float a)
         {
             float w = TogWidth(opts);
             Hair(new Rect(kR - w, cy - 17, w, 34), a);
@@ -790,6 +790,26 @@ namespace ClashHorizon.Game
                 Color32 ink = on ? Ui.kNight : Ui.Hovered(g) ? Ui.kSilver : Ui.kMist;
                 Ui.Caps(opts[k], g.x + (g.width - Ui.CapsWidth(opts[k], 10, 0.1f) - 1.0f) * 0.5f, cy, 10, 0.1f, Rl.WithAlpha(ink, a));
             }
+        }
+        internal static void Select(string v, float cy, float a)  // « < value > »
+        {
+            var sb = SelBox(v, cy);
+            Hair(sb, a);
+            Chevron(SelPrev(v, cy), -1, 14, a);
+            Chevron(SelNext(v, cy), 1, 14, a);
+            Ui.Caps(v, sb.x + (sb.width - Ui.CapsWidth(v, 10, 0.12f) - 1.2f) * 0.5f, cy, 10, 0.12f, Rl.WithAlpha(Ui.kSilver, a));
+        }
+        // A row's band, mark and hairline, its title and what it is
+        internal static void RowBack(Rect rr, string title, string sub, bool on, float a)
+        {
+            if (on)
+            {
+                Rl.DrawRectangleRec(kX - 12, rr.y, rr.width + 24, rr.height - 1, Rl.WithAlpha(Ui.kSilver, 0.045f * a));
+                Skewed(new Rect(kX - 26, rr.y + 9, 6, 34), Rl.WithAlpha(Ui.kBlue, a));
+            }
+            Rl.DrawRectangleRec(rr.x, rr.yMax - 1, rr.width, 1, Rl.WithAlpha(kRim, 0.12f * a));
+            Ui.Big(title.ToUpperInvariant(), rr.x, rr.y + 6.65f, 24, Ui.Face.Cond, Rl.WithAlpha(on ? kWhite : Ui.kMist, a), 0.84f, 0.04f, 0, default);
+            DrawText(sub, rr.x, rr.y + 30.81f, 12, Rl.WithAlpha(on ? Ui.kMist : Ui.kDim, a), B);
         }
         static void Ring(Rect r) => Rl.DrawRectangleLinesEx(r.x - 3, r.y - 3, r.width + 6, r.height + 6, 2.0f, Ui.kBlue);  // the focus, as on « Règles »
         static void Button(Rect b, string label, float a)
@@ -890,14 +910,7 @@ namespace ClashHorizon.Game
                 float cy = RowCy(r);
                 bool on = r == row;
                 a = a0;
-                if (on)
-                {
-                    Rl.DrawRectangleRec(kX - 12, rr.y, rr.width + 24, rr.height - 1, Rl.WithAlpha(Ui.kSilver, 0.045f * a0));
-                    Skewed(new Rect(kX - 26, rr.y + 9, 6, 34), Rl.WithAlpha(Ui.kBlue, a0));
-                }
-                Rl.DrawRectangleRec(rr.x, rr.yMax - 1, rr.width, 1, Rl.WithAlpha(kRim, 0.12f * a0));
-                Ui.Big(d.title.ToUpperInvariant(), rr.x, rr.y + 6.65f, 24, Ui.Face.Cond, Rl.WithAlpha(on ? kWhite : Ui.kMist, a), 0.84f, 0.04f, 0, default);
-                DrawText(d.sub, rr.x, rr.y + 30.81f, 12, Rl.WithAlpha(on ? Ui.kMist : Ui.kDim, a), B);
+                RowBack(rr, d.title, d.sub, on, a);
                 switch (d.kind)
                 {
                     case Kind.Slider:  // < the track, its cyan fill and its silver head > the value
@@ -914,16 +927,7 @@ namespace ClashHorizon.Game
                         break;
                     }
                     case Kind.Toggle: Toggle(d.opts, ChoiceOf(key), cy, a); break;
-                    case Kind.Select:
-                    {
-                        string v = SelText(key, d.opts);
-                        var sb = SelBox(v, cy);
-                        Hair(sb, a);
-                        Chevron(SelPrev(v, cy), -1, 14, a);
-                        Chevron(SelNext(v, cy), 1, 14, a);
-                        Ui.Caps(v, sb.x + (sb.width - Ui.CapsWidth(v, 10, 0.12f) - 1.2f) * 0.5f, cy, 10, 0.12f, Rl.WithAlpha(Ui.kSilver, a));
-                        break;
-                    }
+                    case Kind.Select: Select(SelText(key, d.opts), cy, a); break;
                     case Kind.Number:
                     {
                         Chevron(NumPrev(cy), -1, 16, a);

@@ -85,11 +85,28 @@ namespace ClashHorizon.Core
             return (float)((float)(t * t) * (float)(3.0f - (float)(2.0f * t)));
         }
 
+        // Not MathF.Sin / Cos: Windows, Linux and phones round those differently, and an online fight needs the same bits everywhere.
+        // Taylor series in double over [-pi/4, pi/4].
+        public static float Sin(float x) => Trig(x, 0);
+        public static float Cos(float x) => Trig(x, 1);
+        static float Trig(float x, int quarter)
+        {
+            double t = x * (2.0 / Math.PI);
+            int n = (int)(t < 0.0 ? t - 0.5 : t + 0.5);
+            double r = x - n * (Math.PI / 2.0), z = r * r, y;
+            n = (n + quarter) & 3;
+            if ((n & 1) == 0)
+                y = r * (1.0 + z * (-1.0 / 6 + z * (1.0 / 120 + z * (-1.0 / 5040 + z * (1.0 / 362880 + z * (-1.0 / 39916800))))));
+            else
+                y = 1.0 + z * (-1.0 / 2 + z * (1.0 / 24 + z * (-1.0 / 720 + z * (1.0 / 40320 + z * (-1.0 / 3628800 + z * (1.0 / 479001600))))));
+            return (float)(n >= 2 ? -y : y);
+        }
+
         public static float Dot(Vec2 a, Vec2 b) => (float)((float)(a.x * b.x) + (float)(a.y * b.y));
         public static Vec2 Lerpv(Vec2 a, Vec2 b, float t) => a + (b - a) * t;
         public static Vec2 Rotate(Vec2 v, float rad)
         {
-            float c = MathF.Cos(rad), s = MathF.Sin(rad);
+            float c = Cos(rad), s = Sin(rad);
             return new Vec2((float)((float)(v.x * c) - (float)(v.y * s)), (float)((float)(v.x * s) + (float)(v.y * c)));
         }
 
