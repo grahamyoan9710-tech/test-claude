@@ -150,6 +150,7 @@ namespace ClashHorizon.Core
             f.landedHit = false;
             f.moveLeftGround = false;
             f.moveStartedAir = !f.grounded;
+            f.moveChained = chained;
             f.hitList.Clear();
             if (m.intangibleStart == 0) f.intangible = Math.Max(f.intangible, 1);  // covers the start frame too
             if (id == SSpecial && !f.grounded) f.sideSpecialUsed = true;

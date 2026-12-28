@@ -71,6 +71,7 @@ namespace ClashHorizon.Core
         public bool counterTriggered = false;
         public bool moveLeftGround = false;
         public bool moveStartedAir = false;
+        public bool moveChained = false;  // the string's next hit, not a fresh start (drawing only)
         public int parried = 0;
         public bool willGiven = false;
         public bool landedHit = false;
