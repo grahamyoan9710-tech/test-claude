@@ -256,7 +256,7 @@ namespace ClashHorizon.Game
             if (S.ticks != null) return TickFrame(S, t * Total(S));
             int m = Math.Min(S.nImpacts, pose.sheetHits);
             if (m == 0) return Math.Clamp((int)(float)(t * S.frames), 0, S.frames - 1);
-            int from = 0;
+            int from = pose.sheetFrom;
             float since = 0.0f;
             for (int i = 0; i < m; ++i)
             {

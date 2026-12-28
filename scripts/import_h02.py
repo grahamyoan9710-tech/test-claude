@@ -121,6 +121,7 @@ def effects(src):
             t[8], t[9] = "1", str(loops[name])
         Image.open(f.with_suffix("")).save(OUT / f"fx_{t[1]}.png", optimize=True)
         out.append(" ".join(t))
+    assert out, f"no effects in {src}"  # main() drops the old lines
     return out
 
 

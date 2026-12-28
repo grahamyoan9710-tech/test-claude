@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "162054fe-fcfb-4152-bc80-12031ab6955c",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:a5546a1d-795f-411a-818a-ffbecf4d4b5d",
+  "last_frame_url": "upload:d8e5fd14-da52-4a53-a140-aea50f20359a",
+  "seed": 1,
+  "description": "lowers her raised arms in front of her while standing up tall, back foot slides in so both feet come close together, near hand ends as a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat settle",
+  "frame_count": 8,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "young woman swordfighter with a long white ponytail, white and red long coat, black trousers"
+ },
+ "reply": "id: 162054fe-fcfb-4152-bc80-12031ab6955c\njob_id: 162054fe-fcfb-4152-bc80-12031ab6955c\ndescription: lowers her raised arms in front of her while standing up tall, back foot slides in so both feet come close together, near hand ends as a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat settle\nframes: 8\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 1\ncost: 1 generation\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"162054fe-fcfb-4152-bc80-12031ab6955c\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/162054fe-fcfb-4152-bc80-12031ab6955c/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: c4a745d9-0cd8-5fc7-9a6e-5d35726a830c\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/r2a/f_00.png",
+ "last": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/base/h01_guard256.png",
+ "frames": 9,
+ "charged": "1 generation"
+}

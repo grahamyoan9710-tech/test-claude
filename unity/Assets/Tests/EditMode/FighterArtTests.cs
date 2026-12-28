@@ -52,6 +52,27 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Jabs_AChainedOneSkipsTheGuardFrame_HakuenOnly()
+        {
+            var S = new FighterArt.Sheet { frames = 12, nImpacts = 1 };
+            S.impacts[0] = 4;
+            int First(int who, int move, bool chained)
+            {
+                Match m = new MatchScreen(GameMain.DemoConfig(new[] { who, 1 - who }, 1)).Match;
+                Fighter f = m.fighters[0];
+                f.weapon = 0; f.grounded = true; f.form = -1; f.stringRest = 0;
+                f.state = chained ? FState.Attack : FState.Idle;
+                f.move = chained ? move - 1 : -1;
+                m.StartMove(f, move);
+                Assert.AreEqual(move, f.move);
+                Pose p = Pose.ComputePose(f, m, 0.0f);
+                return FighterArt.ClipFrame(S, p);
+            }
+            Assert.AreEqual(new[] { 0, 1, 1, 0 }, new[] { First(0, MoveId.Jab, false), First(0, MoveId.Jab2, true), First(0, MoveId.Jab3, true), First(0, MoveId.Jab3, false) });
+            Assert.AreEqual(new[] { 0, 0, 0 }, new[] { First(1, MoveId.Jab, false), First(1, MoveId.Jab2, true), First(1, MoveId.Jab3, true) });
+        }
+
+        [Test]
         public void TintOf_AnAwakenedFormShowsUnderAWeakFlash()
         {
             var white = new UnityEngine.Color32(255, 255, 255, 255);

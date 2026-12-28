@@ -180,7 +180,7 @@ namespace ClashHorizon.Game
             {
                 var f = m.fighters[0];
                 inputs[f.port] = new InputState();
-                if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, from its place
+                if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, the dummy within the blade's reach
                 {
                     if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
                     inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
@@ -363,13 +363,14 @@ namespace ClashHorizon.Game
             Render.DrawOrb(m, time);
             Render.DrawItems(m, time);
             fx.DrawBack();
-            // Grabbed fighters and victims are drawn last so they stay visible; a final smash darkens the scene behind its user.
+            // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri always; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
-            for (int pass = 0; pass < 2; ++pass)
+            for (int pass = 0; pass < 3; ++pass)
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    if ((pass == 1) == late && f.id != star) Render.DrawFighter(f, m, time, debug);
+                    bool over = f.state == FState.Attack ? f.weapon >= 0 || f.def.hero == Hero.H02 : f.state == FState.Holding && f.def.hero == Hero.H02;
+                    if (pass == (over ? 2 : late ? 1 : 0) && f.id != star) Render.DrawFighter(f, m, time, debug);
                 }
             if (star >= 0)
             {
