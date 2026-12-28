@@ -9,7 +9,7 @@ def kneel(p,d=.12): # one knee on the floor
     q={k:(v[0],v[1]-d) if isinstance(v,tuple) else v for k,v in p.items()};return dict(q,kb=(-.12,.03),fb=(-.34,.03),kf=(.21,.28),ff=(.21,.02))
 def air(p,d=.10):
     q={k:(v[0],v[1]+d) if isinstance(v,tuple) else v for k,v in p.items()};return dict(q,kb=(-.10,.32),fb=(-.26,.20),kf=(.17,.44),ff=(.12,.22))
-low0=dict(hasso,hip=(-.02,.36),neck=(.0,.70),sh=(.01,.67),head=(.05,.80),ef=(-.08,.50),hf=(-.12,.38),eb=(-.10,.52),hb=(-.08,.41),sw=-145,cut=1,kf=(.17,.26))
+low0=dict(hasso,hip=(-.02,.37),neck=(.02,.71),sh=(.03,.68),head=(.07,.81),ef=(.09,.53),hf=(.19,.46),eb=(.04,.50),hb=(.15,.47),sw=-42,cut=1,kf=(.17,.26))
 rise=dict(up,sw=60,ef=(.17,.86),hf=(.20,1.0),eb=(.05,.84),hb=(.17,.96),cut=1);riseend=dict(up,sw=125,cut=0)
 dive=dict(hip=(-.12,.62),neck=(.10,.80),sh=(.10,.77),head=(.18,.88),kb=(-.20,.44),fb=(-.36,.50),kf=(-.05,.42),ff=(-.18,.34),ef=(.16,.62),hf=(.17,.50),eb=(.08,.62),hb=(.15,.53),sw=-90,cut=-1)
 wide=dict(kneel(mid,.2),hf=(.36,.34),ef=(.24,.42),hb=(.30,.35),eb=(.16,.42))
@@ -17,8 +17,8 @@ L=('wind-up','impact','follow-through')
 def row(t,r,m,ps):return (t,r,[(F(m,i),p,L[i]) for i,p in enumerate(ps)])
 
 rows=[
- row('Jab 1  -  diagonal cut downward, kesagiri','Written: from hasso (hands by the ear, blade up, edge forward), step in, arms extended at the hit, tip ends low in front.','jab1',(dict(hasso,sw=104),dict(kesa,sw=-10,ef=(.20,.70),hf=(.34,.64),eb=(.15,.64),hb=(.28,.65)),dict(end,sw=-28))),
- row('Jab 2  -  rising cut, kiriage','Written: rising diagonal with the edge turned up. No guide gives hand or foot positions: these figures are my estimate. Starts LOW on purpose.','jab2',(dict(low0,sw=-152),dict(mid,sw=24,cut=1),dict(rise,sw=58,cut=1)))]
+ row('Jab 1  -  diagonal cut downward, kesagiri','Written: from hasso (hands by the ear, blade up, edge forward), step in, arms extended at the hit, tip ends low in front.','jab1',(dict(hasso,sw=104),dict(kesa,sw=-23,ef=(.20,.64),hf=(.33,.55),eb=(.15,.59),hb=(.28,.56)),dict(end,sw=-40))),
+ row('Jab 2  -  rising cut, kiriage','Written: rising diagonal with the edge turned up. No guide gives hand or foot positions: these figures are my estimate. Starts low in front, where jab 1 ends.','jab2',(low0,dict(mid,sw=24,cut=1),dict(rise,sw=58,cut=1)))]
 import os;os.makedirs(S+'vr/batch1',exist_ok=True)
 compare(rows,S+'vr/batch1/jab12_vs_reference.png',cw=600,ch=660,U=140,foot='Left: drawn by me from written guides (toyamaryu.org, budo-notes, samuraischwert Tameshigiri, kendojidai Hasuji), not traced from photos. Blue arrow: the way the edge travels. Right: game pose, 2x.')
 x=Image.open(S+'vr/batch1/jab12_vs_reference.png');print(x.size);x.resize((x.width//2,x.height//2),1).save(S+'w/vr.png')
