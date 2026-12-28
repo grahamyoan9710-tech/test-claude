@@ -97,7 +97,8 @@ for i, y in enumerate(ys):
     elif y < hy:
         t = (y - hy * 0.55) / (hy * 0.45); sky[i] = mid * (1 - t) + hor * t
     else:
-        t = min(1.0, (y - hy) / 60); sky[i] = hor * (1 - t) + below * t
+        # a long fall into the dark: gaps between cloud layers read as depth, not as flat holes, even zoomed out
+        t = min(1.0, (y - hy) / (H - hy)) ** 0.7; sky[i] = hor * (1 - t) + below * t
 sky = np.repeat(sky[:, None, :], W, axis=1)
 bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 - 0.5
 sky = np.clip(np.round(sky * 18 + np.tile(bayer, (H // 4 + 1, W // 4 + 1))[:H, :W, None]) / 18, 0, 1)
