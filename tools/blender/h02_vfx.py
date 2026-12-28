@@ -1,10 +1,11 @@
 # Clash Horizon - Fuyuri's hits and glaive trails, one recipe. A palm hits as a fat white star that throws paper talismans;
 # the glaive leaves a cut along its swing: a white slash that opens into a black gash with a red edge. Critical versions:
 # a black flash first, a bigger star or three crossed cuts, gold edges and lightning. Cel bands, ink, baked bloom.
-# Usage: python3 h02_vfx.py <star|star_crit|cut|cut_crit|trail1|trail2|trail3> <out_sheet.png>   (bpy module)
+# Usage: python3 h02_vfx.py <star|star_crit|cut|cut_crit|trail1|trail2|trail3|trail_MOVE> <out_sheet.png>   (bpy module)
 # Writes the sheet and <out_sheet.png>.line (its sheets.txt line + px per fighter height). 30 fps, frame 0 = the contact.
 # star: knockback toward +x. cut: the blade moves toward +x (the game turns the sheet with the swing). Origin = the hit
-# point. trailN: the blade's path in w0_jab, w0_jab2, w0_jab3, origin = between her feet; frame 0 = TRAIL's first drawing.
+# point. trailN: the blade's path in w0_jab, w0_jab2, w0_jab3; trail_MOVE: in w0_MOVE (see SWINGS). Origin = between her feet;
+# frame 0 = the trail's first drawing.
 import math, os, random, sys
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
@@ -17,7 +18,18 @@ from mathutils import Vector  # comes with bpy, so after the kit
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]  # bpy module or blender -b -P
 VAR, SHEET = ARGS[0], ARGS[1]
+# A swing of the glaive: the drawings it goes through (or [ring x, ring y, angle] of the 320 canvas where the drawings are too
+# far apart), how wide the trail is and its first frame; then, for each frame, how far the blade is, and how far the tail is eaten.
+SWINGS = {
+    'ftilt': [((0, [122, 248, 248], [172, 246, 304], 1, 2), 50, 0, (.72, .97, 1.01), None)],
+    'utilt': [((0, 1, 2, 3, 4), 50, 0, (.42, .74, 1.01), None)],
+    'dtilt': [((0, [112, 254, 243], [170, 256, 302], 1, 2), 42, 0, (.74, .98, 1.01), None)],
+    'nair': [((0, 1, 2, 3, 4, 5, 6, 7), 34, 0, (.15, .29, .43, .57, .71, .85, 1.01), .62)],
+    'fair': [((0, 1, 2, 3), 50, 0, (.66, .90, .92, 1.01), None)],
+    'uspecial': [((0, 1, 2, 3), 50, 0, (.62, 1.01), None), ((3, 4, 5, 6, 7), 30, 6, (.12, .28, .40, .53, .66, .80, 1.01), .62)],
+}
 P = {
+    **{f'trail_{m}': dict(nf=max(t + len(h) for _, _, t, h, _ in v) + 6, S=1.0, papers=0, sparks=0, ink=0, bolts=0, seed=2) for m, v in SWINGS.items()},
     'star': dict(nf=13, S=0.80, papers=4, sparks=14, ink=6, bolts=0, seed=3),
     'star_crit': dict(nf=18, S=1.20, papers=8, sparks=30, ink=8, bolts=5, seed=11),
     'cut': dict(nf=13, S=0.85, papers=3, sparks=18, ink=5, bolts=0, seed=5),
@@ -46,7 +58,7 @@ NEGATIVE = [(0.0, (0.0, 0.0, 0.0)), (0.78, WHITE), (0.90, CRIM)]
 # the glaive in a drawing: its ring and angle, in px of the 320 canvas
 def glaive_at(move, i):
     take, j, rear, front, o = (*moveclips.GLAIVE[move][i], {})[:5]
-    d = np.subtract(front, rear)
+    d = np.subtract(front, rear or front)
     a = math.radians(o.get('angle', math.degrees(math.atan2(-d[1], d[0]))))
     at = o.get('at', min(np.hypot(*d) - 77, -18))
     return np.array([front[0] - math.cos(a) * at, front[1] + moveclips.PAD + math.sin(a) * at, a])
@@ -60,7 +72,7 @@ LEFT = []  # thin slivers that a sweep leaves behind: (mesh, centre, angle, drif
 
 def swept(name, keys, w, seed, taper=1.0, born=None):
     """The path of the blade through keys [ring x, ring y, angle]: its tip outside, the tail thin."""
-    keys, vs, uvs, fs, n = np.array(keys, float), [], [], [], 96
+    keys, vs, uvs, fs, n = np.array(keys, float), [], [], [], 160 if '_' in VAR else 96
     keys[:, 2] = np.unwrap(keys[:, 2])
     span = np.concatenate([[0], np.cumsum(np.abs(np.diff(keys[:, 2])) + 1e-3)]); span /= span[-1]
     path = np.stack([np.interp(np.arange(n + 1) / n, span, keys[:, c]) for c in range(3)], 1)
@@ -95,6 +107,11 @@ if KIND == 'trail':
         SWEEP = [(swept('cut', [K('w0_jab2', 1, -8), K('w0_jab2', 2), K('w0_jab2', 3)], 50, 4, 1.0, 1), 0, [.52, 1.01, 1.01]),
                  (swept('echo', [K('w0_jab2', 1, -30), K('w0_jab2', 2), K('w0_jab2', 3)], 9, 9), 0, [.40, .97, 1.01])]
         SWEEP[1][0].scale = (1.05, 1, 1.05)
+    elif '_' in VAR:
+        SWEEP = []
+        for n, (keys, w, t0, heads, wheel) in enumerate(SWINGS[VAR[6:]]):
+            keys = [[*k[:2], math.radians(k[2])] if isinstance(k, list) else K('w0_' + VAR[6:], k) for k in keys]
+            SWEEP.append((swept(f'cut{n}', keys, w, 4 + n, 1.0, None if wheel else t0 + 1), t0, heads, wheel))
     else:                  # the wheel, then the big rising cut
         SWEEP = [(swept('wheel', [K('w0_jab3', 0, -30), K('w0_jab3', 1), K('w0_jab3', 2), K('w0_jab3', 3)], 22, 4, 1.4), 0, [.30, .72, 1.01]),
                  (swept('rise', [K('w0_jab3', 3, -22), K('w0_jab3', 3), K('w0_jab3', 4), K('w0_jab3', 5)], 50, 6, .8, 4), 3, [.80, 1.01, 1.01]),
@@ -247,12 +264,17 @@ def trail(t):
                   sy=[.8, 1.1, .8, .55, .35, .2, .1][q])
             setp(ob, gash=float(i == 0 and q >= 2), cool=clamp01((q - 3) / 3))
         return
-    for ob, t0, heads in SWEEP:
+    for ob, t0, heads, *wheel in SWEEP:
         q = t - t0
         life = 3 if ob.name == 'wheel' else 7
+        if any(wheel):                         # a spin: the tail follows the blade, then is eaten
+            if 0 <= q < len(heads) + 4:
+                ob.hide_render, ob.location.y, late = False, .1, max(0, q - len(heads) + 1)
+                setp(ob, head=heads[min(q, len(heads) - 1)], ero=heads[min(q, len(heads) - 1)] - wheel[0] + .28 + .22 * late, cool=min(1, .3 * late), ink=0.0, scroll=.1 * q)
+            continue
         if q < 0 or q > life: continue
         ob.hide_render, ob.location.y = False, (.1 if ob.name == 'wheel' else 0)
-        setp(ob, head=heads[min(q, 2)], ero=-0.6 if q < 2 else -0.45 + 2.0 * clamp01((q - 1) / life) ** 1.1, cool=(0, .0, .85, 1)[min(q, 3)],
+        setp(ob, head=heads[min(q, len(heads) - 1)], ero=-0.6 if q < 2 else -0.45 + 2.0 * clamp01((q - 1) / life) ** 1.1, cool=(0, .0, .85, 1)[min(q, 3)],
              ink=0.0, scroll=0.22 * q)
     for ob, (x, z), ang, (dx, dz), t0 in LEFT:
         q = t - t0
