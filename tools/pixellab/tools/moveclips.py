@@ -60,6 +60,8 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
     "uair": [("uair_a1", 7), ("uair_a1", 8), ("uair_a1", 9, (145, 100), 90, "far"), ("uair_a1", 10, (145, 100), 90, "far"), ("uair_a1", 11),
              ("uair_a1", 12), ("nair_a1", 13)],
     "dair": [("dair_b1", 7), ("dair_b2", 8), ("dair_b1", 9), ("dair_b1", 10), ("dair_b1", 11), ("dair_b1", 12), ("nair_a1", 13)],
+    "bound": [("bound_a1", 8), ("bound_a1", 9), ("bound_a1", 10), ("bound_a1", 3), ("bound_a1", 4), ("bound_a1", 13), ("bound_a1", 6), ("bound_a1", 7)],
+    "lowrun": [("lowrun_a1", 8), ("lowrun_a1", 9), ("lowrun_a1", 10), ("lowrun_a1", 11), ("lowrun_a1", 12), ("lowrun_a1", 13), ("lowrun_a1", 6), ("lowrun_a1", 7)],
     "run": [("run_a1", 8), ("run_a1", 1), ("run_a1", 2), ("run_a1", 3), ("run_a1", 12), ("run_a1", 5), ("run_a1", 6), ("run_a1", 7)],
     "jumpsquat": [("air_a2", 7)], "jump": [("air_a2", 8), ("air_a2", 9), ("air_a2", 10)], "fall": [("air_a2", 11), ("air_a2", 12)],
     "land": [("air_a2", 13), ("ward_a1", 7)],
@@ -89,18 +91,23 @@ TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1,
     ("dsmash_a1", 8): [(166, 206, 172, 203, 172, 226, 160, 230, 157, 226)], ("dsmash_a1", 12): [(165, 211, 173, 211, 173, 232, 160, 231, 160, 222)],
     ("nair_a1", 12): [(158, 183, 168, 183)], ("bair_a1", 12): [(133, 227, 139, 231)],
     ("air_a2", 13): [(150, 157, 171, 184)], ("run_a1", 6): [(146, 214, 151, 232)], ("glide_a1", 9): [(161, 227, 175, 242)],
+    ("bound_a1", 6): [(122, 222, 142, 230)], ("bound_a1", 13): [(103, 223, 121, 219, 121, 224, 117, 230, 103, 230)],
+    ("bound_a1", 8): [(115, 216, 126, 224)],
     ("down_a1", 10): [(110, 160, 130, 160, 142, 185, 139, 200, 128, 200, 120, 185)], **{("hang_a1", i): [(134, 178, 149, 175, 149, 198, 139, 198, 139, 191, 134, 186)] for i in (6, 13)}, ("hang_a2", 11): [(92, 118, 98, 129)], ("throwb_a1", 12): [(138, 227, 151, 240)],
     ("throwa_a2", 11): [(122, 161, 136, 172), (80, 135, 88, 148)], ("throwa_a1", 4): [(164, 184, 179, 183, 179, 193, 167, 194)],
     ("ftilt_a1", 4): [(112, 181, 119, 191), (189, 150, 204, 169)], ("ftilt_a1", 11): [(189, 150, 204, 169)],
 }
 AIR = "nair", "fair", "bair", "uair", "dair"          # these takes keep the height they were drawn at, and so do these drawings
-FLYING = {("run_a1", 3), ("run_a1", 7), ("ward_a1", 13), ("pain_a1", 10), *(("air_a2", i) for i in range(8, 13)), ("down_a1", 7), ("down_a1", 8),
+FLYING = {("run_a1", 3), ("run_a1", 7), ("bound_a1", 3), ("bound_a1", 7), ("lowrun_a1", 11), ("lowrun_a1", 7), ("ward_a1", 13), ("pain_a1", 10), *(("air_a2", i) for i in range(8, 13)), ("down_a1", 7), ("down_a1", 8),
           ("hang_a1", 3), ("hang_a1", 7), ("hang_a1", 9), ("hang_a2", 3)}
 FEET = {  # a foot drawn flat, as on a floor: the hanging foot of another drawing, its box, and where that goes; below: what to erase
+    # (or a fist that swings past the far side of her knee: under)
     k: [(("uair_a1", 8), (96, 225, 110, 242), (x, y), (x - 5, y, x + 17, 250))] for k, x, y in (
         (("uair_a1", 9), 97, 230), (("uair_a1", 10), 97, 230), (("uair_a1", 11), 96, 232), (("uair_a1", 12), 96, 232),
         (("air_a2", 8), 105, 229), (("air_a2", 9), 97, 230), (("air_a2", 11), 97, 232), (("air_a2", 12), 96, 231), (("hang_a1", 7), 98, 228))}
 FEET["air_a2", 8].append((("air_a2", 12), (141, 224, 160, 240), (127, 226), (125, 227, 148, 250)))
+FEET["bound_a1", 10] = [(("bound_a1", 7), (177, 151, 190, 163), (161, 178), (166, 178, 177, 195), "under")]
+FEET["bound_a1", 6] = [(("bound_a1", 7), (177, 151, 190, 163), (152, 184), (157, 184, 175, 202), "under")]
 FEET["glaivec_a1", 12] = [(("uair_a1", 8), (96, 225, 110, 242), (101, 225), (96, 225, 119, 250))]
 FEET["glaivec_a1", 13] = [(("uair_a1", 8), (96, 225, 110, 242), (102, 225), (97, 225, 120, 250))]
 FELT = {**{("pain_a1", i): "hurt" for i in (0, 1, 2, 6, 10)}, ("pain_a1", 5): "dazed", ("pain_a1", 12): "dazed"}
@@ -229,11 +236,12 @@ def faced(b, kind):
 
 
 def cleaned(b, take, i):
-    for source, (x0, y0, x1, y1), (x, y), (a0, b0, a1, b1) in FEET.get((take, i), []):
+    for source, (x0, y0, x1, y1), (x, y), (a0, b0, a1, b1), *under in FEET.get((take, i), []):
         foot, d = body(*source)
         foot = np.roll(foot, -d, 0)[y0:y1, x0:x1]
         b[b0:b1, a0:a1] = 0
-        b[y:y + y1 - y0, x:x + x1 - x0] = over(foot, b[y:y + y1 - y0, x:x + x1 - x0])
+        there = b[y:y + y1 - y0, x:x + x1 - x0]
+        b[y:y + y1 - y0, x:x + x1 - x0] = over(there, foot) if under else over(foot, there)
     return degreyed(trimmed(b, TRIM.get((take, i), [])))
 
 
