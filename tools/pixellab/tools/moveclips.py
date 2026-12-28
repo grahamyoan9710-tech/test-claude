@@ -45,6 +45,13 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
                ("usmash_a1", 11), ("usmash_a1", 12), ("usmash_a1", 13)],
     "dsmash": [("dsmash_a1", 7), ("dsmash_a1", 8), ("dsmash_a1", 2, (188, 195), -8, "far"), ("dsmash_a1", 3, (171, 192), -10, "far"),
                ("dsmash_a1", 11, (163, 191), -10, "far"), ("dsmash_a1", 12), ("dsmash_a1", 13)],
+    "nair": [("nair_a1", 7), ("nair_a1", 8), ("nair_a1", 9, (172, 149), 4, "far"), ("nair_a1", 10, (172, 154), -4, "far"), ("nair_a1", 11),
+             ("nair_a1", 12), ("nair_a1", 13)],
+    "fair": [("fair_a1", 7), ("fair_a1", 8), ("fair_a1", 9, (194, 159), -2, "far"), ("fair_a1", 10, (188, 175), -30, "far"), ("fair_a1", 11),
+             ("fair_a1", 12), ("nair_a1", 13)],
+    "bair": [("bair_a1", 7), ("bair_a1", 8), ("bair_a1", 9), ("bair_a1", 3), ("bair_a1", 4), ("bair_a1", 12), ("nair_a1", 13)],
+    "uair": [("uair_a1", 7), ("uair_a1", 8), ("uair_a1", 9, (145, 100), 90, "far"), ("uair_a1", 10, (145, 100), 90, "far"), ("uair_a1", 11),
+             ("uair_a1", 12), ("nair_a1", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
 TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1, y1) or outlines to erase
@@ -54,7 +61,12 @@ TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1,
     ("dashattack_a1", 11): [(170, 216, 181, 215, 185, 223, 180, 230, 170, 230), (191, 196, 204, 209)],
     ("usmash_a1", 8): [(166, 199, 173, 204)], ("usmash_a1", 12): [(56, 137, 68, 143)],
     ("dsmash_a1", 8): [(166, 206, 172, 203, 172, 226, 160, 230, 157, 226)], ("dsmash_a1", 12): [(165, 211, 173, 211, 173, 232, 160, 231, 160, 222)],
+    ("nair_a1", 12): [(158, 183, 168, 183)], ("bair_a1", 12): [(133, 227, 139, 231)],
     ("ftilt_a1", 4): [(112, 181, 119, 191), (189, 150, 204, 169)], ("ftilt_a1", 11): [(189, 150, 204, 169)],
+}
+AIR = "nair", "fair", "bair", "uair", "dair"          # these keep the height they were drawn at
+FEET = {  # a foot drawn flat, as on a floor: the hanging foot of another drawing, its box, and where that goes; below: what to erase
+    ("uair_a1", i): (("uair_a1", 8), (96, 225, 110, 242), (x, y), (92, y, 114, 250)) for i, x, y in ((9, 97, 230), (10, 97, 230), (11, 96, 232), (12, 96, 232))
 }
 PAD = 64
 # Glaive: (take, drawing, rear fist, front fist[, options]). angle: where the blade points, else from fist to fist; at:
@@ -119,6 +131,14 @@ def degreyed(b):
 
 def frame(take, i, wrist=None, angle=0, where=""):
     b, drop = body(take, i)
+    if take.split("_")[0] in AIR:
+        b, drop = np.roll(b, -drop, 0), 0
+    if (take, i) in FEET:
+        source, (x0, y0, x1, y1), (x, y), (a0, b0, a1, b1) = FEET[take, i]
+        foot, d = body(*source)
+        foot = np.roll(foot, -d, 0)[y0:y1, x0:x1]
+        b[b0:b1, a0:a1] = 0
+        b[y:y + y1 - y0, x:x + x1 - x0] = over(foot, b[y:y + y1 - y0, x:x + x1 - x0])
     b = degreyed(trimmed(b, TRIM.get((take, i), [])))
     if (take, i) in FISTS:
         other, j, at = FISTS[take, i]
@@ -175,6 +195,6 @@ if __name__ == "__main__":
         for n, spec in enumerate(specs):
             f = make(*spec)
             y, x = np.nonzero(f[:, :, 3])
-            assert y.max() == FLOOR + (PAD if m in GLAIVE else 0) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
+            assert (y.max() == FLOOR + (PAD if m in GLAIVE else 0) or m in AIR and y.max() < FLOOR + 5) and y.min() > 0 and 0 < x.min() and x.max() < len(f) - 1, (m, n)
             Image.fromarray(f).save(os.path.join(PXA, m, f"f_{n:02d}.png"))
         print(m, len(specs))
