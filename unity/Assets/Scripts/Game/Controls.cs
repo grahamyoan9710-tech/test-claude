@@ -73,6 +73,14 @@ namespace ClashHorizon.Game
             return s;
         }
 
+        // Online, the only player of this machine: keyboard 1 or the first pad, whatever their port in the fight.
+        public static InputState ReadOnline(int port)
+        {
+            var s = Read(0);
+            lastDevice[port & 3] = lastDevice[0];
+            return s;
+        }
+
         static bool Any(InputState s) => s.stick.x != 0 || s.stick.y != 0 || s.cstick.x != 0 || s.cstick.y != 0 || s.jump || s.attack
             || s.special || s.shield || s.grab || s.smash || s.ultimate || s.weapon;
 
@@ -124,21 +132,23 @@ namespace ClashHorizon.Game
         }
 
         // ui.cpp readMenuNav: arrows or WASD, any pad's stick or d-pad; a held direction repeats after 18 frames, every 6. Call it once a frame.
-        public static MenuNav ReadMenuNav()
+        // typing: the letters and digits are text, only the arrows, Entrée and Échap move.
+        public static MenuNav ReadMenuNav(bool typing = false)
         {
             var nav = new MenuNav { device = -1 };
             var kb = Keyboard.current;
             if (kb != null)
             {
-                navDir[0] = kb.upArrowKey.isPressed || kb.wKey.isPressed;
-                navDir[1] = kb.downArrowKey.isPressed || kb.sKey.isPressed;
-                navDir[2] = kb.leftArrowKey.isPressed || kb.aKey.isPressed;
-                navDir[3] = kb.rightArrowKey.isPressed || kb.dKey.isPressed;
-                bool kb1 = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame;
-                bool kb2 = kb.numpadEnterKey.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame;
+                bool keys = !typing;
+                navDir[0] = kb.upArrowKey.isPressed || keys && kb.wKey.isPressed;
+                navDir[1] = kb.downArrowKey.isPressed || keys && kb.sKey.isPressed;
+                navDir[2] = kb.leftArrowKey.isPressed || keys && kb.aKey.isPressed;
+                navDir[3] = kb.rightArrowKey.isPressed || keys && kb.dKey.isPressed;
+                bool kb1 = kb.enterKey.wasPressedThisFrame || keys && (kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame);
+                bool kb2 = kb.numpadEnterKey.wasPressedThisFrame || keys && (kb.numpad1Key.wasPressedThisFrame || kb.periodKey.wasPressedThisFrame);
                 nav.confirm = kb1 || kb2;
-                nav.back = kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
-                    || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
+                nav.back = kb.escapeKey.wasPressedThisFrame || keys && (kb.backspaceKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
+                    || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame);
                 nav.start = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
                 nav.prev = kb.kKey.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame || kb.slashKey.wasPressedThisFrame;
                 if (nav.confirm) nav.device = kb1 ? kKeyboard1 : kKeyboard2;
@@ -156,6 +166,17 @@ namespace ClashHorizon.Game
             nav.left = Step(2);
             nav.right = Step(3);
             return nav;
+        }
+
+        // The text typed since the last call, in the keyboard's own layout.
+        static Keyboard heard;
+        static string text = "";
+        public static string TakeTyped()
+        {
+            if (Keyboard.current != null && Keyboard.current != heard) (heard = Keyboard.current).onTextInput += c => { if (text.Length < 32) text += c; };
+            string t = text;
+            text = "";
+            return t;
         }
 
         // pad i's stick (with some hysteresis) or d-pad into dir, A / B / Start into nav
