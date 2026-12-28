@@ -166,7 +166,7 @@ namespace ClashHorizon.Game
     // the other four as small buttons, Hakuen on his colour on the right.
     public sealed class MainMenuScreen
     {
-        public const int kPlay = 0, kVersus = 1, kTraining = 2, kFighters = 4, kArenas = 5, kOptions = 6, kQuit = 7;
+        public const int kPlay = 0, kVersus = 1, kTraining = 2, kOnline = 3, kFighters = 4, kArenas = 5, kOptions = 6, kQuit = 7;
         const int kBig = 4;
         static readonly (string label, string tag, string desc, string tip, bool ready)[] kItems =
         {
@@ -175,7 +175,7 @@ namespace ClashHorizon.Game
             ("VERSUS", "2 À 4", "De 2 à 4 joueurs sur la même machine, en équipes ou chacun pour soi.",
              "Clavier 1, clavier 2 et manettes : jusqu'à 4 joueurs.", true),
             ("ENTRAÎNEMENT", "LIBRE", "Vies infinies, mannequin réglable en pause.", "Zones de coup visibles avec la touche F1.", true),
-            ("EN LIGNE", "BIENTÔT", "Le jeu en ligne arrive dans une prochaine version.", "Le jeu en ligne arrive plus tard.", false),
+            ("EN LIGNE", "1 CONTRE 1", "Un combat par internet : crée-le, ou tape le code de ton ami.", "Sans compte : ton ami a juste besoin de ton code.", true),
             ("PERSONNAGES", "", "La galerie des combattants : leur style, leurs armes, leurs compétences.",
              "Les deux armes de chacun tombent sur l'arène pendant le combat.", true),
             ("ARÈNES", "", "L'aperçu des arènes et de leurs plateformes ; ENTRÉE pour s'y entraîner.", "Chaque arène a ses propres plateformes.", true),

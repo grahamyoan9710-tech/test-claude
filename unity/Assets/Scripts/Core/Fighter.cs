@@ -216,5 +216,16 @@ namespace ClashHorizon.Core
         }
 
         public bool Active() => !eliminated && state != FState.Dead;
+
+        public Fighter Clone()  // def stays shared
+        {
+            var c = (Fighter)MemberwiseClone();
+            c.moveCooldown = (int[])moveCooldown.Clone();
+            c.moveUses = (int[])moveUses.Clone();
+            c.hitList = new List<int>(hitList);
+            c.stickHist = (Vec2[])stickHist.Clone();
+            c.dirHist = (byte[])dirHist.Clone();
+            return c;
+        }
     }
 }
