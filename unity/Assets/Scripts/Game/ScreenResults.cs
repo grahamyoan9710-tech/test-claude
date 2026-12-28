@@ -165,7 +165,7 @@ namespace ClashHorizon.Game
                 bool victory = FighterArt.ClipInfo(winner.def, FighterArt.kSheetVictory, out int fn, out float fw, out float fh, out float fps);
                 if (!victory) FighterArt.ClipInfo(winner.def, FighterArt.kSheetIdle, out fn, out fw, out fh, out fps);
                 float ct = victory ? MathF.Max(0.0f, s - 0.3f) % 3.0f : t;
-                int frame = victory ? Math.Min(fn - 1, (int)(ct * fps)) : (int)(ct * fps) % Math.Max(1, fn);
+                int frame = victory ? FighterArt.FrameAt(winner.def, FighterArt.kSheetVictory, ct) : (int)(ct * fps) % Math.Max(1, fn);
                 FighterArt.DrawClipPx(winner.def, victory ? FighterArt.kSheetVictory : FighterArt.kSheetIdle, Math.Max(0, frame), 292 - fw * 2, 680 - fh * 4 + 60 * (1 - a), 4, a);
                 DrawPlates(s);
             }
@@ -202,7 +202,7 @@ namespace ClashHorizon.Game
 
         static void Face(CharacterDef d, float x, float y, float a)
         {
-            bool roomy = d.id == "h01";
+            bool roomy = d.id is "h01" or "h02";
             float sc = (roomy ? 96 : 68) / 240.0f;
             if (!StageArt.PictureSize(d.id + "_portrait", out float pw, out float ph)) return;
             Rl.BeginScissorMode((int)x, (int)y, 48, 48);

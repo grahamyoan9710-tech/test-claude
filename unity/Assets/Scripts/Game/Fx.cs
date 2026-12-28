@@ -9,7 +9,7 @@ namespace ClashHorizon.Game
     // fx.cpp with the effects off (kVfx false): the ParticleFX marks, smoke and technique effects, the pixel chips, the KO
     // tear, the combo counter, the weapon names, the screen shake and the zoom punch.
     // No screen flash nor impact picture: the old game draws them only with kVfx on.
-    public sealed class Fx
+    public sealed partial class Fx
     {
         sealed class SpriteFx
         {
@@ -19,6 +19,10 @@ namespace ClashHorizon.Game
             public bool flip;
             public int t, follow = -1;  // the fighter it moves with; -1: none, drawn in front; -2: none, drawn behind
             public Color32 tint = Rl.WHITE;
+            // FxH02.cs: played by that fighter's move from that frame, removed at age `end`; follows in front; grows in
+            public int owner = -1, move, from, end = int.MaxValue;
+            public bool front;
+            public float grow0 = 1.0f, grow, rise = 1.0f, floor;
         }
 
         sealed class Part  // a pixel chip, or one ray of a star
@@ -209,6 +213,8 @@ namespace ClashHorizon.Game
             int nf = F.Count;
             bool Has(int i) => i >= 0 && i < nf;
             foreach (var e in m.events)
+            {
+                H02Event(m, e);
                 switch (e.type)
                 {
                     case EvType.Hit:
@@ -227,7 +233,8 @@ namespace ClashHorizon.Game
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
                         bool h01 = Has(e.a) && F[e.a].def.hero == Hero.H01 && FxArt.InfoOf("pfx_h01_hit") != null;
                         float hh = Has(e.b) ? F[e.b].Height() : Has(e.a) ? F[e.a].Height() : 150.0f;
-                        if (h01) H01Hit(pos, e.dir, kb, big, hh);
+                        if (H02Hit(F, e, pos, lethal)) { }
+                        else if (h01) H01Hit(pos, e.dir, kb, big, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
@@ -406,12 +413,14 @@ namespace ClashHorizon.Game
                     }
                     case EvType.Capture: shake = Maxf(shake, 8.0f); Audio.Play(Sfx.Counter, 0.8f, 0.8f); break;
                 }
+            }
         }
 
         public void Update(Match m)
         {
             var F = m.fighters;
-            foreach (var s in sprites) ++s.t;
+            match = m;
+            sprites.RemoveAll(s => !H02Tick(s, F));
             boil = m.frame;
             for (int i = 0; i < Math.Min(F.Count, flight.Length); ++i)  // the launch trail: drawn smoke puffs, struck by small bolts
             {
@@ -445,12 +454,13 @@ namespace ClashHorizon.Game
                     if (FxArt.InfoOf(cf + "_front") != null)  // its part in front of the fighter
                         sprites.Add(new SpriteFx { name = cf + "_front", pos = at, off = md.castFxAt, size = size, flip = f.facing < 0 });
                 }
+                H02Cues(m, f, i, castSeen[i]);
                 castSeen[i] = now;
             }
             foreach (var s in sprites)
                 if (s.follow >= 0 && s.follow < F.Count)
-                    s.pos = F[s.follow].pos + new Vec2(s.off.x * F[s.follow].facing, s.off.y);
-            sprites.RemoveAll(s => FxArt.InfoOf(s.name) is not { } I || s.t / 60.0f >= I.Duration());
+                    s.pos = F[s.follow].pos + new Vec2(s.off.x * F[s.follow].facing, s.off.y + (s.rise < 1.0f ? (s.floor - F[s.follow].pos.y) * (1.0f - s.rise) : 0.0f));
+            sprites.RemoveAll(s => FxArt.InfoOf(s.name) is not { } I || (s.t / 60.0f >= I.Duration() && !(I.loop && s.end < int.MaxValue)));
             foreach (var p in parts)
             {
                 p.vel = new Vec2(p.vel.x, p.vel.y + p.gravity) * p.drag;
@@ -511,20 +521,25 @@ namespace ClashHorizon.Game
             for (int i = 0; i < hudHit.Length; ++i) hudHit[i] = Math.Min(hudHit[i] + 1, 99);
         }
 
-        void DrawSprite(SpriteFx s) => FxArt.Draw(s.name, s.t / 60.0f, V(s.pos), s.size, s.rot, s.flip, 1.0f, s.tint);
+        void DrawSprite(SpriteFx s)
+        {
+            if (s.t >= 0) FxArt.Draw(s.name, s.t / 60.0f, V(s.pos), s.size * Minf(1.0f, s.grow0 + s.grow * s.t), s.rot, s.flip, 1.0f, s.tint);
+        }
 
         // The techniques' effects behind the fighters.
         public void DrawBack()
         {
             foreach (var s in sprites)
-                if (s.follow != -1) DrawSprite(s);
+                if (s.follow != -1 && !s.front) DrawSprite(s);
+            H02Marks(true);
         }
 
         // The marks, the smoke and the pixel chips in front of everything in the world.
         public void DrawImpacts()
         {
             foreach (var s in sprites)
-                if (s.follow == -1) DrawSprite(s);
+                if (s.follow == -1 || s.front) DrawSprite(s);
+            H02Marks(false);
             foreach (var p in parts) DrawPart(p);
         }
 

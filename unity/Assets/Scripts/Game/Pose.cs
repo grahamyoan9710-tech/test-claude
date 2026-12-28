@@ -115,7 +115,7 @@ namespace ClashHorizon.Game
                     if (run && sf < kDash && Once(FighterArt.kSheetDash, sf / kDash)) break;
                     if (Loop(run ? FighterArt.kSheetRun : FighterArt.kSheetWalk))
                     {
-                        float cycle = f.def.height * (run ? 1.4f : f.def.walkStride), u = (float)(f.pos.x * (float)f.facing) / cycle;
+                        float cycle = f.def.height * (run ? f.def.runStride : f.def.walkStride), u = (float)(f.pos.x * (float)f.facing) / cycle;
                         p.sheetPhase = u - MathF.Floor(u);
                     }
                     break;
@@ -131,7 +131,7 @@ namespace ClashHorizon.Game
                     int since = m.frame - f.airJumpFrame;
                     if (since >= 0 && since < 20 && Once(FighterArt.kSheetJump, since / 20.0f)) break;
                     if (f.vel.y < 0.0f && Once(FighterArt.kSheetJump, sf / 20.0f)) break;
-                    Loop(FighterArt.kSheetFall);
+                    if (Loop(FighterArt.kSheetFall) && !FighterArt.Loops(f.def, p.sheet)) p.sheetT = f.vel.y / 4.6f;  // two drawings: slow, then fast
                     break;
                 }
                 case FState.Landing: Once(FighterArt.kSheetLand, sf / Math.Max(1, f.timer)); break;
@@ -142,7 +142,8 @@ namespace ClashHorizon.Game
                 case FState.SpotDodge: Once(FighterArt.kSheetSpotDodge, sf / 24.0f); break;
                 case FState.AirDodge: Once(FighterArt.kSheetAirDodge, sf / 34.0f); break;
                 case FState.Hitstun:
-                    if (!(f.tumble && sf > 10.0f && Loop(FighterArt.kSheetTumble))) Once(FighterArt.kSheetHurt, sf / 14.0f);
+                    if (!(f.tumble && sf > 10.0f && Loop(FighterArt.kSheetTumble)) && (f.grounded || !Once(FighterArt.kSheetAirHurt, 0.0f)))
+                        Once(FighterArt.kSheetHurt, sf / 14.0f);
                     break;
                 case FState.Knockdown: Once(FighterArt.kSheetKnockdown, (float)(0.5f + (float)(sf / 20.0f))); break;  // already falling: its second half
                 case FState.GetUp: Once(FighterArt.kSheetGetUp, sf / Math.Max(1, f.timer)); break;

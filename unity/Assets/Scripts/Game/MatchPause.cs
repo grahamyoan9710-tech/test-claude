@@ -40,17 +40,17 @@ namespace ClashHorizon.Game
                     skills = new[] { "Une grande coupe qui part droit devant.", "Elle traverse l'adversaire.", "Une spirale de feu qui monte.", "Pare jusqu'à trois coups, puis riposte." },
                     ultName = "Sentence pourpre", ultDesc = "Des traits rouges se croisent, puis un trait final." },
             },
-            ["p02"] = new[]
+            ["h02"] = new[]
             {
-                new KitText { combo = "Coups de pied rapides et acrobatiques : circulaire, retourné, tornade, hache.",
-                    skills = new[] { "Une sphère de givre tourbillonnante lancée droit devant.", "Elle glisse, frappe du pied et laisse du givre.", "Elle monte sur un pilier qui jaillit.", "Renvoie les projectiles." },
-                    ultName = "Transformation T02", ultDesc = "Aura de givre bleu, tenue éclaircie de blanc, cristaux flottants." },
-                new KitText { combo = "Estoc, double estoc, balayage circulaire.",
-                    skills = new[] { "Lancée, elle revient.", "Ruée lance en avant.", "Elle monte en tournoyant.", "Des pics sortent du sol devant elle." },
-                    ultName = "Zéro absolu", ultDesc = "Elle plante la lance, une large zone gèle puis éclate en cristaux." },
-                new KitText { combo = "Coup de sceptre, revers, l'étoile éclate.",
-                    skills = new[] { "Un projectile en arc.", "Trois étoiles orbitent, puis partent devant.", "Téléportation en étincelles.", "Un bouclier bref qui repousse." },
-                    ultName = "Pluie d'étoiles", ultDesc = "Des étoiles de glace tombent sur toute l'arène." },
+                new KitText { combo = "Aïkido : paume, revers de paume, projection des deux mains. Chaque coup guide l'adversaire vers le suivant.",
+                    skills = new[] { "Un esprit vert part de sa paume, tout droit.", "Elle glisse et frappe de la paume.", "Elle s'élève dans une spirale d'esprits.", "Pare un coup, puis renvoie l'adversaire." },
+                    ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment tous les adversaires proches, puis éclatent ensemble." },
+                new KitText { combo = "Glaive : estoc, balayage, moulinet. Ses coupes posent des marques (5 au plus) ; le moulinet les fait exploser.",
+                    skills = new[] { "La lame tourne devant elle : quatre coupes, trois marques.", "Une longue ruée, la lame en avant : deux marques.", "Elle s'élève en tournoyant.", "La lame frappe le sol et fait exploser les marques." },
+                    ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment tous les adversaires proches, puis éclatent ensemble." },
+                new KitText { combo = "Talismans collés du plat de la main : chaque coup pose une marque (5 au plus). Ses compétences les font exploser.",
+                    skills = new[] { "Un talisman volant qui pose deux marques.", "Trois talismans en éventail.", "Un nuage de papiers la soulève.", "Un sceau au sol : il attire, puis explose." },
+                    ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment tous les adversaires proches, puis éclatent ensemble." },
             },
         };
 
@@ -65,7 +65,7 @@ namespace ClashHorizon.Game
         }
 
         internal static (string art, string style) Fiche(CharacterDef d) =>
-            d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "p02" ? ("Taekwondo", "Rapide en l'air") : ("", "");
+            d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "h02" ? ("Aïkido", "Sceaux et talismans") : ("", "");
 
         internal static List<string> Wrap(string text, float width, float size, FontKind kind = kU)
         {

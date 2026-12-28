@@ -11,7 +11,7 @@ namespace ClashHorizon.Game
     // A plain launch loads (the loading screen), opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT go through the character and arena selects.
     public class GameMain : MonoBehaviour
     {
-        const int kShipped = 2;  // Unity ships only Hakuen (0) and p02 (1)
+        const int kShipped = 2;  // Unity ships only Hakuen (0) and Fuyuri (1)
         int quitAfter = -1, frames, tab, stage = -1, humans, pauseAt = -1;
         int recFrom, recTo = -1, recEvery = 1, ultShow = -2, weaponShow = -1;  // --record, --ult, --weapon
         string recDir;
@@ -321,7 +321,7 @@ namespace ClashHorizon.Game
         {
             wipe = to == "versus" ? Ui.WipeKind.Cut : to == "match" && from != "settings" ? Ui.WipeKind.Flash
                    : from == "match" && to == "results" ? Ui.WipeKind.Game : Ui.WipeKind.Horizon;
-            (wipeA, wipeB) = (Ui.Flood(Hero.H01), Ui.Flood(Hero.P02));
+            (wipeA, wipeB) = (Ui.Flood(Hero.H01), Ui.Flood(Hero.H02));
             if (wipe == Ui.WipeKind.Flash && match.Match.fighters.Count >= 2)
                 (wipeA, wipeB) = (Ui.Flood(match.Match.fighters[0].def.hero), Ui.Flood(match.Match.fighters[1].def.hero));
             if (wipe == Ui.WipeKind.Game && left != null && left.winner >= 0)

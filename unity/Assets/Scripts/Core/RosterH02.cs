@@ -60,6 +60,7 @@ namespace ClashHorizon.Core
                 m[NAir].hitboxes.Insert(i, h);
             }
             m[Jab].comboAt = 11; m[Jab2].comboAt = 12; m[Jab2].duration = 19; m[Jab3].duration = 31;
+            m[Pummel].duration = 19; m[Pummel].throwFrame = 3;
 
             MoveDef palm = Shot("Paume des esprits", e, ProjVisual.Orb, k.Pfx("palm"), 8.3f, 16, 7, 42);
             palm.duration = 41; palm.projectile.spawnOffset = OnDrawing(84, 96); palm.projectile.hit.marks = 1;
