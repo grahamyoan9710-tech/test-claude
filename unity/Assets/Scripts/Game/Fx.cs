@@ -258,7 +258,7 @@ namespace ClashHorizon.Game
                         {
                             Vec2 c = F[e.b].Center();
                             float x = Clampf(pos.x, c.x - hh * 0.1f, c.x + hh * 0.1f);
-                            if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(c.x - F[e.a].pos.x) * hh * 0.1f;  // a cut: past the centre, the hurt pose leans back
+                            if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(e.dir.x) * hh * 0.1f;  // a cut: past the centre on the launch side, where the hurt pose leans
                             pos = new Vec2(x, Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
                         if (H02Hit(F, e, pos, lethal || e.crit)) { }
