@@ -10,21 +10,20 @@ namespace ClashHorizon.Game
     public static class StageArt
     {
         // The picture row a solid, thin or small platform's top lies on, and a solid picture's painted rim past its ends.
-        // The solid picture's top floor: its back and front rows, how much it mirrors, rain on it, and its insets from each
+        // The solid picture's top floor: its back and front rows, and its insets from each
         // end of the picture on its back and front rows; light: how strongly the effects light it (more at night).
         struct Arena
         {
             public string key;
-            public float solidTop, thinTop, smallTop, edge, floorBack, floorFront, gloss, insetBack, insetFront, light;
-            public bool rain;
+            public float solidTop, thinTop, smallTop, edge, floorBack, floorFront, insetBack, insetFront, light;
         }
         static readonly Arena[] kArenas =  // by StageTheme
         {
-            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9, floorBack = 3, floorFront = 48, gloss = 0.40f, insetBack = 30, insetFront = 4, light = 0.9f },
-            new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72, floorBack = 10, floorFront = 31, gloss = 0.35f, insetBack = 76, insetFront = 62, light = 0.6f },
+            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9, floorBack = 3, floorFront = 48, insetBack = 30, insetFront = 4, light = 0.9f },
+            new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72, floorBack = 10, floorFront = 31, insetBack = 76, insetFront = 62, light = 0.6f },
             new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12, floorBack = 4, floorFront = 26, light = 1.0f },
-            new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, gloss = 1.0f, rain = true, insetBack = 142, insetFront = 108, light = 1.6f },
-            new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, gloss = 0.22f, insetBack = 72, insetFront = 4, light = 0.5f },
+            new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, insetBack = 142, insetFront = 108, light = 1.6f },
+            new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, insetBack = 72, insetFront = 4, light = 0.5f },
         };
         public static float LightGain(StageTheme t) => kArenas[(int)t].light;
         static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
@@ -73,7 +72,7 @@ namespace ClashHorizon.Game
 
         // A solid platform's top floor seen in depth (world units): its back edge, walk line and front edge, and its ends on
         // the back and front edges. False for a thin platform or a small island.
-        public struct Floor { public float back, walk, front, gloss, leftBack, rightBack, leftFront, rightFront; public bool rain; }
+        public struct Floor { public float back, walk, front, leftBack, rightBack, leftFront, rightFront; }
         public static bool FloorOf(Platform p, StageTheme theme, out Floor f)
         {
             f = default;
@@ -83,7 +82,7 @@ namespace ClashHorizon.Game
             f = new Floor
             {
                 back = p.rect.y - (a.solidTop - a.floorBack) * k, walk = p.rect.y, front = p.rect.y + (a.floorFront - a.solidTop) * k,
-                gloss = a.gloss, rain = a.rain, leftBack = l + a.insetBack * k, rightBack = r - a.insetBack * k,
+                leftBack = l + a.insetBack * k, rightBack = r - a.insetBack * k,
                 leftFront = l + a.insetFront * k, rightFront = r - a.insetFront * k,
             };
             return true;
