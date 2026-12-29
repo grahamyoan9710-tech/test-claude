@@ -168,7 +168,7 @@ namespace ClashHorizon.Game
             return nav;
         }
 
-        // The signs of the keys pressed this frame. Not onTextInput: on Linux it goes through the desktop's input method, and may never come.
+        // The signs of the keys pressed this frame. Not onTextInput: it never comes in the Linux game (seen in v16.8).
         public static string TakeTyped()
         {
             string t = "";
