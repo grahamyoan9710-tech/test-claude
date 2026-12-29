@@ -12,12 +12,13 @@ for b in ("guard", "w0two", "w1"):
     text, sc, raw = pxcli.call("estimate_skeleton", {"image": pxcli.upload(f"base/h03_{b}256.png")})
     job = pxcli.job_id_of(text, sc)
     for _ in range(40):
-        if "keypoints" in sc or not job:
+        if sc.get("keypoints") or not job:
             break
         time.sleep(8)
         text, sc, raw = pxcli.call("estimate_skeleton", {"job_id": job})
-    json.dump(sc.get("keypoints", {"reply": text, "sc": sc}), open(out, "w"))
-    print(b, "skeleton", "ok" if "keypoints" in sc else text[:300])
+    if sc.get("keypoints"):
+        json.dump(sc["keypoints"], open(out, "w"), indent=1)
+    print(b, "skeleton", "ok" if sc.get("keypoints") else text[:300])
 P
 POSE="boxing stance turned three-quarter to the right, knees bent,"
 idle() {  # clip, base, arms (pose), arms (motion)
