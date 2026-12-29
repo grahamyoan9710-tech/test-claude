@@ -1,0 +1,6 @@
+{
+    "name": "ClashHorizon.Game",
+    "rootNamespace": "ClashHorizon.Game",
+    "references": ["ClashHorizon.Core", "Unity.InputSystem", "Unity.Networking.Transport", "Unity.Collections",
+                   "Unity.Services.Core", "Unity.Services.Authentication", "Unity.Services.Multiplayer"]
+}

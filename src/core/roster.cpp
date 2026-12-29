@@ -589,11 +589,12 @@ CharacterDef makeH01() {
   // The specials keep their own effects. The M1 (jab) clips draw their own white trail (the owner, 18/11).
   const std::pair<int, const char*> cuts[] = {{FTilt, "ftilt"},
       {UTilt, "utilt"}, {DTilt, "dtilt"}, {NAir, "nair"}, {FAir, "fair"}, {FThrow, "fthrow"}, {UThrow, "uthrow"},
-      {LedgeAttack, "ledgeattack"}, {GetupAttack, "getupattack"}};
+      {LedgeAttack, "ledgeattack"}, {GetupAttack, "getupattack"},
+      {Jab, "jab"}, {Jab2, "jab2"}, {Jab3, "jab3"}};  // crimson jab trails: weapon A only (the owner, 16/12)
   for (int slot : {0, 1})
     for (auto& [id, m] : k.c.weapons[slot].moves)
       for (const auto& [cid, clip] : cuts)
-        if (id == cid && !m.castFx && !m.hitboxes.empty()) {
+        if (id == cid && !m.castFx && !m.hitboxes.empty() && (slot == 0 || (cid != Jab && cid != Jab2 && cid != Jab3))) {
           m.castFx = k.pfx((std::string(slot ? "b_" : "a_") + clip).c_str());
           m.castFxFrame = m.hitboxes.front().start;
           for (const auto& h : m.hitboxes) m.castFxFrame = std::min(m.castFxFrame, h.start);
