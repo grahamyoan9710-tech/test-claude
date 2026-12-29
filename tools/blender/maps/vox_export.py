@@ -100,7 +100,7 @@ def write_mesh(path, parts):
     P, L, C, G = P[vo], L[vo], C[order], G[order]
     u = voxset.B / voxset.FINE
     pi = np.round(P / u)
-    assert np.abs(pi * u - P).max() < 1e-6 and np.abs(pi).max() < 32767, "vertices off the cube lattice"
+    assert not len(P) or (np.abs(pi * u - P).max() < 1e-6 and np.abs(pi).max() < 32767), "vertices off the cube lattice"
     li = np.concatenate([np.round(np.clip(np.sqrt(L / 8.0), 0, 1) * 255), np.full((len(L), 1), 255)], 1).astype(np.uint8)
     ci = np.round(np.concatenate([C, np.clip(G, 0, 1)[:, None]], 1) * 255).astype(np.uint8)
     with gzip.open(path, "wb", 6) as f:

@@ -139,7 +139,6 @@ namespace ClashHorizon.Game
             return new Vector2((c.x / c.w + 1) * 0.5f * Rl.kScreenW, (1 - c.y / c.w) * 0.5f * Rl.kScreenH);
         }
 
-        public static int VertexCount(StageTheme t) => Load(t)?.mesh?.GetSubMesh(0).vertexCount ?? 0;  // what it draws, not just holds
         public static int PictureCount(StageTheme t) => Load(t)?.layers.Length ?? 0;
 
         // The effects drawn the frame before light the cubes in 3D, as RenderWorld.LightArena lights the painted floors
