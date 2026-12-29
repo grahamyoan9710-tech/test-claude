@@ -533,7 +533,7 @@ def island(g, cx, cy, zt, rx, ry, depth, seed):
 
 
 def cloud(g, cx, cy, cz, L, Hh, seed, n=8, lit=0.0, deep=1.0):
-    """Puffy cloud: a row of noisy round puffs on a flat base; bright tops, deep purple undersides."""
+    """Puffy cloud: a row of noisy round puffs on a lumpy base; bright tops, deep purple undersides."""
     rnd = random.Random(seed)
     puffs = []
     for i in range(n):
@@ -547,10 +547,10 @@ def cloud(g, cx, cy, cz, L, Hh, seed, n=8, lit=0.0, deep=1.0):
             f = np.maximum(f, 1 - np.sqrt((X - px) ** 2 + ((Y - py) / deep) ** 2 + (Z - pz) ** 2) / rad)
         n_ = fbm(X, Y, Z, s, seed)
         f += 0.35 * (n_ - 0.5)
-        base = cz - 0.15 * Hh * (1 + n_)
+        base = cz - Hh * (0.15 + 0.55 * fbm(X, Y, 0 * Z, s * 0.6, seed + 3))   # lumpy undersides: no straight bottom row
         t = (Z - base) / (1.5 * Hh) + 0.35 * (fbm(X, Y, Z, s * 0.5, seed + 1) - 0.5) + lit
         return np.where((f > 0) & (Z > base), pick(np.clip(t, 0, 0.999), "cloud"), 0)
-    g.put((cx - L / 2 - Hh * 1.3, cy - Hh * deep * 1.8, cz - 0.4 * Hh), (cx + L / 2 + Hh * 1.3, cy + Hh * deep * 1.8, cz + 1.7 * Hh), fn)
+    g.put((cx - L / 2 - Hh * 1.3, cy - Hh * deep * 1.8, cz - 0.75 * Hh), (cx + L / 2 + Hh * 1.3, cy + Hh * deep * 1.8, cz + 1.7 * Hh), fn)
 
 
 def debris(g, rnd, n, xr, yr, zr, rmax, seed):
