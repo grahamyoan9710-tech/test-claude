@@ -33,7 +33,7 @@ void main() {
     pool += c * (f * f * clamp(dot(n, l) * 0.5 + 0.5, 0.0, 1.0));
     float s = clamp(dot(reflect(-v, n), l), 0.0, 1.0); sheen += c * (s * s * s * s * g * g);
   }
-  vec3 lit = a * (vl * (1.0 + edge * rim) + va.a * 3.0 + pool * (6.0 * gain)) + sheen * (step(0.5, n.z) * 1.6 * gain);
+  vec3 lit = a * (vl * (1.0 + edge * rim) + va.a * 3.0 + min(pool, 0.6) * (3.0 * gain)) + min(sheen, 0.6) * (step(0.5, n.z) * 1.2 * gain);
   vec3 c = toSrgb(tone(lit * expo));
   float f = 1.0 - exp(-max(vd - d0, 0.0) / fogk);
   o = vec4(mix(c, fog, f * 0.9), 1.0);

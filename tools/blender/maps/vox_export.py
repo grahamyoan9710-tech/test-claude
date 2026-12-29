@@ -110,9 +110,7 @@ def sky(path, W=1920, H=1080):
     halo = np.clip(1 - (dd - mr) / (mr * 2.2), 0, 1) ** 2.2 * 0.55
     img = img * (1 - halo[..., None]) + c["halo"] * halo[..., None]
     disc = np.clip(mr - dd + 0.5, 0, 1)[..., None]   # an antialiased rim
-    moon = c["moon"] * (1 - 0.1 * np.clip(1.2 - (((xx - mx + 0.35 * mr) / (0.36 * mr)) ** 2 + ((yy - my + 0.1 * mr) / (0.5 * mr)) ** 2), 0, 1)[..., None]
-                        - 0.08 * np.clip(1.2 - (((xx - mx - 0.4 * mr) / (0.2 * mr)) ** 2 + ((yy - my - 0.2 * mr) / (0.16 * mr)) ** 2), 0, 1)[..., None])
-    img = img * (1 - disc) + moon * disc
+    img = img * (1 - disc) + c["moon"] * disc   # a plain disc: its soft seas read as smudges
     Image.fromarray(np.round(np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
 
 

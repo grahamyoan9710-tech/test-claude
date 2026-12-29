@@ -73,7 +73,7 @@ Shader "Hidden/ClashHorizon/VoxelSet"
                     float s = saturate(dot(reflect(-v, n), l));
                     sheen += lc * (s * s * s * s * g * g);
                 }
-                float3 lit = a * (i.light * (1 + _Edge * rim) + i.alb.a * 3.0 + pool * (6.0 * _Gain)) + sheen * (step(0.5, n.z) * 1.6 * _Gain);
+                float3 lit = a * (i.light * (1 + _Edge * rim) + i.alb.a * 3.0 + min(pool, 0.6) * (3.0 * _Gain)) + min(sheen, 0.6) * (step(0.5, n.z) * 1.2 * _Gain);
                 float3 c = ToSrgb(Tone(lit * _Expo));
                 float f = 1 - exp(-max(i.d - _D0, 0) / _FogK);
                 return float4(lerp(c, _Fog.rgb, f * 0.9), 1);
