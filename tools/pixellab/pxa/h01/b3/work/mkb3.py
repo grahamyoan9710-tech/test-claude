@@ -46,17 +46,18 @@ def hand(c,box):                    # glove and skin only: sleeves stay under th
     r,g,b=[k[...,j].astype(int) for j in range(3)];l=r+g+b;k[~(((l<270)&(abs(r-g)<34))|((r>150)&(r-b>25)&(r-b<115)&(g>90)))]=0;return Image.fromarray(k)
 def pose(m,i):
     k=SCALE.get((m,i),1);b=gold(clean(Image.open(O+f'{m}{i}_{P[m][i]}/f_00.png')))
-    if k!=1:b=shrink(b,k)
-    low=np.where(np.array(b)[...,3].any(1))[0].max();dy=FL-242 if (m,i) in AIR else FL-low
+    return build(shrink(b,k) if k!=1 else b,T[m,i],(m,i) in AIR,k)
+def build(b,spec,air=False,k=1):                 # body at its final scale + spec in raw px (k = scale the raw was shrunk by)
+    low=np.where(np.array(b)[...,3].any(1))[0].max();dy=FL-242 if air else FL-low
     q=lambda p:((p[0]-128)*k+128+DX,(p[1]-150)*k+150+dy);bx=lambda f:(*q(f[:2]),*q(f[2:]))
-    c=layer();c.paste(b,(DX,dy));kind,*v=T[m,i];top=[]
+    c=layer();c.paste(b,(DX,dy));kind,*v=spec;top=[]
     if kind=='cut':
         g,ang,f,belt,tilt,fl=v;g=q(g);be=q(belt);t=np.radians(tilt)
         s0,s1=scab((be[0]+46*np.cos(t),be[1]-46*np.sin(t)),tilt);s0.alpha_composite(s1)   # batch 2 layout: all of it behind the body
         w=np.array(blade(ang,g,flip=bool(fl)));yy,xx=np.mgrid[0:H,0:W];r=np.radians(ang);u=(xx-g[0])*np.cos(r)-(yy-g[1])*np.sin(r)
         w[(u<-7)&(np.array(c)[...,3]>0)]=0;top=[Image.fromarray(w),hand(c,bx(f))]
     elif kind in('hilt','thumb'):
-        if kind=='hilt':(f,tilt,arm),out=v,0;back=11     # fist centre to guard
+        if kind=='hilt':f,tilt,arm,out=(*v,0)[:4];back=11+out   # fist centre to mouth, `out` px of blade still showing
         else:f,tilt,out,arm=v;back=-8                    # the hand holds the mouth: guard just past the thumb
         f=q(f);d=np.array([np.cos(np.radians(tilt)),-np.sin(np.radians(tilt))]);mouth=np.array(f)-d*back
         s0,s1=scab(mouth,tilt,False);g=mouth+d*(14+out+2)          # guard is 15 px past the grip, toward the blade
