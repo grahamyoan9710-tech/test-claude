@@ -363,6 +363,7 @@ namespace ClashHorizon.Game
             drops.DrawBack(m, cam);
             // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri always; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
+            Render.DrawTwinRings(m);
             for (int pass = 0; pass < 3; ++pass)
                 foreach (var f in m.fighters)
                 {
@@ -465,11 +466,11 @@ namespace ClashHorizon.Game
             float ut = Ui.Seg(s, 0.52f, 0.88f, 0.2f, 0.8f, 0.2f, 1.0f), at = ut * keep;
             if (at > 0.0f)  // « J1  ULTIME · HAKUEN »
             {
-                string tag = f.cpu ? "CPU" : "J" + (f.port + 1), txt = "ULTIME · " + Common.Nick(f.def);
+                string tag = Render.Who(f), txt = "ULTIME · " + Common.Nick(f.def);
                 float tw = (float)(Ui.CapsWidth(tag, 11, 0.08f) + 0.88f + 14.0f), xw = (float)(Ui.CapsWidth(txt, 13, 0.34f) + 4.42f);
                 float x0 = (float)(1218.0f - xw - 12.0f - tw), cy = (float)(299.0f + 12.0f * (1.0f - ut));
                 Rl.DrawRectangleRec(x0, cy - 11, tw, 22, Rl.WithAlpha(Ui.kNight, at));
-                Ui.Caps(tag, x0 + 7, cy, 11, 0.08f, Rl.WithAlpha(f.cpu ? Ui.kCpuTag : Common.SlotColor(f), at));
+                Ui.Caps(tag, x0 + 7, cy, 11, 0.08f, Rl.WithAlpha(Common.SlotColor(f), at));
                 Ui.Caps(txt, x0 + tw + 12, cy, 13, 0.34f, Rl.WithAlpha(Ui.kNight, at));
             }
             if (s >= 0.5f) Ui.SwooshFrame((int)((s - 0.5f) * 24.0f), 370 + 1420.0f * o, 334, 900, 160, Rl.WithAlpha(deep, keep));
