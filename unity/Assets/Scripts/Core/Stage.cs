@@ -11,6 +11,7 @@ namespace ClashHorizon.Core
         public Rect @base;     // rest position
         public bool solid;     // false = pass-through (land on top only)
         public bool ledges;    // corners can be grabbed
+        public bool noDrops;   // random weapon drops never aim at it
         public Vec2 amplitude; // moving platforms: offset = amplitude * sin(phase)
         public int period;     // frames for a full cycle (0 = static)
         public Vec2 delta;     // displacement during the last frame
@@ -51,11 +52,21 @@ namespace ClashHorizon.Core
             return p;
         }
 
-        static Platform Thin(float x0, float x1, float y)
+        static Platform Thin(float x0, float x1, float y, float h = 12)
         {
             Platform p = Platform.Default;
-            p.rect = p.@base = new Rect(x0, y, x1 - x0, 12);
+            p.rect = p.@base = new Rect(x0, y, x1 - x0, h);
             p.solid = false;
+            return p;
+        }
+
+        // A side cliff: a wall to bounce off and a top to land on, but no ledge to hang from (recoveries make for the
+        // stage) and no weapon drops (CPUs do not fetch weapons up there).
+        static Platform Cliff(float x0, float x1, float y, float h)
+        {
+            Platform p = Solid(x0, x1, y, h);
+            p.noDrops = true;
+            p.ledges = false;
             return p;
         }
 
@@ -75,8 +86,15 @@ namespace ClashHorizon.Core
         static StageDef AbimeLunaire()
         {
             var s = World("Abîme Lunaire", "Ombre", StageTheme.Lunar);
-            s.blurb = "Un seul grand plateau suspendu dans un vide violet, sous une lune immense.";
-            s.platforms = new List<Platform> { Solid(-440, 440, 0, 70) };
+            s.blurb = "Un grand plateau suspendu sous une lune immense, deux corniches, et deux falaises où l'on rebondit.";
+            // The main plateau stays first (the AI's home). The cliffs' inner walls (x ±805) face the plateau, a fall wide
+            // apart: a low launch bounces off them, a high one flies over. The ledges are as thick as their stone slabs
+            // (36): launched from below, a fighter bounces off them. tools/blender/maps/voxset.py builds the same layout.
+            s.platforms = new List<Platform>
+            {
+                Solid(-520, 520, 0, 70), Thin(-400, -170, -170, 36), Thin(170, 400, -170, 36),
+                Cliff(-1060, -805, -260, 440), Cliff(805, 1060, -260, 440),
+            };
             s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-110, 0), new Vec2(110, 0) };
             s.respawn = new Vec2(0, -320);
             return s;
