@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "f08c98da-787f-44de-bde7-567d9b2c199c",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:eccd83ca-0da0-43fd-9a39-889f0cab10be",
+  "last_frame_url": "upload:e77a4332-84dc-4966-9620-7d798f16002b",
+  "seed": 1,
+  "description": "staying low on one knee she turns around quickly to face the other way, both joined hands sweep across low in front of her to the left side",
+  "frame_count": 4,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "adult woman swordfighter, very long silver-white ponytail with red ribbons, long white coat with red-gold flames, black trousers, boots, both hands closed in one fist, empty hands"
+ },
+ "reply": "id: f08c98da-787f-44de-bde7-567d9b2c199c\njob_id: f08c98da-787f-44de-bde7-567d9b2c199c\ndescription: staying low on one knee she turns around quickly to face the other way, both joined hands sweep across low in front of her to the left side\nframes: 4\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 1\ncost: 1 generation\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"f08c98da-787f-44de-bde7-567d9b2c199c\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/f08c98da-787f-44de-bde7-567d9b2c199c/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: 3ba83ec4-f029-549c-a512-fcb96f5fdb74\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/getupattack1.png",
+ "last": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/getupattack2.png",
+ "frames": 5,
+ "charged": "1 generation"
+}
