@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hakuen's katana M1 trail (fx pfx_h01_a_<jab>), swept by the blade's hilt and tip as measured on her clip.
+"""Hakuen's katana trails (fx pfx_h01_a_<clip>: jabs, tilts, aerials, ledge and get-up attacks), swept by the blade's hilt and tip as measured on her clip.
 Usage: blender -b -P tools/blender/trail_jab.py -- jab3 OUT.png [samples]
 Writes the flipbook (bloom baked, straight RGBA, 60 fps) and prints its sheets.txt line. Needs no outside texture."""
 import math, os, sys
@@ -13,19 +13,43 @@ JABS = {
     'jab2': ((200, 301), [((253.5, 213.5), (335.9, 210.6)), ((268.2, 183.7), (343.5, 150.1)), ((264.2, 153.9), (307.9, 83.9))], 4, 17),  # from the frame before the impact: the wind-up is too low, it straightens the arc
     'jab3': ((128, 243), [((122.7, 82.5), (92.2, 7.0)), ((186.7, 142.4), (268.1, 139.6)), ((170.4, 186.5), (245.5, 218.0))], 3, 17),
 }
+G, A = (200, 301), (200, 331)  # clip canvas anchors: ground, air (aerials are drawn 30 px lower)
+
+
+def flat(*arc, L=82.5):  # level cut seen from the side: ((hilt), degrees around her: 0 = foe, 90 = toward the camera, 180 = behind)
+    return [((x, y), (x + L * math.cos(math.radians(a)), y + L * math.sin(math.radians(a)))) for (x, y), a in arc]
+
+
+# Batch 2 (blades from pxa/h01/b2/work/keys4.py). Several cuts: (keys, impact fx frame, first fx frame, flattening).
+# Impact 0: the drawing of the first hit frame already shows the end blade.
+MOVES = {
+    'ftilt': (G, [([((228.3, 182.7), (214.0, 101.5)), ((293.4, 231.2), (369.9, 200.3)), ((292.4, 239.8), (363.9, 281.0))], 0, 0, 1)]),
+    'utilt': (G, [([((241.4, 245.3), (307.3, 295.0)), ((269.0, 177.4), (343.8, 142.6)), ((209.8, 115.9), (166.1, 45.9))], 0, 0, 1)]),
+    'dtilt': (G, [(flat(((234.2, 239.2), 110), ((285.0, 262.0), 55), ((309.5, 271.8), 11)), 0, 0, 0.38)]),
+    'nair': (A, [([((229.5, 182.6), (290.8, 127.4)), ((281.3, 162.3), (362.5, 148.0)), ((293.4, 186.8), (369.9, 217.7))], 8, 0, 1)]),
+    'fair': (A, [([((198.0, 90.0), (176.6, 10.3)), ((263.9, 214.0), (327.1, 267.0)), ((232.1, 254.4), (222.1, 336.3))], 0, 0, 1)]),
+    'ledgeattack': (G, [([((283.3, 196.3), (322.0, 123.5)), ((284.5, 202.0), (356.3, 161.4)), ((285.5, 206.8), (367.9, 211.1))], 0, 0, 1)]),  # middle: halfway, the drawn one pulls the hands back and hollows the arc
+    'getupattack': (G, [([((260.0, 199.4), (334.8, 164.6)), ((283.0, 230.0), (364.7, 218.5)), ((300.4, 265.6), (382.5, 274.2))], 0, 0, 1),
+                        (flat(((283.5, 266.1), 8), ((200.0, 270.0), 90), ((118.7, 271.7), 150)), 0, 5, 0.36)]),
+}
 K = 170 / 156  # fx px per sprite px (sheets.txt: an fx pixel is height/170, her sprites' height/156)
 PAD, N = 48, 96
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 name, out = argv[0], os.path.abspath(argv[1])
-(ax, ay), keys, IMP, NF = JABS[name]
-ang = [math.atan2(t[1] - h[1], t[0] - h[0]) for h, t in keys]
-for i in (1, 2): ang[i] = ang[i - 1] + math.remainder(ang[i] - ang[i - 1], 2 * math.pi)  # the short way: jab 2 rises
-row = [(h[0], h[1], a, math.dist(h, t)) for (h, t), a in zip(keys, ang)]
-U = (ang[1] - ang[0]) / (ang[2] - ang[0])  # the impact's place along the arc
+if name in JABS: (ax, ay), keys, IMP, NF = JABS[name]; cuts = [(keys, IMP, 0, 1)]
+else: (ax, ay), cuts = MOVES[name]; NF = 17 + max(c[2] for c in cuts)
 
 
-def pose(u):  # the parabola through the three keys: no kink at the impact
+def sweep(keys):
+    ang = [math.atan2(t[1] - h[1], t[0] - h[0]) for h, t in keys]
+    for i in (1, 2): ang[i] = ang[i - 1] + math.remainder(ang[i] - ang[i - 1], 2 * math.pi)  # the short way: jab 2 rises
+    row = [(h[0], h[1], a, math.dist(h, t)) for (h, t), a in zip(keys, ang)]
+    U = (ang[1] - ang[0]) / (ang[2] - ang[0])  # the impact's place along the arc
+    return ang, row, U
+
+
+def pose(u, ang, row, U):  # the parabola through the three keys: no kink at the impact
     if U > 0.85:  # too close to the end: the parabola overshoots the reach, so the hands ease out to the impact, then back
         k, e = (0, math.sin(math.pi / 2 * u / U)) if u < U else (1, 1 - math.cos(math.pi / 2 * (u - U) / (1 - U)))
         q = [a + (b - a) * e for a, b in zip(row[k], row[k + 1])]
@@ -35,18 +59,22 @@ def pose(u):  # the parabola through the three keys: no kink at the impact
     return [sum(w[k] * row[k][j] for k in range(3)) for j in range(4)]
 
 
-def ribbon(r_out, wd):
+def ribbon(sw, q, r_out, wd):
     pts = []
     for i in range(N + 1):
         u = i / N
-        x, y, a, L = pose(u)
+        x, y, a, L = pose(u, *sw)
         w = wd * math.sin(math.pi / 2 * min(1, u * 1.15)) ** 1.2 + 0.01  # thin tail, full at the blade
-        pts += [((x + math.cos(a) * L * r - ax) * K / 100, (y + math.sin(a) * L * r - ay) * K / 100, u, v)
+        pts += [((x + math.cos(a) * L * r - ax) * K / 100, (y + math.sin(a) * L * r * q - ay) * K / 100, u, v)
                 for r, v in ((r_out - w, 0), (r_out, 1))]
     return pts
 
 
-rib = {'main': ribbon(1.03, 0.6), 'echo': ribbon(1.15, 0.06)}
+rib, when = {}, {}
+for i, (keys, imp, t0, q) in enumerate(cuts):
+    sw = sweep(keys)
+    for k, late, tail, r_out, wd in (('main', 0, 0, 1.03, 0.6), ('echo', 2, 3, 1.15, 0.06)):
+        rib[k, i] = ribbon(sw, q, r_out, wd); when[k, i] = (sw[2], imp, t0, late, tail)
 xs = [p[0] * 100 for r in rib.values() for p in r]; ys = [p[1] * 100 for r in rib.values() for p in r]
 x0, y0 = min(xs) - PAD, min(ys) - PAD
 W, H = (math.ceil(max(xs) + PAD - x0) + 1) // 2 * 2, (math.ceil(max(ys) + PAD - y0) + 1) // 2 * 2
@@ -118,12 +146,12 @@ def material(nm):
 
 mats = {}
 for k, pts in rib.items():
-    me = bpy.data.meshes.new(k)
+    me = bpy.data.meshes.new(str(k))
     me.from_pydata([(x, 0, -y) for x, y, _, _ in pts], [], [(b, b + 2, b + 3, b + 1) for b in range(0, 2 * N, 2)])
     uv = me.uv_layers.new()
     for l in me.loops: uv.data[l.index].uv = pts[l.vertex_index][2:]
-    mats[k] = material(k); me.materials.append(mats[k])
-    sc.collection.objects.link(bpy.data.objects.new(k, me))
+    mats[k] = material(str(k)); me.materials.append(mats[k])
+    sc.collection.objects.link(bpy.data.objects.new(str(k), me))
 
 
 def box(a, r, x):
@@ -139,11 +167,11 @@ def blur(a, r):
 
 def tile(t):
     ease = lambda x: max(0.0, min(1.0, x)) ** 2
-    head = U if t < IMP else min(1.001, U + (1.001 - U) * (t - IMP + 1) / 2)  # up to the impact blade, then on to the end
-    s = 8  # held, then eaten from the tail
-    for k, late, span in (('main', 0, NF - s), ('echo', 2, NF - s - 3)):
-        nt = mats[k].node_tree.nodes
-        for p, x in (('head', head), ('ero', -0.5 + 1.95 * ease((t + late - s) / span)), ('cool', max(0, min(1, (t - s) / 6))), ('scroll', 0.05 * t)):
+    s, n = 8, NF - max(c[2] for c in cuts)  # held, then eaten from the tail
+    for k, (U, imp, t0, late, tail) in when.items():
+        nt = mats[k].node_tree.nodes; f = t - t0
+        head = -1 if f < 0 else U if f < imp else min(1.001, U + (1.001 - U) * (f - imp + 1) / 2)  # up to the impact blade, then on to the end
+        for p, x in (('head', head), ('ero', -0.5 + 1.95 * ease((f + late - s) / (n - s - tail))), ('cool', max(0, min(1, (f - s) / 6))), ('scroll', 0.05 * f)):
             nt[p].outputs[0].default_value = x
     exr = out + '.exr'; sc.render.filepath = exr
     bpy.ops.render.render(write_still=True)

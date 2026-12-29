@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "a6186f21-5b87-4878-8cd7-0758231d8700",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:34ca0221-9c9e-41db-9580-98fd2190880d",
+  "last_frame_url": "upload:e7a17f72-faf9-4984-a2c6-7ad1f88fcf6f",
+  "seed": 2,
+  "description": "kneeling on one knee, she lifts both joined hands up in front of her to shoulder height",
+  "frame_count": 4,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "adult woman swordfighter, very long silver-white ponytail with red ribbons, long white coat with red-gold flames, black trousers, boots, both hands closed in one fist, empty hands"
+ },
+ "reply": "id: a6186f21-5b87-4878-8cd7-0758231d8700\njob_id: a6186f21-5b87-4878-8cd7-0758231d8700\ndescription: kneeling on one knee, she lifts both joined hands up in front of her to shoulder height\nframes: 4\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 2\ncost: 1 generation\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"a6186f21-5b87-4878-8cd7-0758231d8700\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/a6186f21-5b87-4878-8cd7-0758231d8700/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: 7582146c-bda9-5b70-bf02-1eb338b27af5\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/ledgeattack2.png",
+ "last": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/ledgeattack0.png",
+ "frames": 5,
+ "charged": "1 generation"
+}
