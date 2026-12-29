@@ -41,7 +41,7 @@ namespace ClashHorizon.Game
         const int kPlaces = 8;
         static readonly Gamepad[] places = new Gamepad[kPlaces];
         static readonly bool[] padUsed = new bool[kPlaces];  // pressed or moved this frame
-        public static Gamepad PadAt(int i) => i >= 0 && i < kPlaces && places[i] is Gamepad g && Gamepad.all.Contains(g) ? g : null;
+        public static Gamepad PadAt(int i) => i >= 0 && i < kPlaces && places[i] is Gamepad g && g.added ? g : null;
         static readonly int[] bound = { -1, -1, -1, -1 };  // the device each port plays with, -1: its keyboard or pad
 
         public static Vec2 Deadzone(float x, float y, float inner, float outer = 0.92f)
