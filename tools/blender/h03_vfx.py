@@ -31,9 +31,9 @@ WAYS = dict(
     trail_g3=([(-32, 58), (-6, 40), (40, 54), (68, 90), (70, 126), (60, 154)], (.22, .5, .85, 1, 1, 1, 1, 1), 1.7),
 )
 # pictures, canvas, where the origin is from its middle (floor effects: the origin is on the floor)
-SKILLS = dict(stake_in=(10, 520, 520, 0, -1.2), stake=(8, 300, 300, 0, -.5), stake_out=(8, 360, 360, 0, -.5), boom=(18, 900, 900, 0, -1.6),
-              bolt=(11, 640, 640, 0, -.9), aura=(12, 360, 360, 0, -.6), over=(17, 860, 860, 0, 0), geyser=(15, 760, 760, 0, -1.6),
-              quake=(14, 860, 600, 0, -1.1), storm=(12, 520, 460, -.75, -.65), wrap=(18, 760, 760, 0, -1.0), beam=(16, 1300, 420, -3.6, 0),
+SKILLS = dict(stake_in=(10, 520, 520, 0, -1.2), stake=(8, 300, 300, 0, -.5), stake_out=(8, 360, 360, 0, -.5), boom=(14, 900, 900, 0, -1.6),
+              bolt=(9, 640, 640, 0, -.9), aura=(12, 360, 360, 0, -.6), over=(12, 860, 860, 0, 0), geyser=(12, 760, 760, 0, -1.6),
+              quake=(11, 860, 600, 0, -1.1), storm=(12, 520, 460, -.75, -.65), wrap=(16, 760, 760, 0, -1.0), beam=(16, 1300, 420, -3.6, 0),
               shot=(8, 420, 420, .5, 0), dart=(6, 260, 260, .3, 0), muzzle=(8, 420, 420, -.6, 0), charge=(10, 420, 420, 0, 0))
 NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9, **{k: len(v[1]) for k, v in WAYS.items()}, **{k: v[0] for k, v in SKILLS.items()})[VAR]
 W, H, OX, OZ = dict(hit1=(360, 340, 0, 0), hit2=(560, 380, -.35, 0), hit3=(620, 620, 0, -.20), crit=(720, 680, 0, 0),
@@ -137,6 +137,8 @@ def show():
     """Puts the drawing in the scene (its layers at their depth) in place of the last one."""
     for ob in drawn: kit.bpy.data.objects.remove(ob)
     drawn.clear()
+    if VAR in ('stake_in', 'stake', 'boom', 'geyser', 'quake', 'wrap'):  # nothing goes under the floor
+        for vs, _ in shapes.values(): vs[:] = [(x, y, max(z, -.035)) for x, y, z in vs]
     for n, (vs, fs) in shapes.items():
         ob = mk(n, vs, fs, None, MAT[n]); place(ob, y=LAYERS[n][2]); drawn.append(ob)
     shapes.clear()
@@ -306,11 +308,18 @@ def floor(x, L, w, heat, r, sides=(-1, 1), n=7):
     for sd in sides: zap((x - sd * .02, .015), UP - sd * (UP - .06), L, w, r, heat, n, .06, 1 if L > .3 else 0, .5, .7)
 
 
+def banded(pts, hw, heat=3, mid='lav', white=.36):
+    """A thick body of lightning: violet, then lavender or gold, then a thin white heart (rimmed() alone would be all white)."""
+    strip('deep', pts, [h + .020 for h in hw]); strip('vio', pts, hw)
+    if heat > 1: strip(mid, pts, [h * .66 for h in hw])
+    if heat > 2: strip('white', pts, [h * white for h in hw])
+
+
 def rod(s, heat, r, k=1.0):
     """The stake: a bolt of lightning planted in the floor, with its zigzag."""
     j = lambda: r.uniform(-.008, .008)
     pts = [(.085 * s + j(), .86 * s), (-.050 * s + j(), .46 * s), (.055 * s + j(), .50 * s), (.0, .0)]
-    rimmed(pts, [.012 * s, .044 * s, .050 * s, .004], heat, GOLDEN if heat == 3 else RIMS, k)
+    banded(pts, [.006 * s, .058 * s, .062 * s, .003], heat)
 
 
 def stake_in(t):
@@ -346,23 +355,24 @@ def stake_out(t):
 
 def boom(t):
     r = random.Random(80 + t // 2 * 3); c = t - 1
-    if t == 0: rod(1.2, 3, r); star_ink(.5); return
+    if t == 0: rod(1.2, 3, r); star_ink(.5, (0, .45)); return
     flash((0, .45), .92, c, 9)
     for i, (x, L, w, t0) in enumerate(((0, 2.1, .070, 0), (-.30, 1.45, .036, 1), (.32, 1.55, .038, 1), (-.62, .95, .024, 2), (.64, 1.0, .026, 2), (.95, .6, .016, 3), (-.93, .6, .016, 3))):
         q = c - t0
         if 0 <= q <= 6: zap((x, 0), UP + x * -.10, L * (.5, 1, 1.04, 1.06, 1.06, 1, .9)[q], w * (.8, 1, .8, .6, .42, .3, .2)[q], r, (3, 3, 3, 2, 2, 1, 1)[q], 11 if L > 1 else 7, .045, 4 if q < 4 and L > 1 else 1, .3, 1.2 if L > 1 else .8)
     if c <= 8: floor(0, 1.25 * eo((c + 1) / 4) * (1 - .05 * c), .030 * (1 - c / 9.5), cool(c, 9), r, n=11)
     for a, sp in ((.25, .45), (2.85, .45), (1.0, .35), (2.1, .35)):
-        if 1 <= c <= 7: shock((0, .3), a, sp * (1 - .05 * c), .75 + .12 * c, .024 * (1 - c / 9), cool(c, 8, .3), r)
+        if 1 <= c <= 4: shock((0, .3), a, sp * (1 - .05 * c), .75 + .12 * c, .024 * (1 - c / 9), cool(c, 8, .3), r)
     sparks((0, .3), UP, 1.0, 44, .21, c, random.Random(5))
     if c < 7: lit((0, .5), 1.2, .34 * (1 - c / 7))
 
 
-def star_ink(size, p=(0, .45)):
+def star_ink(size, p):
+    """The black flash that opens the biggest blows."""
+    before = {n: len(v[0]) for n, v in shapes.items()}
     star(9, size, .34, random.Random(5), 3, layers=(('vio', 0), ('lav', 0), ('white', 0), ('ink', 0)))
     for n, (vs, _) in shapes.items():
-        if n == 'ink':
-            for i in range(len(vs)): vs[i] = (vs[i][0] + p[0], 0, vs[i][2] + p[1])
+        for i in range(before.get(n, 0), len(vs)): vs[i] = (vs[i][0] + p[0], 0, vs[i][2] + p[1])
 
 
 def bolt(t):
@@ -395,8 +405,8 @@ def over(t):
     for i in range(9):
         a = math.tau * i / 9 + .2; L = (1.15, .75, .95)[i % 3]; q = c - i % 2
         if 0 <= q <= 5: zap((.18 * math.cos(a), .18 * math.sin(a)), a, L * (.7, 1, .95, .85, .7, .5)[q], .032 * (1, 1, .8, .55, .4, .25)[q], r, (3, 3, 3, 2, 2, 1)[q], 8, .08, 2 if q < 3 else 1, .4, .95)
-    for a, sp in ((.4, .5), (2.0, .4), (3.5, .5), (5.1, .4)):
-        if 1 <= c <= 8: shock((0, 0), a + .04 * c, sp, .60 + .11 * c * (1 - .03 * c), .026 * (1 - c / 10), cool(c, 9, .3), r)
+    for a, sp, d in ((.35, .55, 0), (2.3, .40, .16), (3.7, .50, -.06), (5.3, .28, .22)):
+        if 1 <= c <= 5: shock((0, 0), a + .04 * c, sp, .60 + d + .11 * c * (1 - .03 * c), .026 * (1 - c / 10), cool(c, 9, .3), r)
     sparks((0, 0), UP, 1.7, 46, .22, c, random.Random(15))
     if c < 7: lit((0, 0), 1.2, .32 * (1 - c / 7))
 
@@ -444,7 +454,7 @@ def wrap(t):
         q = t - 1 - i * 2
         if not 0 <= q <= 6: continue
         rr = random.Random(i + 70 + q // 2); side = -1 if i % 2 else 1; z = .08 + .17 * i
-        pts = [(side * .40 * math.cos(math.pi * k / 9) * (1.05 - .3 * abs(z - .4)), z + .17 * k / 9 - .07 * math.sin(math.pi * k / 9) + rr.uniform(-.022, .022)) for k in range(10)]
+        pts = [(side * .40 * math.cos(math.pi * k / 9) * (1.05 - .3 * abs(z - .4)), z + .17 * k / 9 - .07 * math.sin(math.pi * k / 9) + (.028 if k % 2 else -.028) * rr.uniform(.5, 1.4)) for k in range(10)]
         e = max(3, int(10 * min(1, (q + 1) / 2.5)))
         rimmed(pts[:e], [.024 * (1 - q / 8) * math.sin(math.pi * (k + .6) / (e + .2)) for k in range(e)], cool(q, 7), k=.8)
     if t >= 8:                                                   # then everything goes up at once
@@ -454,7 +464,7 @@ def wrap(t):
                 zap((x, 0), UP - x * .25, L * (.5, 1, 1.05, 1.06, 1, .9, .8, .7)[q], w * (1, 1, .85, .65, .45, .3, .2, .12)[q], r, (3, 3, 3, 2, 2, 1, 1, 1)[q], 9, .05, 2 if q < 4 else 0, .3, .95)
             floor(0, .95 * eo((q + 1) / 3) * (1 - .06 * q), .026 * (1 - q / 8.5), cool(q, 8), r, n=9)
     sparks((0, .3), UP, .9, 30, .18, t, random.Random(45), 8)
-    lit(f if t < 8 else (0, .5), .5 if t < 8 else .9, .3 * (1 - (t % 8) / 9))
+    if t < 14: lit(f if t < 8 else (0, .5), .5 if t < 8 else .9, .3 * (1 - (t % 8) / 9))
 
 
 def beam(t):
@@ -463,9 +473,9 @@ def beam(t):
     if t < 13:
         n = 34; heat = 3 if t < 10 else 2 if t < 12 else 1
         for j in HEAT[heat]:                                     # the body: four ragged bands, one inside the other
-            layer, b = (('deep', 1.0), ('vio', .90), ('gold' if t < 9 else 'lav', .62), ('white', .46))[j]
-            up = [w * b * min(1, .35 + k / 3) * (1 + (.16 if k % 2 else -.10) * r.uniform(.3, 1.2)) + (.02 if j == 0 else 0) for k in range(n + 1)]
-            dn = [w * b * min(1, .35 + k / 3) * (1 + (.16 if k % 2 else -.10) * r.uniform(.3, 1.2)) + (.02 if j == 0 else 0) for k in range(n + 1)]
+            layer, b = (('deep', 1.0), ('vio', .90), ('gold' if t < 9 else 'lav', .62), ('white', .30))[j]
+            up = [w * b * min(1, .35 + k / 3) * (1 + (.30 if k % 2 else -.16) * r.uniform(.2, 1.3)) + (.02 if j == 0 else 0) for k in range(n + 1)]
+            dn = [w * b * min(1, .35 + k / 3) * (1 + (.30 if k % 2 else -.16) * r.uniform(.2, 1.3)) + (.02 if j == 0 else 0) for k in range(n + 1)]
             xs = [L * grow * (k / n) + (0 if k in (0, n) else r.uniform(-.05, .05)) for k in range(n + 1)]
             poly(layer, [(x, 0, u) for x, u in zip(xs, up)] + [(x, 0, -d) for x, d in zip(xs, dn)], [(k, k + 1, n + 2 + k, n + 1 + k) for k in range(n)])
         for i in range(7 if t < 10 else 3):                      # bolts that jump along it
@@ -481,8 +491,8 @@ def beam(t):
 def lance(t, n, s, seed):
     """The cannon's shot: a dart of lightning, its point ahead, arcs torn off behind it."""
     r = random.Random(seed + t // 2 * 5); b = 1 + .06 * math.sin(math.tau * t / n)
-    pts = [(-.95 * s, r.uniform(-.03, .03) * s), (-.62 * s, .05 * s * r.choice((-1, 1))), (-.34 * s, -.03 * s), (-.10 * s, .02 * s), (.10 * s, 0), (.34 * s * b, 0)]
-    rimmed(pts, [0, .035 * s, .070 * s, .125 * s * b, .135 * s, 0], 3, GOLDEN, max(.6, s))
+    pts = [(-1.15 * s, r.uniform(-.03, .03) * s), (-.62 * s, .05 * s * r.choice((-1, 1))), (-.34 * s, -.03 * s), (-.10 * s, .02 * s), (.10 * s, 0), (.46 * s * b, 0)]
+    banded(pts, [0, .030 * s, .060 * s, .105 * s * b, .125 * s, 0], 3, 'gold')
     for sd in (-1, 1):
         for x, L in ((.06, .62), (-.20, .46)):
             zap((x * s, sd * .10 * s), math.pi - sd * r.uniform(.22, .50), L * s * r.uniform(.8, 1.1), .022 * s, r, r.choice((3, 3, 2)), 6, .11, 1, .5, .8 * max(.6, s))
