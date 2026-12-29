@@ -1,0 +1,15 @@
+# batch 2, round 2: gen8.sh <pose> <suffix...>  (guide pictures come from poses2.py)
+. ./gen.sh
+mkdir -p $S/log
+H="Her two hands are held as one: the near fist completely covers the far fist, so only ONE closed fist is visible, and both sleeves lead to that single fist. Exactly two arms and two legs. The hand holds nothing. Crisp dark outline, detailed pixel art, empty background."
+declare -A D=(
+[utilt0]="Low coiled stance before an upward strike, both knees bent, front foot planted, both arms reaching down in front of her, the fist at hip height ahead of her front hip, eyes looking up at the foe."
+[dtilt0]="Deep crouch, almost sitting on her back heel, torso low, front knee raised high, both arms short and low, the fist just in front of her front hip at knee height, ready to sweep low."
+[dtilt1]="Very deep and long forward lunge, the front thigh level, the back leg stretched far behind and almost flat, torso leaning far forward, both arms stretched forward and down past her front knee, the fist at shin height, close to the ground, well ahead of her front foot. Head raised, face looking at the foe."
+[nair0]="In mid-air, coiled like a spring, both knees tucked up high against her belly, feet off the ground, shoulders turned, elbows bent and drawn in, the fist held against her front hip above her front knee, hair and coat floating up."
+[fair1]="In mid-air, plunging forward, torso leaning forward, chest and face turned toward the viewer and the foe, head up, both knees bent with the feet trailing behind, both arms stretched down in front of her body, the fist below and ahead of her hips, hair and coat blown up behind her. Her back is never shown."
+[fair2]="In mid-air at the end of a downward strike, torso bent forward, chest and face turned toward the viewer and the foe, head up, both knees tucked with the feet trailing behind, both arms straight down in front of her thighs, the fist at knee height, hair and coat blown up behind her. Her back is never shown."
+[ledgeattack0]="Climbing up onto a ledge: front foot planted flat with the front knee raised very high near her chest, back leg still low and stretched behind with its knee just above the ground, torso leaning forward over the raised knee, both arms pushed forward over the knee, the fist at chest height ahead of her."
+[getupattack0]="Rising from the ground: she is still sitting on the floor on her back leg, folded flat under her, hips almost touching the ground, front foot planted with the knee up, torso low, both arms short, the fist low in front of her belly beside her front knee.")
+g(){ python3 $T/tools/pxcli.py image $OUT/$1_$2 --model pro --w 256 --h 256 --style $REF --ref "$REF|the character: keep her face, hair, outfit, colours, proportions and head size exactly" --ref "$S/pg/$1.png|the pose: copy the position and angle of every limb, the torso, the head and where the fist is; the orange arm is her front arm" --desc "The same character, full body, facing right in three-quarter view, face fully visible, small head, lots of empty space around her. ${D[$1]} $H" >$S/log/gen_$1_$2.log 2>&1; }
+m=$1;shift;for s in "$@";do g $m $s & done;wait
