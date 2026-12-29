@@ -136,7 +136,7 @@ namespace ClashHorizon.Game
             if (screen == "css" && tab == 1) css.OpenRules();  // --tab 1: « Règles & mode » open, for a shot
             if (screen == "versus") StartFight();
             if (screen == "gallery") gallery = new GalleryScreen(kShipped, tab);
-            if (screen == "settings") options = new SettingsScreen(tab);
+            if (screen == "settings") options = new SettingsScreen(slots, true, tab);
             if (screen == "stage") pick = new StageSelectScreen(Math.Max(stage, 0), false);
             if (screen == "results")  // --screen results: a whole CPU fight played out, then its results
             {
@@ -168,6 +168,7 @@ namespace ClashHorizon.Game
             time += 1.0f / 60.0f;
             Controls.UpdatePads();
             Ui.NewFrame(match == null || match.Paused);
+            if (css == null && options == null) CharSelectScreen.Claim(slots, false, training);  // these two do it themselves
             if (frames == pauseAt && match != null) match.ForcePause();
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.f11Key.wasPressedThisFrame) SetFullscreen(!Screen.fullScreen);
             string from = Now();
@@ -194,12 +195,12 @@ namespace ClashHorizon.Game
                 if (item == MainMenuScreen.kQuit) Application.Quit();
                 else if (item == MainMenuScreen.kOnline) (main, room) = (null, new OnlineScreen(slots[0].character, stage, kShipped));
                 else if (item == MainMenuScreen.kFighters) (main, gallery) = (null, new GalleryScreen(kShipped));
-                else if (item == MainMenuScreen.kOptions) (main, options) = (null, new SettingsScreen());
+                else if (item == MainMenuScreen.kOptions) (main, options) = (null, new SettingsScreen(slots, true));
                 else if (item >= 0)  // JOUER, VERSUS, ENTRAÎNEMENT; ARÈNES trains in the arena it shows
                 {
                     training = item == MainMenuScreen.kTraining || item == MainMenuScreen.kArenas;
                     main = null;
-                    if (nav.device >= 0) CharSelectScreen.AssignDevice(slots, 0, nav.device);  // claimP1: who opened it plays card 1
+                    if (nav.device >= 0) CharSelectScreen.AssignDevice(slots, 0, slots[0].device);  // card 1 is a player (Claim gave them their device)
                     if (item == MainMenuScreen.kArenas) pick = new StageSelectScreen(Math.Max(stage, 0), true);
                     else OpenCss();
                 }
@@ -284,7 +285,7 @@ namespace ClashHorizon.Game
             if (Settings.Current.showFps)
                 Common.DrawTextOutlined($"{(int)(1.0f / Time.smoothDeltaTime + 0.5f)} FPS", 10, 8, 16, new Color32(150, 255, 150, 255), Rl.BLACK);
             if (wipeAt >= 0) Ui.Wipe(wipe, wipeAt, snap, wipeA, wipeB);
-            Ui.DrawCursors();
+            Ui.DrawCursors(slots);
             Rl.EndTextureMode();
             foreach (var (frame, path) in shots)
                 if (frame == frames) SaveFrame(path);
@@ -420,7 +421,7 @@ namespace ClashHorizon.Game
                 }
                 if (r == MatchScreen.Result.Options)
                 {
-                    (options, optionsFromMatch) = (new SettingsScreen(), true);
+                    (options, optionsFromMatch) = (new SettingsScreen(slots, false), true);
                     break;
                 }
                 if (match.Paused) break;

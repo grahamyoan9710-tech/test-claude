@@ -90,7 +90,9 @@ namespace ClashHorizon.Tests
                 new SlotSetup { device = Controls.kPad1 }, new SlotSetup { device = Controls.kPad1 + 1 },
             };
             var css4 = new CharSelectScreen(four, false, 2);
-            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { confirm = true });  // a pad joins the first free card: the third, four cards
+            css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { confirm = true });  // A alone does not join
+            Assert.AreEqual(0, four[2].type);
+            Assert.AreEqual(2, CharSelectScreen.Take(four, Controls.kPad1 + 1, true, true, false));  // START does, on the first free card
             css4.Steer(Controls.kPad1 + 1, new Controls.MenuNav { right = true });  // its fighter: 0 -> 1
             Assert.AreEqual((1, Controls.kPad1 + 1, 1), (four[2].type, four[2].device, four[2].character));
 
@@ -118,6 +120,23 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Devices_GoToThePlayerWhoPressesThem()
+        {
+            const int K1 = Controls.kKeyboard1, P1 = Controls.kPad1;
+            var s = new[] { new SlotSetup { type = 1, device = K1 }, new SlotSetup { type = 2 }, new SlotSetup(), new SlotSetup() };
+            Assert.AreEqual((0, P1), (CharSelectScreen.Take(s, P1, false, true, false), s[0].device));  // player 1: keyboard -> pad
+            Assert.AreEqual((0, K1), (CharSelectScreen.Take(s, K1, false, true, false), s[0].device));  // and back
+            Assert.AreEqual((1, P1), (CharSelectScreen.Take(s, P1, true, true, false), s[1].device));  // START: the next player, not player 1
+            Assert.AreEqual((1, K1), (s[1].type, s[0].device));
+            Assert.AreEqual(-1, CharSelectScreen.Take(s, P1, false, true, false));  // already player 2's
+            Assert.AreEqual(-1, CharSelectScreen.Take(s, P1, true, true, false));
+            Assert.AreEqual((0, P1 + 1), (CharSelectScreen.Take(s, P1 + 1, true, false, false), s[0].device));  // out of the select screen nobody joins
+            s[2].type = s[3].type = 1;
+            (s[2].device, s[3].device) = (P1 + 2, P1 + 3);
+            Assert.AreEqual(-1, CharSelectScreen.Take(s, K1 + 1, true, true, false));  // four players: full
+        }
+
+        [Test]
         public void Settings_RoundTripAndClampBadLines()
         {
             var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3,
@@ -127,11 +146,11 @@ namespace ClashHorizon.Tests
             var back = Settings.FromText(s.ToText());
             Assert.AreEqual(s.ToText(), back.ToText());
             Assert.AreEqual(Key.B, back.keys[1][3]);
-            Assert.AreEqual((Controls.PadButton.None, Controls.PadButton.Y), (back.pads[0][4, 1], back.pads[1][4, 1]));  // each pad its own
+            Assert.AreEqual((Controls.PadButton.None, Controls.PadButton.Y), (back.pads[0][4, 1], back.pads[1][4, 1]));  // each player their own
             var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb2.jump=99999\ncpu_level=x\nshow_fps = 1\npad.jump=40\npad2.jump=4\n");
             Assert.AreEqual(Key.Comma, bad.keys[1][4]);  // no such key: the default
             Assert.AreEqual(Controls.PadButton.Back, bad.pads[0][4, 0]);  // clamped
-            Assert.AreEqual((Controls.PadButton.Y, Controls.PadButton.Back), (bad.pads[1][4, 0], bad.pads[3][4, 0]));  // pad.jump, up to 16.9: every pad
+            Assert.AreEqual((Controls.PadButton.Y, Controls.PadButton.Back), (bad.pads[1][4, 0], bad.pads[3][4, 0]));  // pad.jump, up to 16.9: every player
             Assert.AreEqual(5, bad.stocks);
             Assert.AreEqual(0, bad.musicVolume);
             Assert.AreEqual(5, bad.cpuLevel);  // unreadable: the default

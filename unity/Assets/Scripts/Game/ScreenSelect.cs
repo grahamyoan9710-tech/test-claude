@@ -14,10 +14,10 @@ namespace ClashHorizon.Game
 
     // menus.cpp « Prestige » character select: each card's fighter in his colour on his side, cut by a blade leaning 12°, in
     // his own pixel art (x4), who plays him on a night plate; between the blades the roster, the head to head and FIGHT.
-    // The last tile, the dice, draws a fighter at random when the match starts. Each keyboard and pad has its own cursor: its
-    // attack key (ESPACE, A) joins a free card; on the plate it turns the card into a player, the CPU or nobody, on the
+    // The last tile, the dice, draws a fighter at random when the match starts. Nobody picks a device (Claim): player 1's is
+    // the one they press, each other pad joins with START, a second player on the keyboard with pavé 1. Each has its own cursor: on the plate it turns the card into a player, the CPU or nobody, on the
     // fighter ← → pick him (your own card's or a CPU's). Above the roster « Règles & mode » (R, Y, or the cursor on it) opens
-    // the drawer: the mode, lives, orb, weapons, and each card's player, device or CPU level, and team. Three or four
+    // the drawer: the mode, lives, orb, weapons, and each card's player or CPU level, and team. Three or four
     // players: four cards leaning like the blade, the roster in a row on top, FIGHT bottom right.
     // shortcut: no right click and no ‹ › arrows by a focused fighter (the old game had both), add them if players miss them.
     public sealed class CharSelectScreen
@@ -96,9 +96,10 @@ namespace ClashHorizon.Game
         // menus.cpp freeDevice / assignDevice: one device per player card; taking another card's device gives it yours.
         public static int FreeDevice(SlotSetup[] slots, int col)
         {
-            for (int pass = 0; pass < 2; ++pass)  // a plugged-in one first
-                for (int d = 0; d < Controls.kDeviceCount; ++d)
+            for (int pass = 0; pass < 2; ++pass)  // a plugged-in one first: the pads, keyboard 2, keyboard 1
+                for (int k = 1; k <= Controls.kDeviceCount; ++k)
                 {
+                    int d = k <= 4 ? k + 1 : 6 - k;
                     bool used = pass == 0 && !Controls.DeviceAvailable(d);
                     for (int j = 0; j < slots.Length && !used; ++j) used = j != col && slots[j].type == 1 && slots[j].device == d;
                     if (!used) return d;
@@ -111,6 +112,34 @@ namespace ClashHorizon.Game
             (slots[col].type, slots[col].device) = (1, device);
             for (int j = 0; j < slots.Length; ++j)
                 if (j != col && slots[j].type == 1 && slots[j].device == device) slots[j].device = old >= 0 && old != device ? old : FreeDevice(slots, j);
+        }
+
+        // Someone takes a device nobody plays with. START on a pad joins as the next player (join: on the select screen and in the
+        // settings). Anything else is player 1 changing device: from the keyboard, or an unplugged pad, to that pad, and back to the
+        // keyboard with one of its keys. So a second pad never takes player 1's place. solo (training): only card 1 plays.
+        // The player who took it, or -1.
+        public static int Take(SlotSetup[] slots, int d, bool start, bool join, bool solo)
+        {
+            if (solo ? slots[0].device == d : Array.Exists(slots, s => s.type == 1 && s.device == d)) return -1;
+            int p = 0;
+            if (start && join && !solo) p = Array.FindIndex(slots, s => s.type != 1);
+            else if (!solo && slots[0].type != 1 || d >= Controls.kPad1 && slots[0].device >= Controls.kPad1 && Controls.DeviceAvailable(slots[0].device)) p = -1;
+            if (p < 0) return -1;
+            if (solo) slots[0].device = d;
+            else AssignDevice(slots, p, d);
+            return p;
+        }
+        public static int Claim(SlotSetup[] slots, bool join, bool solo)
+        {
+            bool arrows = solo || !Array.Exists(slots, s => s.type == 1 && s.device == Controls.kKeyboard2);
+            for (int d = 0; d < Controls.kDeviceCount; ++d)
+            {
+                if (!Controls.Used(d, arrows)) continue;
+                int p = Take(slots, d, Controls.PadPressed(d - Controls.kPad1, PadButton.Start), join, solo);
+                if (p == 0) Controls.Bind(0, d);  // in a fight too
+                if (p >= 0) return p;
+            }
+            return -1;
         }
 
         bool Joined(int col) => training || slots[col].type != 0;
@@ -143,7 +172,7 @@ namespace ClashHorizon.Game
         }
 
         // menus.cpp changeField: row -1 the rules (col 0 lives, 1 orb, 2 weapons, 3 the mode); row 1 the fighter; row 0 who
-        // plays the card (nobody, a player on `by` or a free device, the CPU); row 2 the player's device or the CPU's level;
+        // plays the card (nobody, a player on `by` or a free device, the CPU); row 2 the CPU's level;
         // row 3 the team.
         void ChangeField(int col, int row, int delta, int by)
         {
@@ -163,10 +192,8 @@ namespace ClashHorizon.Game
             if (row == 1) { s.character = (s.character + delta + shipped + 1) % (shipped + 1); return; }
             if (training)
             {
-                if (row == 2 && col == 0) s.device = (s.device + delta + Controls.kDeviceCount) % Controls.kDeviceCount;
                 return;
             }
-            if (row == 2 && s.type == 1) { AssignDevice(slots, col, (s.device + delta + Controls.kDeviceCount) % Controls.kDeviceCount); return; }
             if (row == 2 && s.type == 2) { s.level = Math.Clamp(s.level + delta, 1, Fighter.kMaxCpuLevel); return; }
             bool byFree = by >= 0 && OwnedCard(by) < 0;
             s.type = (s.type + delta + 3) % 3;
@@ -174,24 +201,27 @@ namespace ClashHorizon.Game
             if (s.type == 1) AssignDevice(slots, col, byFree ? by : FreeDevice(slots, col));
         }
 
+        string JoinHow => "sur une manette" + (Array.Exists(slots, s => s.type == 1 && s.device == Controls.kKeyboard2) ? "" : ", ou PAVÉ 1 au clavier");
+
         void Announce(int col)
         {
             Audio.Play(Sfx.MenuSelect, 0.7f);
             Audio.Voice(slots[col].character >= shipped ? "random" : ResultsScreen.VoiceKey(Roster.All()[slots[col].character].name));
         }
 
-        // One device's cursor (menus.cpp): a keyboard without one drives the other keyboard's; the attack key (ESPACE, A) joins.
+        // One device's cursor (menus.cpp): a keyboard without one drives the other keyboard's, its attack key joins; a pad joins with START (Claim).
         // shortcut: a pad that gives its card away keeps its cursor (the old game sent it back to "A to join"); A on a free plate
         // takes one again, change it if play-tests trip on it
         public void Steer(int d, Controls.MenuNav n)
         {
             if (!(n.up || n.down || n.left || n.right || n.confirm || n.prev)) return;
             Layout();
+            if (!cur[d].on && OwnedCard(d) is int own && own >= 0) cur[d] = (true, own, 1);
             int e = !cur[d].on && !n.confirm && d <= Controls.kKeyboard2 && cur[1 - d].on ? 1 - d : d;
             if (!cur[e].on)
             {
                 int free = training ? 0 : Array.FindIndex(slots, s => s.type != 1);  // the first card no player plays
-                if (!n.confirm || free < 0 || training) return;
+                if (!n.confirm || free < 0 || training || e >= Controls.kPad1) return;
                 AssignDevice(slots, free, e);
                 cur[e] = (true, free, 1);
                 Audio.Play(Sfx.MenuSelect);
@@ -246,16 +276,16 @@ namespace ClashHorizon.Game
             if (row == 3) return new URect(r.xMax - 64, y, 64, 34);
             return new URect(tx + tw + 10, y, r.xMax - (Teams ? 72.0f : 0.0f) - (tx + tw + 10), 34);
         }
-        // the drawer's fields in keyboard / pad order; training: player 1's device only (the dummy is set in the pause)
+        // the drawer's fields in keyboard / pad order; training: nothing to set (the dummy is set in the pause)
         List<(int col, int row)> SheetItems()
         {
             var items = new List<(int col, int row)>();
-            if (training) { items.Add((0, 2)); return items; }
+            if (training) { items.Add((0, 0)); return items; }
             foreach (int c in new[] { 3, 0, 1, 2 }) items.Add((c, -1));
             for (int c = 0; c < kCols; ++c)
             {
                 items.Add((c, 0));
-                if (slots[c].type != 0) items.Add((c, 2));
+                if (slots[c].type == 2) items.Add((c, 2));
                 if (slots[c].type != 0 && Teams) items.Add((c, 3));
             }
             return items;
@@ -343,6 +373,14 @@ namespace ClashHorizon.Game
         public Result Update(Controls.MenuNav nav)
         {
             ++frames;
+            int was = slots[0].device, who = Claim(slots, true, training);
+            if (who >= 0)  // that press only takes the card
+            {
+                if (OwnedCard(was) < 0) cur[was].on = false;  // the device player 1 left
+                cur[slots[who].device] = (true, who, 1);
+                Audio.Play(Sfx.MenuSelect);
+                return Result.Stay;
+            }
             bool sheetKey = (UnityEngine.InputSystem.Keyboard.current?.rKey.wasPressedThisFrame ?? false) || Controls.PadAnyPressed(PadButton.Y);
             if (rulesOpen) { UpdateRules(nav, sheetKey); return Result.Stay; }  // the drawer takes every device
             if (sheetKey || Ui.Clicked(RulesRect())) { OpenRules(); return Result.Stay; }
@@ -417,11 +455,11 @@ namespace ClashHorizon.Game
                         string who4 = $"J{col + 1}";
                         float cx = CardLeft(col, 330) + kCardW * 0.5f;
                         Ui.BigHollow(who4, cx - Ui.BigWidth(who4, 120, Ui.Face.Cond) * 0.5f, 250, 120, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kSilver, 0.55f * a));
-                        float kw = Ui.PKeyWidth("ESPACE", PadButton.A, 24), lw = TextWidth("Rejoindre", 14, kB);
+                        float kw = Ui.PKeyWidth("START", PadButton.Start, 24), lw = TextWidth("Rejoindre", 14, kB);
                         var jr = new URect(CardLeft(col, 400) + (kCardW - kw - 8 - lw) * 0.5f, 388, kw + 8 + lw, 24);
-                        Ui.PKey("ESPACE", PadButton.A, jr.x, jr.y, 24, false, a);
+                        Ui.PKey("START", PadButton.Start, jr.x, jr.y, 24, false, a);
                         DrawText("Rejoindre", jr.x + kw + 8, jr.y + (24 - 1.21f * 14) * 0.5f, 14, Rl.WithAlpha(Ui.kSilver, a), kB);
-                        const string sub4 = "ou A sur une manette";
+                        string sub4 = JoinHow;
                         DrawText(sub4, CardLeft(col, 430) + (kCardW - TextWidth(sub4, 12, kB)) * 0.5f, 422, 12, Rl.WithAlpha(Ui.kMist, a), kB);
                         if (CursorOn(col, 0) || Ui.Hovered(Panel(col))) Ring(new URect(jr.x - 10, jr.y - 8, jr.width + 20, 60));
                         tagAt[col, 0] = V(jr.x - 10, jr.y - 36 + dy);
@@ -486,11 +524,11 @@ namespace ClashHorizon.Game
                     float a = Up(0.3f), dy = 12.0f * (1.0f - a), cx = L ? 214.0f : 1066.0f;
                     string who = $"J{col + 1}";
                     Ui.BigHollow(who, cx - Ui.BigWidth(who, 160, Ui.Face.Cond) * 0.5f, 236 + dy, 160, Ui.Face.Cond, 2.0f, Rl.WithAlpha(Ui.kSilver, 0.55f * a));
-                    float kw = Ui.PKeyWidth("ESPACE", PadButton.A, 26), lw = TextWidth("Rejoindre", 16, kB);
+                    float kw = Ui.PKeyWidth("START", PadButton.Start, 26), lw = TextWidth("Rejoindre", 16, kB);
                     var jr = new URect(cx - (kw + 10 + lw) * 0.5f, 404 + dy, kw + 10 + lw, 26);
-                    Ui.PKey("ESPACE", PadButton.A, jr.x, jr.y, 26, false, a);
+                    Ui.PKey("START", PadButton.Start, jr.x, jr.y, 26, false, a);
                     DrawText("Rejoindre", jr.x + kw + 10, jr.y + (26 - 1.21f * 16) * 0.5f, 16, Rl.WithAlpha(Ui.kSilver, a), kB);
-                    const string sub = "ou A sur une manette";
+                    string sub = JoinHow;
                     DrawText(sub, cx - TextWidth(sub, 13, kB) * 0.5f, jr.y + 38, 13, Rl.WithAlpha(Ui.kMist, a), kB);
                     if (CursorOn(col, 0) || Ui.Hovered(Panel(col)))
                         Ring(new URect(jr.x - 12, jr.y - 10, jr.width + 24, 70));
@@ -620,7 +658,7 @@ namespace ClashHorizon.Game
                 }
             }
             {
-                const string help = "← → ou un clic pour choisir · le dé : un combattant au hasard";
+                string help = training ? "← → ou un clic pour choisir · le dé : un combattant au hasard" : "← → pour choisir · START sur une autre manette : rejoindre";
                 float a = Up(0.58f);
                 DrawText(help, (wide ? MidX(351) : Rl.kScreenW * 0.5f) - TextWidth(help, 12, kB) * 0.5f, (wide ? 344.0f : 186.0f) + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kMist, a), kB);
             }
@@ -737,7 +775,7 @@ namespace ClashHorizon.Game
             {
                 float a = Ui.Seg(so, 0.18f, 0.58f), b = Rin(0.2f);
                 Ui.Big("RÈGLES & MODE", kSX + 30.0f * (1.0f - a), 36, 60, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
-                DrawText(training ? "Ton clavier ou ta manette pour l'entraînement." : "Ce combat, et qui joue : un humain ou l'ordinateur.",
+                DrawText(training ? "Clavier ou manette : appuie dessus, elle devient la tienne." : "Ce combat, et qui joue : un humain ou l'ordinateur.",
                          kSX + 40.0f * (1.0f - b), 96, 13, Rl.WithAlpha(Ui.kMist, b), kB);
                 URect cl = CloseRect();
                 if (Ui.Hovered(cl)) Rl.DrawRectangleRec(cl.x, cl.y, cl.width, cl.height, Rl.WithAlpha(Ui.kSilver, 0.1f));
@@ -847,7 +885,7 @@ namespace ClashHorizon.Game
                 }
                 if (type == 0)  // a free card
                 {
-                    DrawText("ou A sur une manette", f2.x, cy - 1.21f * 6, 12, Rl.WithAlpha(Ui.kMist, a), kB);
+                    DrawText("START sur une manette", f2.x, cy - 1.21f * 6, 12, Rl.WithAlpha(Ui.kMist, a), kB);
                     continue;
                 }
                 if (training && c == 1)
@@ -856,13 +894,13 @@ namespace ClashHorizon.Game
                     Rl.DrawRectangleLinesEx(f2.x, f2.y, f2.width, f2.height, 1.0f, Rl.WithAlpha(kRim, 0.12f * a));
                     Ui.Caps(v, f2.x + (f2.width - Ui.CapsWidth(v, 10, 0.12f)) * 0.5f, cy, 10, 0.12f, Rl.WithAlpha(Ui.kMist, a));
                 }
-                else  // its device (and which gamepad it is), or its level, between two arrows
+                else  // its device (and which gamepad it is), or its level between two arrows
                 {
-                    bool foc = Focus(c, 2);
-                    Rl.DrawRectangleLinesEx(f2.x, f2.y, f2.width, f2.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
+                    bool foc = type == 2 && Focus(c, 2);
+                    if (type == 2) Rl.DrawRectangleLinesEx(f2.x, f2.y, f2.width, f2.height, 1.0f, Rl.WithAlpha(kRim, 0.2f * a));
                     Color32 chev = Rl.WithAlpha(foc ? Ui.kSilver : Ui.kMist, a);
-                    Ui.DrawIcon(Icon.ChevronL, V(f2.x + 16, cy), 14, chev, 2.0f);
-                    Ui.DrawIcon(Icon.ChevronR, V(f2.xMax - 16, cy), 14, chev, 2.0f);
+                    if (type == 2) Ui.DrawIcon(Icon.ChevronL, V(f2.x + 16, cy), 14, chev, 2.0f);
+                    if (type == 2) Ui.DrawIcon(Icon.ChevronR, V(f2.xMax - 16, cy), 14, chev, 2.0f);
                     bool plugged = type != 1 || Controls.DeviceAvailable(sl.device);
                     string sub = type != 1 ? null : !plugged ? "non branchée" : sl.device >= Controls.kPad1 ? Controls.PadModel(sl.device - Controls.kPad1) : null;
                     string v = type == 1 ? Controls.DeviceName(sl.device).ToUpperInvariant() : sl.level >= Fighter.kMaxCpuLevel ? "NIVEAU 10 X2" : "NIVEAU " + sl.level;

@@ -72,11 +72,10 @@ namespace ClashHorizon.Game
                 pressed = m.leftButton.wasPressedThisFrame;
             }
             if (UnityEngine.InputSystem.Keyboard.current is { } kb && kb.anyKey.wasPressedThisFrame) arrowOn = false;
-            var pads = UnityEngine.InputSystem.Gamepad.all;
             for (int i = 0; i < 8; ++i)
             {
-                if (!menus || i >= pads.Count) { ringOn[i] = false; continue; }
-                var g = pads[i];
+                var g = menus ? Controls.PadAt(i) : null;
+                if (g == null) { ringOn[i] = false; continue; }
                 Vector2 l = g.leftStick.ReadUnprocessedValue();
                 var st = Controls.Deadzone(l.x, -l.y, 0.22f);
                 float len = st.Len();
@@ -110,7 +109,7 @@ namespace ClashHorizon.Game
         static readonly Vector2[] bandPts = { new Vector2(0, 0), new Vector2(7.73f, 5.67f), new Vector2(14.67f, 49.63f), new Vector2(9, 57) };
         const float kCur = 0.45f;  // yoyo: the design size was far too big on the 1280 x 720 canvas
 
-        public static void DrawCursors()
+        public static void DrawCursors(SlotSetup[] slots)
         {
             if (!menus) return;
             for (int i = 0; i < 8; ++i)
@@ -118,11 +117,12 @@ namespace ClashHorizon.Game
                 if (!ringOn[i]) continue;
                 // G3: the dart with its band in the player's colour, and a silver plate cut at 12 degrees with J1, J2...
                 Vector2 c = ring[i];
-                Dart(c, Common.PortColor(i));
+                int who = Array.FindIndex(slots, s => s.type == 1 && s.device == Controls.kPad1 + i);  // -1: nobody's yet
+                Dart(c, who >= 0 ? Common.PortColor(who) : kBlue);
                 Vector2 V(float x, float y) => c + new Vector2(x, y) * kCur;
                 Rl.Quad(V(26.7f, 41.7f), V(63.8f, 41.7f), V(59.4f, 63.3f), V(26.7f, 63.3f), kNight);
                 Rl.Quad(V(28.5f, 43.5f), V(61.5f, 43.5f), V(57.6f, 61.5f), V(28.5f, 61.5f), kSilver);
-                Big($"J{i + 1}", c.x + 33.0f * kCur, c.y + 44.5f * kCur, 16.5f * kCur, Face.Cond, kNight, 1.0f, 0.0f, 0.0f, kNight);
+                Big(who >= 0 ? $"J{who + 1}" : "?", c.x + 33.0f * kCur, c.y + 44.5f * kCur, 16.5f * kCur, Face.Cond, kNight, 1.0f, 0.0f, 0.0f, kNight);
             }
             if (arrowOn) Dart(phys, kBlue);
         }

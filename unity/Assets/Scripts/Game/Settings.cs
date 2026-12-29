@@ -46,7 +46,7 @@ namespace ClashHorizon.Game
         };
         public Key[][] keys = { (Key[])kDefaultKeys[0].Clone(), (Key[])kDefaultKeys[1].Clone() };
         public const int kPads = 4;
-        public readonly Controls.PadButton[][,] pads = Enumerable.Range(0, kPads).Select(_ => (Controls.PadButton[,])kDefaultPad.Clone()).ToArray();  // each pad's own
+        public readonly Controls.PadButton[][,] pads = Enumerable.Range(0, kPads).Select(_ => (Controls.PadButton[,])kDefaultPad.Clone()).ToArray();  // each player's own, whatever their pad
         public void ResetKeys(int kb) => keys[kb] = (Key[])kDefaultKeys[kb].Clone();
         public void ResetPad(int p) => pads[p] = (Controls.PadButton[,])kDefaultPad.Clone();
 
@@ -117,7 +117,7 @@ namespace ClashHorizon.Game
                 int eq = line.IndexOf('=');
                 if (eq < 0 || !int.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) continue;
                 string key = line.Substring(0, eq).Trim();
-                // up to 16.9 all the pads shared one set (pad.jump=3): each starts from it
+                // up to 16.9 the players shared one set (pad.jump=3): each starts from it
                 string[] keys = key.StartsWith("pad.", StringComparison.Ordinal) ? Enumerable.Range(1, kPads).Select(p => $"pad{p}{key.Substring(3)}").ToArray() : new[] { key };
                 foreach (var f in kFields)
                     if (keys.Contains(f.key)) f.set(s, Math.Clamp(v, f.lo, f.hi));
