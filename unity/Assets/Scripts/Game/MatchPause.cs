@@ -48,7 +48,7 @@ namespace ClashHorizon.Game
                 new KitText { combo = "Glaive : estoc, balayage, moulinet. Ses coupes posent des marques (5 au plus) ; le moulinet les fait exploser.",
                     skills = new[] { "La lame tourne : quatre coupes, trois marques.", "Une longue ruée, la lame en avant : deux marques.", "Elle s'élève en tournoyant.", "La lame frappe le sol et fait exploser les marques." },
                     ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment les ennemis, puis tout éclate." },
-                new KitText { combo = "Talismans collés du plat de la main : chaque coup pose une marque (5 au plus). Ses compétences les font exploser.",
+                new KitText { combo = "Chaque coup de paume colle un talisman : une marque (5 au plus). Ses compétences les font exploser.",
                     skills = new[] { "Un talisman volant qui pose deux marques.", "Trois talismans en éventail.", "Un nuage de papiers la soulève.", "Un sceau au sol : il attire, puis explose." },
                     ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment les ennemis, puis tout éclate." },
             },
