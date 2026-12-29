@@ -1,5 +1,5 @@
 # secrets: never commit
-px/
+px
 el/
 .token
 .key
