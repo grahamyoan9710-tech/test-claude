@@ -31,6 +31,12 @@ MAPS = {
                        "aurora": ((0.02, 0.58, 0.075, 0.018, 0.035, ("#5af0d8", "#8a7aff"), 0.8),
                                   (0.26, 0.84, 0.115, 0.015, 0.03, ("#7ad0ff", "#d080ff"), 0.5))}),
 }
+MAPS["kurenai"] = dict(world=("#28306a", 0.85),   # night: cool moonlight, red lanterns do the rest (voxset.LIGHTS)
+                       suns=(((-0.35, -0.6, -0.72), "#ff9e8e", 2.2, True), ((0.4, 0.7, -0.6), "#5a70d0", 1.6, False),
+                             ((0.1, 0.3, 0.95), "#a03050", 0.8, False)),
+                       look={"expo": 1.3, "fogk": 90.0, "d0": 22.0, "fog": "#1e1c3a", "edge": 0.32},
+                       sky={"top": "#06081a", "mid": "#161430", "horizon": "#4a2036", "below": "#0c0a1a", "stars": 90,
+                            "glow": (0.62, "#ff5040", 0.25), "moon": ((0.64, 0.085, 0.055), "#e8503c", "#7a1e34")})
 PIC_W = 1200   # pixel-art cloud pictures: one picture pixel = 5 screen pixels (of 1920) at zoom 1, like the set
 LAYER_W = {"clouds_near": 4096, "clouds_mid": 4096, "clouds_far": 2048, "clouds_horizon": 2048}
 
