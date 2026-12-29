@@ -46,14 +46,15 @@ F={
 }
 UP={('usrec_1',3):8,('usrec_1',4):18,('usrec_1',6):26}   # climbs back to the height the game draws the fall pose at
 HID='hidden'
+SNAP=[('guard',2),(('nscl_1',1),2)]     # the game enters every move from the drawn guard: sheathe fast, then the stance
 C=dict(
- nspecial=[(('nsin_1',2),2),(0,6),(('nscut_2',3),1),(1,15),(('nssh_1',2),3),(('nssh_1',3),3),(2,4),(('nscl_1',1),3),(0,8),(('nsup_1',2),3),(('nsup_1',3),2),('guard',2)],
- sspecial=[(('ssin_1',2),2),(0,6),(HID,2),(1,8),(('sssh_2',1),2),(('sssh_2',2),2),(('sssh_2',3),2),(2,5),(('sscl_1',4),3),(('sscl_1',5),3),(('sscl_1',6),3),(('sscl_1',7),1),('guard',1)],
+ nspecial=[*SNAP,(0,4),(('nscut_2',3),1),(1,15),(('nssh_1',2),3),(('nssh_1',3),3),(2,4),(('nscl_1',1),3),(0,8),(('nsup_1',2),3),(('nsup_1',3),2),('guard',2)],
+ sspecial=[*SNAP,(0,4),(HID,2),(1,8),(('sssh_2',1),2),(('sssh_2',2),2),(('sssh_2',3),2),(2,5),(('sscl_1',4),3),(('sscl_1',5),3),(('sscl_1',6),3),(('sscl_1',7),1),('guard',1)],
  uspecial=[(0,3),(('usrise_2',1),1),(1,3),(('usab_1',1),1),(2,4),(('usspin_1',3),4),(2,4),(('uscd_2',2),2),(3,8),(('usrec_1',3),3),(('usrec_1',4),3),(('usrec_1',6),4),('fall',4)],
- dspecial=[(('dsin_1',2),2),(0,20),(1,4),(2,10),(('dsrec_1',1),2),(('dsrec_1',2),3),(('dsrec_1',3),3),(('dsrec_1',4),3),('guard',5)],
- ultimate=[(('ulin_2',3),2),(('ulin_1',2),2),(('ulin_1',3),3),(0,27),(HID,6),(1,18),(('ulsh_1',1),3),(('ulsh_1',2),3),(('ulsh_1',3),3),(2,7),(('ulcl_1',3),3),(('ulcl_1',4),3),(('ulcl_1',5),2),(3,28)])
+ dspecial=[*SNAP,(0,18),(1,4),(2,10),(('dsrec_1',1),2),(('dsrec_1',2),3),(('dsrec_1',3),3),(('dsrec_1',4),3),('guard',5)],
+ ultimate=[*SNAP,(('ulin_2',3),2),(('ulin_1',2),2),(('ulin_1',3),3),(0,23),(HID,6),(1,18),(('ulsh_1',1),3),(('ulsh_1',2),3),(('ulsh_1',3),3),(2,7),(('ulcl_1',3),3),(('ulcl_1',4),3),(('ulcl_1',5),2),(3,19),(('ulin_2',3),3),(('nsup_1',2),2),(('nsup_1',3),2),('guard',2)])
 LEN=dict(nspecial=52,sspecial=40,uspecial=44,dspecial=52,ultimate=110)
-KEYAT={'nspecial':[(1,9)],'sspecial':[(HID,8),(1,10)],'uspecial':[(1,4),(2,8),(('usspin_1',3),12),(3,22)],'dspecial':[(0,2),(1,22),(2,26)],'ultimate':[(HID,34),(1,40),(3,82)]}   # tick each drawing must start on
+KEYAT={'nspecial':[(0,4),(('nscut_2',3),8),(1,9)],'sspecial':[(HID,8),(1,10)],'uspecial':[(1,4),(2,8),(('usspin_1',3),12),(3,22)],'dspecial':[(0,4),(1,22),(2,26)],'ultimate':[(HID,34),(1,40),(3,82)]}   # tick each drawing must start on
 def start(m,d):
     t=0
     for x,n in C[m]:
@@ -61,6 +62,7 @@ def start(m,d):
         t+=n
 for m in C:
     assert sum(n for _,n in C[m])==LEN[m],m
+    if m!='uspecial':assert C[m][0][0]==C[m][-1][0]=='guard',m
     for d,t in KEYAT[m]:assert start(m,d)==t,(m,d,start(m,d))
 def draw(m,d):
     if d==HID:return layer()
@@ -79,7 +81,7 @@ if __name__=='__main__':
         for i,(d,n) in enumerate(C[m]):
             z=draw(m,d)
             if d not in(HID,'guard','fall') and not isinstance(d,int):z=fix(z,f'{m} {i} {d}')
-            if (m,i)==('ultimate',0):                     # stray red scrap between the coat hem and the calf
+            if d==('ulin_2',3):                     # stray red scrap between the coat hem and the calf
                 p=np.array(z);p[329,166]=p[329,167]
                 for y,x0,x1 in((330,164,167),(331,163,168),(332,163,168),(333,162,168),(334,161,168),(335,161,166),(336,162,166)):p[y,x0:x1+1]=0
                 z=Image.fromarray(p)

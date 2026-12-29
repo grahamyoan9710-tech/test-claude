@@ -2,7 +2,7 @@
 import json,os
 from lib import *
 from mkb3f import C,LEN
-O=S+'vr/batch3/r3/';os.makedirs(O,exist_ok=True)
+O=S+'vr/batch3/r4/';os.makedirs(O,exist_ok=True)
 json.dump({m:[n for _,n in C[m]] for m in C},open(S+'w/c3/ticks.json','w'),indent=1)
 def times(t,k):                     # GIF delays are multiples of 10 ms: round the running total, not each frame, so the length stays right
     o=[];a=s=0
