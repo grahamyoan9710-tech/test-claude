@@ -486,6 +486,9 @@ namespace ClashHorizon.Game
             TexQuad(t, rq, ruv, c, font);
         }
 
+        // After a draw outside Rl (VoxelSet): the next draw binds its material again.
+        public static void Rebind() => dirty = true;
+
         // SetTextureFilter: the sampler is the texture's own, so the next draw binds it again.
         public static void SetTextureFilter(Texture t, FilterMode f)
         {

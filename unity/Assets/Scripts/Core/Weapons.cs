@@ -95,6 +95,7 @@ namespace ClashHorizon.Core
                     var plats = new List<int>();
                     for (int i = 0; i < platforms.Count; ++i)
                     {
+                        if (platforms[i].noDrops) continue;
                         plats.Add(i);
                         if (platforms[i].solid) plats.Add(i);
                     }

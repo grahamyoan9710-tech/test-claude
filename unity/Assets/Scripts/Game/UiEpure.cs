@@ -26,7 +26,7 @@ namespace ClashHorizon.Game
         public static void StageBackdrop(int stage, float t, float dim)
         {
             var list = Core.Stage.List();
-            Render.DrawBackground(list[Math.Clamp(stage, 0, list.Count - 1)], new Core.Vec2(MathF.Sin(t * 0.045f) * 800.0f, -150.0f));
+            Render.DrawBackground(list[Math.Clamp(stage, 0, list.Count - 1)], new Core.Vec2(MathF.Sin(t * 0.045f) * 800.0f, -150.0f), true);
             if (dim > 0.0f) Dusk(dim * 0.8f);
         }
 

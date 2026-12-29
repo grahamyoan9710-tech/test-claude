@@ -985,7 +985,7 @@ namespace ClashHorizon.Game
             int n = stages.Count, shown = random ? (int)(t * 1.5f) % n : stage;  // "?": the arena behind flips through them all
             StageDef cur = stages[shown];
             // shortcut: the backdrop is the sky picture drifting, without the platforms and the vignette of the old game
-            StageArt.DrawBackground(cur.theme, -40.0f + MathF.Sin(t * 0.045f) * 40.0f, -40.0f);
+            StageArt.DrawBackground(cur.theme, -40.0f + MathF.Sin(t * 0.045f) * 40.0f, -40.0f, true);
             float ox = -640.0f * (1.0f - Ui.Seg(sec, 0.0f, 0.45f));
             Ui.Lean(-400 + ox, 600 + ox, Ui.kNight, Ui.kLean, 0, 497);
             Ui.Lean(600 + ox, 604 + ox, Ui.kSilver, Ui.kLean, 0, 497);
