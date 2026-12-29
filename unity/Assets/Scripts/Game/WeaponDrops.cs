@@ -23,7 +23,7 @@ namespace ClashHorizon.Game
             public Vec2 at;
             public int sky = -1, land = -1, near, hold, gone = -1, who = -1;  // frames since the cut, the landing, the taking; near: 0 .. 7
             public float glow, left = 1.0f;  // the hold's fire, 0 .. 1 (it dies down when the button is let go); 0: nobody took it, it goes
-            public bool here, held;
+            public bool here, held, slip;  // slip: its moving platform went away from under it, it falls to the next floor
         }
         readonly Dictionary<int, Drop> drops = new Dictionary<int, Drop>();  // by character * 2 + slot: never two of the same on the stage
         readonly List<int> dead = new List<int>();
@@ -64,6 +64,7 @@ namespace ClashHorizon.Game
                 d.here = true;
                 d.at = it.pos;
                 var def = Roster.All()[it.character];
+                if (d.land >= 0 && !it.grounded) (d.land, d.slip) = (-1, true);
                 if (d.land >= 0) ++d.land;
                 else if (it.grounded)
                 {
@@ -73,7 +74,7 @@ namespace ClashHorizon.Game
                     fx.Shake(11.0f);
                     Audio.Play(Sfx.ImpactBoom, 0.5f, 1.2f);
                 }
-                else
+                else if (!d.slip)
                 {
                     int sky = kSky - 1 - FramesToLand(m, it, out float floor);
                     if (sky >= 0 && d.sky < 0) Audio.Play(Sfx.WeaponPickup, 0.4f, 0.7f);
@@ -93,7 +94,7 @@ namespace ClashHorizon.Game
             {
                 if (d.here) continue;
                 if (d.gone >= 0) ++d.gone;
-                else if (d.land >= 0 && d.hold >= Match.kPickupFrames - 3)  // the hold was complete on the next frame (online may skip some)
+                else if ((d.land >= 0 || d.slip) && d.hold >= Match.kPickupFrames - 3)  // the hold was complete on the next frame (online may skip some)
                 {
                     foreach (var f in m.fighters)
                         if (f.charIndex == key / 2 && ((f.weapons >> (key & 1)) & 1) != 0 && (d.who < 0 || (f.pos - d.at).Len2() < (m.fighters[d.who].pos - d.at).Len2())) d.who = f.id;
@@ -144,7 +145,7 @@ namespace ClashHorizon.Game
                 int since = d.land >= 0 ? kSky + d.land : d.sky;
                 float hold = Minf(1.0f, d.hold / (float)Match.kPickupFrames);
                 Ui.BeginFire(def);
-                if (d.sky >= 0 && since < 32) FxArt.DrawFrame("pfx_drop_tear", since / 2, sky, kPx);
+                if (d.sky >= 0 && since < 32 && !d.slip) FxArt.DrawFrame("pfx_drop_tear", since / 2, sky, kPx);
                 if (d.land >= 0)
                 {
                     float a = Ease((d.land - 12) / 20.0f) * (1.0f - Ease(d.gone / 6.0f)) * (1.0f - 0.35f * hold * d.glow) * d.left;
@@ -154,7 +155,7 @@ namespace ClashHorizon.Game
                 else if (d.sky >= kFall)
                 {
                     float u = (d.sky - kFall) / (float)(kSky - kFall);
-                    at.y = Lerpf(sky.y, at.y, MathF.Pow(u, 1.25f));
+                    if (!d.slip) at.y = Lerpf(sky.y, at.y, MathF.Pow(u, 1.25f));
                     FxArt.DrawFrame("pfx_drop_comet", m.frame / 2 % 12, at, kPx, 0.0f, false, Minf(1.0f, u * 7.0f));
                 }
                 Ui.EndFire();
