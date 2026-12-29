@@ -22,16 +22,16 @@ MAPS = {
                     look={"expo": 1.25, "fogk": 140.0, "d0": 30.0, "fog": "#8a6ad0", "edge": 0.32},
                     sky={"top": "#0c1248", "mid": "#33207a", "horizon": "#b070c0", "below": "#241052", "stars": 420,
                          "moon": ((0.68, 0.035, 0.095), "#f4e4ff", "#c8a0ff")}),
-    "givre": dict(world=("#4a5090", 0.9),
-                  suns=(((0.75, 0.45, -0.5), "#ffd6c4", 3.2, True), ((-0.3, -0.6, -0.75), "#98b0ff", 2.6, False),
-                        ((0.1, 0.3, 0.95), "#c0c8ff", 1.2, False)),
-                  look={"expo": 1.12, "fogk": 100.0, "d0": 26.0, "fog": "#9a96cc", "edge": 0.32},
+    "givre": dict(world=("#3a4cb4", 0.9),   # deep blue shade against a warm low sun: winter dusk
+                  suns=(((0.75, 0.45, -0.5), "#ffc092", 3.8, True), ((-0.3, -0.6, -0.75), "#8aa4ff", 2.4, False),
+                        ((0.1, 0.3, 0.95), "#b0bcff", 1.0, False)),
+                  look={"expo": 1.2, "fogk": 160.0, "d0": 30.0, "fog": "#8a8ede", "edge": 0.32},
                   sky={"top": "#121848", "mid": "#363a88", "horizon": "#f0a08c", "below": "#3a3266", "stars": 260,
                        "glow": (0.18, "#ffb48c", 0.55),
                        "aurora": ((0.02, 0.58, 0.075, 0.018, 0.035, ("#5af0d8", "#8a7aff"), 0.8),
                                   (0.26, 0.84, 0.115, 0.015, 0.03, ("#7ad0ff", "#d080ff"), 0.5))}),
 }
-PX = 3   # pixel-art sets: screen pixels (of 1920) per art pixel; the layer pictures hold 2 x 640 art pixels across
+PIC_W = 1200   # pixel-art cloud pictures: one picture pixel = 5 screen pixels (of 1920) at zoom 1, like the set
 LAYER_W = {"clouds_near": 4096, "clouds_mid": 4096, "clouds_far": 2048, "clouds_horizon": 2048}
 
 
@@ -73,9 +73,20 @@ def bake(grp, lights, casters, cfg):
     return V, Lt, col, glow
 
 
+def split_y(g, y):
+    """The group's cubes in front of depth y, and the ones behind it."""
+    j = int(np.clip(round((y - g["lo"][1]) / g["b"]), 0, g["c"].shape[1]))
+    a, b = dict(g, c=g["c"].copy()), dict(g, c=g["c"].copy())
+    a["c"][:, j:] = 0
+    b["c"][:, :j] = 0
+    return a, b
+
+
 def write_mesh(path, parts):
     """mesh.bytes, gzip: "VOX2", uint32 faces, float unit (BU); per vertex int16 x3 (units); per vertex rgba8 light
     (sqrt(light / 8)); per face rgba8 colour (sRGB) with the glow in alpha."""
+    if not parts:   # a set drawn only as pictures
+        parts = [(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0))]
     P = np.concatenate([p[0] for p in parts]); L = np.concatenate([p[1] for p in parts])
     C = np.concatenate([p[2] for p in parts]); G = np.concatenate([p[3] for p in parts])
     order = np.argsort(P[:, 1].reshape(-1, 4).mean(1), kind="stable")   # near faces first: the depth test skips what they hide
@@ -146,6 +157,12 @@ def sky(path, S, W=1920, H=1080):
         img = img * (1 - halo[..., None]) + hx(hc) * halo[..., None]
         disc = np.clip(mr - dd + 0.5, 0, 1)[..., None]   # an antialiased rim
         img = img * (1 - disc) + hx(mc) * disc   # a plain disc: its soft seas read as smudges
+    if voxset.FINE > 1:   # pixel art: 5 x 5 pixels, 24 bands per channel with an ordered 4 x 4 dither (as vox_view's pass)
+        img = np.asarray(Image.fromarray(np.round(np.clip(img, 0, 1) * 255).astype(np.uint8)).resize((W // 5, H // 5), Image.BOX)) / 255
+        bayer = np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]).reshape(4, 4) / 16 - 0.5
+        t = np.tile(bayer, (img.shape[0] // 4 + 1, img.shape[1] // 4 + 1))[:img.shape[0], :img.shape[1], None]
+        img = np.floor(img * 24 + 0.5 + t) / 24
+        img = np.repeat(np.repeat(img, 5, 0), 5, 1)
     Image.fromarray(np.round(np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
 
 
@@ -197,20 +214,35 @@ def main(name, wdir, udir, sky_png):
     os.makedirs(wdir, exist_ok=True); os.makedirs(udir, exist_ok=True)
     groups = voxset.build_lunaire() if name == "lunaire" else importlib.import_module("vox_" + name).build()
     lights = groups.pop("lights")
-    casters = [groups[k] for k in ("stage", "near")]
+    casters = [groups[k] for k in ("stage", "near") if k in groups]
+    shade = lambda k: casters if k in ("stage", "near") else []
+    pics = {}   # picture name -> [(group name, group)], depth (None: the median depth of its cubes)
+    if voxset.FINE > 1:   # pixel art: the whole set goes into pictures (1.5M faces is too heavy to draw live)
+        front, back = split_y(groups.pop("near"), 2.5)
+        pics["set_front"] = ([("stage", groups.pop("stage")), ("near", front)], 0.0)   # on the fight plane: floors stay true
+        pics["set_back"] = ([("near", back)], None)
+        for k in [k for k in groups if not k.startswith("clouds")]:
+            pics["set_" + k] = ([(k, groups.pop(k))], None)
     parts, layers = [], []
     for name, g in groups.items():
-        cloud = name.startswith("clouds")
-        part = bake(g, lights, [] if cloud else casters if name in ("stage", "near") else [], cfg)
-        print(name, len(part[2]), "faces")
-        if not cloud:
-            parts.append(part)
+        if name.startswith("clouds"):
+            pics[name] = ([(name, g)], None)
             continue
-        write_mesh(f"{wdir}/{name}.vox", [part])
-        y = float(np.median(np.argwhere(g["c"] > 0)[:, 1]) * g["b"] + g["lo"][1])
-        layers.append({"file": name, "corners": sum(corners(y), []), "w": LAYER_W[name] if voxset.FINE == 1 else 1280 * PX // 3})
+        parts.append(bake(g, lights, shade(name), cfg))
+        print(name, len(parts[-1][2]), "faces")
+    for name, (gs, y) in pics.items():
+        gs = [(k, g) for k, g in gs if g["c"].any()]
+        if not gs:
+            continue
+        ps = [bake(g, lights, shade(k), cfg) for k, g in gs]
+        print(name, sum(len(p[2]) for p in ps), "faces")
+        write_mesh(f"{wdir}/{name}.vox", ps)
+        g = gs[0][1]
+        y = float(np.median(np.argwhere(g["c"] > 0)[:, 1]) * g["b"] + g["lo"][1]) if y is None else y
+        layers.append({"file": name, "corners": sum(corners(y), []), "w": LAYER_W.get(name, 4096) if voxset.FINE == 1 else PIC_W})
+    layers.sort(key=lambda L: L["corners"][1])   # near first: the game draws them back to front
     n = write_mesh(f"{udir}/mesh.bytes", parts)
-    meta = dict(cfg["look"], dist=D, eye=H_EYE, lens=LENS, layers=layers, faces=n)
+    meta = dict(cfg["look"], dist=D, eye=H_EYE, lens=LENS, layers=layers, faces=n, pixel=voxset.FINE > 1)
     json.dump(meta, open(f"{udir}/meta.json", "w"), indent=1)
     here = os.path.dirname(os.path.abspath(__file__))
     for L in layers:   # each cloud layer drawn alone from the reference eye, onto its quad

@@ -16,7 +16,7 @@ namespace ClashHorizon.Game
     public static class VoxelSet
     {
         [Serializable] class Layer { public string file; public float[] corners; }
-        [Serializable] class Meta { public float dist, eye, expo, fogk, d0, edge; public string fog; public Layer[] layers; }
+        [Serializable] class Meta { public float dist, eye, expo, fogk, d0, edge; public string fog; public Layer[] layers; public bool pixel; }
         sealed class Set { public Meta meta; public Mesh mesh; public float unit; public Mesh[] quads; public Texture2D[] layers; }
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct Vertex { public short x, y, z, corner; public Color32 light, alb; }
@@ -25,23 +25,29 @@ namespace ClashHorizon.Game
         static Material mat;
         static RenderTexture rt;
 
-        static string Key(StageTheme t) => t == StageTheme.Lunar ? "lunaire" : null;
-        public static bool Has(StageTheme t) => Key(t) != null;
+        static readonly Dictionary<StageTheme, bool> has = new Dictionary<StageTheme, bool>();
+        static string Dir(StageTheme t) => "Stages/" + StageArt.Key(t) + "/";
+        public static bool Has(StageTheme t)  // a map with a set in Resources/Stages; the others keep their painted pictures
+        {
+            if (!has.TryGetValue(t, out var h)) has[t] = h = Resources.Load<TextAsset>(Dir(t) + "meta") != null;
+            return h;
+        }
 
         static Set Load(StageTheme t)
         {
-            if (!sets.TryGetValue(t, out var s)) sets[t] = s = Has(t) ? Build("Stages/" + Key(t) + "/") : null;
+            if (!sets.TryGetValue(t, out var s)) sets[t] = s = Has(t) ? Build(Dir(t)) : null;
             return s;
         }
 
-        // A cloud layer: a finished premultiplied picture, smooth and mipmapped (it shrinks a lot at wide zoom).
-        static Texture2D Png(string path)
+        // A layer: a finished premultiplied picture. Cube sets: smooth and mipmapped (it shrinks a lot at wide zoom).
+        // Pixel-art sets: no mipmaps, bilinear for the shader's crisp texels (they never shrink below a screen pixel).
+        static Texture2D Png(string path, bool pixel)
         {
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, !pixel);
             tex.LoadImage(Resources.Load<TextAsset>(path).bytes);
-            tex.filterMode = FilterMode.Trilinear;
+            tex.filterMode = pixel ? FilterMode.Bilinear : FilterMode.Trilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
-            tex.Apply(true, true);  // mipmaps, and the pixels leave main memory
+            tex.Apply(!pixel, true);  // the pixels leave main memory
             return tex;
         }
 
@@ -54,8 +60,28 @@ namespace ClashHorizon.Game
             using (var z = new GZipStream(new MemoryStream(Resources.Load<TextAsset>(dir + "mesh").bytes), CompressionMode.Decompress))
             using (var o = new MemoryStream()) { z.CopyTo(o); b = o.ToArray(); }
             if (b[0] != 'V' || b[1] != 'O' || b[2] != 'X' || b[3] != '2') throw new FormatException(dir + "mesh: not a VOX2 file");
-            int nf = (int)BitConverter.ToUInt32(b, 4), n = nf * 4;
+            int nf = (int)BitConverter.ToUInt32(b, 4);
             float bu = BitConverter.ToSingle(b, 8);
+            if (nf > 0) BuildMesh(s, b, nf, bu);  // a pixel-art set has none: it is all pictures
+            var corner = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            // Layers: finished pictures on quads at their depth (corners BL, BR, TR, TL).
+            int m = s.meta.layers.Length;
+            s.quads = new Mesh[m];
+            s.layers = new Texture2D[m];
+            for (int i = 0; i < m; i++)
+            {
+                float[] k = s.meta.layers[i].corners;
+                var qv = new Vector3[4];
+                for (int j = 0; j < 4; j++) qv[j] = new Vector3(k[j * 3], k[j * 3 + 1], k[j * 3 + 2]);
+                s.quads[i] = new Mesh { vertices = qv, uv = corner, colors32 = new Color32[4], triangles = new[] { 0, 1, 2, 0, 2, 3 } };
+                s.layers[i] = Png(dir + s.meta.layers[i].file, s.meta.pixel);
+            }
+            return s;
+        }
+
+        static void BuildMesh(Set s, byte[] b, int nf, float bu)
+        {
+            int n = nf * 4;
             int pos = 12, lit = pos + n * 6, col = lit + n * 4;
             // 16 bytes a vertex (a fill-rate and bandwidth budget for integrated GPUs): the position in cubes as snorm16
             // with the face corner (0..3) in w, the light and the face's colour as rgba8.
@@ -89,20 +115,6 @@ namespace ClashHorizon.Game
             s.mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2.0f);  // snorm space; drawn unculled by DrawMeshNow anyway
             s.mesh.UploadMeshData(true);
             s.unit = bu * 32767.0f;
-            var corner = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
-            // Cloud layers: finished pictures on quads at their depth (corners BL, BR, TR, TL).
-            int m = s.meta.layers.Length;
-            s.quads = new Mesh[m];
-            s.layers = new Texture2D[m];
-            for (int i = 0; i < m; i++)
-            {
-                float[] k = s.meta.layers[i].corners;
-                var qv = new Vector3[4];
-                for (int j = 0; j < 4; j++) qv[j] = new Vector3(k[j * 3], k[j * 3 + 1], k[j * 3 + 2]);
-                s.quads[i] = new Mesh { vertices = qv, uv = corner, colors32 = new Color32[4], triangles = new[] { 0, 1, 2, 0, 2, 3 } };
-                s.layers[i] = Png(dir + s.meta.layers[i].file);
-            }
-            return s;
         }
 
         // OpenGL-style projection of Blender points (BU) into the 1280 x 720 frame, keeping the view depth in w. On the
@@ -127,7 +139,8 @@ namespace ClashHorizon.Game
             return new Vector2((c.x / c.w + 1) * 0.5f * Rl.kScreenW, (1 - c.y / c.w) * 0.5f * Rl.kScreenH);
         }
 
-        public static int VertexCount(StageTheme t) => Load(t)?.mesh.GetSubMesh(0).vertexCount ?? 0;  // what it draws, not just holds
+        public static int VertexCount(StageTheme t) => Load(t)?.mesh?.GetSubMesh(0).vertexCount ?? 0;  // what it draws, not just holds
+        public static int PictureCount(StageTheme t) => Load(t)?.layers.Length ?? 0;
 
         // The effects drawn the frame before light the cubes in 3D, as RenderWorld.LightArena lights the painted floors
         // (at "Haute" quality): pools in their colour, and a soft sheen on the floors in front of them, never a mirror image.
@@ -170,13 +183,17 @@ namespace ClashHorizon.Game
             mat.SetVector("_Fog", new Vector4(fog.r, fog.g, fog.b, 1));  // a vector: no gamma conversion
             mat.SetFloat("_Expo", md.expo); mat.SetFloat("_FogK", md.fogk); mat.SetFloat("_D0", md.d0); mat.SetFloat("_Edge", md.edge);
             mat.SetFloat("_Unit", s.unit);
+            mat.SetFloat("_Sharp", md.pixel ? 1.0f : 0.0f);
             mat.SetVector("_Eye", new Vector4(cam.target.x / 100.0f, -md.dist, -cam.target.y / 100.0f + md.eye, 0));
             SetLights(theme, cam);
             GL.PushMatrix();
             RenderTexture.active = rt;
             GL.Clear(true, true, new Color(0, 0, 0, 0));
-            mat.SetPass(0);
-            Graphics.DrawMeshNow(s.mesh, Matrix4x4.identity);
+            if (s.mesh != null)
+            {
+                mat.SetPass(0);
+                Graphics.DrawMeshNow(s.mesh, Matrix4x4.identity);
+            }
             for (int i = s.quads.Length - 1; i >= 0; i--)  // far to near, over the cubes' depth
             {
                 mat.mainTexture = s.layers[i];

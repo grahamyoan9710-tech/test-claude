@@ -46,6 +46,10 @@ def snowcap(g, seed, depth=1, names=SNOWY, cover=0.0):
     kind = np.isin(c, np.concatenate([V.IDX[n] for n in names]))
     top = kind.copy()
     top[:, :, :-1] &= c[:, :, 1:] == 0
+    if g.k > g.b:   # fine blocks: snow only on ledges, not on every pixel-size bump (it read as white noise)
+        near = lambda a, ax, s: np.roll(a, s, ax) | np.roll(np.roll(a, s, ax), 1, 2) | np.roll(np.roll(a, s, ax), -1, 2)
+        n = sum(near(top, ax, s).astype(np.uint8) for ax in (0, 1) for s in (1, -1))
+        top &= n >= 3
     sel = top.copy()
     for d in range(1, depth):
         sel[:, :, :-d] |= top[:, :, d:] & kind[:, :, :-d]

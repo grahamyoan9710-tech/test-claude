@@ -41,11 +41,27 @@ void main() {
   o = vec4(mix(c, fog, f * 0.9), 1.0);
 }\`;
 const QVS = \`#version 300 es
-in vec3 pos; in vec2 uv; uniform mat4 VP; out vec2 vuv;
-void main() { gl_Position = VP * vec4(pos, 1.0); vuv = uv; }\`;
+in vec3 pos; in vec2 uv; uniform mat4 VP; out vec2 vuv; out vec3 wp;
+void main() { gl_Position = VP * vec4(pos, 1.0); vuv = uv; wp = pos; }\`;
 const QFS = \`#version 300 es
-precision highp float; in vec2 vuv; uniform sampler2D tex; out vec4 o;
-void main() { o = texture(tex, vec2(vuv.x, 1.0 - vuv.y)); }\`;
+precision highp float; in vec2 vuv; in vec3 wp; uniform sampler2D tex; uniform float sharp, nl, gain; uniform vec4 lp[16], lc[16]; out vec4 o;
+vec3 toLin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045))); }
+vec3 toSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
+void main() {
+  vec2 u = vec2(vuv.x, 1.0 - vuv.y);
+  if (sharp == 0.0) { o = texture(tex, u); return; }
+  // pixel art (VoxelSet.shader pass 1): crisp texels of even size at any zoom, one screen pixel blended at each seam
+  vec2 sz = vec2(textureSize(tex, 0)), p = u * sz, s = floor(p + 0.5);
+  vec4 c = texture(tex, (s + clamp((p - s) / fwidth(p), -0.5, 0.5)) / sz);
+  vec3 pool = vec3(0.0);   // the effects' light: a pool in their colour on what is near them
+  for (int k = 0; k < 16; ++k) {
+    if (float(k) >= nl) break;
+    float f = clamp(1.0 - (length(lp[k].xyz - wp) - lp[k].w) / 2.0, 0.0, 1.0);
+    pool += toLin(lc[k].rgb) * (lc[k].a * f * f);
+  }
+  vec3 g = min(pool, vec3(0.6)) * (3.0 * gain), a = toLin(c.rgb / max(c.a, 1e-4));
+  o = vec4(toSrgb(a * (1.0 + g) + 0.08 * g) * c.a, c.a);
+}\`;
 const PVS = \`#version 300 es
 in vec2 p; out vec2 uv; void main() { uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }\`;
 const PFS = \`#version 300 es
@@ -85,24 +101,29 @@ function attr(p, name, data, size, type, norm) {
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, norm, 0, 0);
 }
-async function mesh(url) {   // VOX2 -> a vertex array ready to draw
-  const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf);
-  const nf = dv.getUint32(4, true), unit = dv.getFloat32(8, true), nv = nf * 4;
-  const pi = new Int16Array(buf.slice(12, 12 + nv * 6)), pos = new Float32Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) pos[i] = pi[i] * unit;
-  const light = new Uint8Array(buf, 12 + nv * 6, nv * 4), fc = new Uint8Array(buf, 12 + nv * 10, nf * 4);
-  const alb = new Uint8Array(nv * 4), uv = new Float32Array(nv * 2), idx = new Uint32Array(nf * 6);
-  const UV = [0, 0, 1, 0, 1, 1, 0, 1];
-  for (let f = 0; f < nf; f++) {
-    for (let k = 0; k < 4; k++) { alb.set(fc.subarray(f * 4, f * 4 + 4), (f * 4 + k) * 4); uv[(f * 4 + k) * 2] = UV[k * 2]; uv[(f * 4 + k) * 2 + 1] = UV[k * 2 + 1]; }
-    idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
+async function mesh(url) {   // VOX2 -> vertex arrays ready to draw, in chunks (a 2.7M-face piece crashed the page)
+  const gz = (await fetch(url)).body.pipeThrough(new DecompressionStream('gzip'));   // sent gzipped: big pieces broke the page
+  const buf = await new Response(gz).arrayBuffer(), dv = new DataView(buf);
+  const NF = dv.getUint32(4, true), unit = dv.getFloat32(8, true), NV = NF * 4, chunks = [];
+  const UV = [0, 0, 1, 0, 1, 1, 0, 1], p = window.P;
+  for (let f0 = 0; f0 < NF; f0 += 500000) {
+    const nf = Math.min(500000, NF - f0), nv = nf * 4, v0 = f0 * 4;
+    const pi = new Int16Array(buf.slice(12 + v0 * 6, 12 + (v0 + nv) * 6)), pos = new Float32Array(nv * 3);
+    for (let i = 0; i < nv * 3; i++) pos[i] = pi[i] * unit;
+    const light = new Uint8Array(buf, 12 + NV * 6 + v0 * 4, nv * 4), fc = new Uint8Array(buf, 12 + NV * 10 + f0 * 4, nf * 4);
+    const alb = new Uint8Array(nv * 4), uv = new Float32Array(nv * 2), idx = new Uint32Array(nf * 6);
+    for (let f = 0; f < nf; f++) {
+      for (let k = 0; k < 4; k++) { alb.set(fc.subarray(f * 4, f * 4 + 4), (f * 4 + k) * 4); uv[(f * 4 + k) * 2] = UV[k * 2]; uv[(f * 4 + k) * 2 + 1] = UV[k * 2 + 1]; }
+      idx.set([f * 4, f * 4 + 1, f * 4 + 2, f * 4, f * 4 + 2, f * 4 + 3], f * 6);
+    }
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    attr(p, 'pos', pos, 3, gl.FLOAT, false); attr(p, 'uv', uv, 2, gl.FLOAT, false);
+    attr(p, 'light', light, 4, gl.UNSIGNED_BYTE, true); attr(p, 'alb', alb, 4, gl.UNSIGNED_BYTE, true);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    chunks.push({ vao, n: nf * 6 });
   }
-  const p = window.P, vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  attr(p, 'pos', pos, 3, gl.FLOAT, false); attr(p, 'uv', uv, 2, gl.FLOAT, false);
-  attr(p, 'light', light, 4, gl.UNSIGNED_BYTE, true); attr(p, 'alb', alb, 4, gl.UNSIGNED_BYTE, true);
-  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-  gl.bindVertexArray(null);
-  return { vao, n: nf * 6 };
+  return chunks;
 }
 function look(meta) {
   const p = window.P; gl.useProgram(p);
@@ -112,7 +133,8 @@ function look(meta) {
 }
 function drawMesh(m, VP) {
   gl.useProgram(window.P); gl.uniformMatrix4fv(gl.getUniformLocation(window.P, 'VP'), true, VP);
-  gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
+  for (const c of m) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
+  gl.bindVertexArray(null);
 }
 async function image(url) { const im = new Image(); im.src = url; await im.decode(); return im; }
 function texture(im, hard) {
@@ -120,13 +142,12 @@ function texture(im, hard) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, hard ? gl.NEAREST : gl.LINEAR_MIPMAP_LINEAR);
-  if (hard) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, hard ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);   // hard: QFS sharp
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
-function quad(VP, corners, tex) {   // corners: 4 x (x, y, z), uv (0,0) at the first
-  const p = window.Q; gl.useProgram(p);
+function quad(VP, corners, tex, sharp) {   // corners: 4 x (x, y, z), uv (0,0) at the first
+  const p = window.Q; gl.useProgram(p); gl.uniform1f(gl.getUniformLocation(p, 'sharp'), sharp ? 1.0 : 0.0);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   const c = corners, pos = new Float32Array([...c.slice(0, 3), ...c.slice(3, 6), ...c.slice(6, 9), ...c.slice(0, 3), ...c.slice(6, 9), ...c.slice(9, 12)]);
   attr(p, 'pos', pos, 3, gl.FLOAT, false); attr(p, 'uv', new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2, gl.FLOAT, false);
@@ -183,14 +204,14 @@ window.run = async (job) => {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   if (job.mode === 'layer') {
     const L = meta.layers.find(l => l.file === job.name);
-    const P = job.px ? pixelBegin(job.w, job.h, job.px) : null;
-    if (P) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
+    const PX = job.px ? pixelBegin(job.w, job.h, job.px) : null;
+    if (PX) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
     drawMesh(await mesh('http://vox/group.vox'), layerVP(meta, L.corners));
-    if (P) pixelEnd(P, job.w, job.h, true);
+    if (PX) pixelEnd(PX, job.w, job.h, true);
   } else {
     const [tx, ty, zoom] = job.cam;
-    const P = job.px ? pixelBegin(job.w, job.h, job.px) : null;
-    if (P) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
+    const PX = job.px ? pixelBegin(job.w, job.h, Math.max(1, Math.round(job.px * zoom))) : null;   // art pixels grow with the zoom
+    if (PX) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
     gl.disable(gl.DEPTH_TEST);   // the sky, as StageArt.DrawBackground places it (3 % drift, 40 px at most)
     const sky = await image('http://vox/sky.png');
     const dx = Math.max(-1200, Math.min(1200, tx)), dy = Math.max(-500, Math.min(500, ty + 150));
@@ -199,7 +220,7 @@ window.run = async (job) => {
     const x0 = sx + (bw - kw) / 2, y0 = sy + (bh - kh) / 2;   // logical px; to clip space:
     const X = x => x / 640 - 1, Y = y => 1 - y / 360;
     quad(new Float32Array([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]),
-         [X(x0), 0, Y(y0 + kh), X(x0 + kw), 0, Y(y0 + kh), X(x0 + kw), 0, Y(y0), X(x0), 0, Y(y0)], texture(sky));
+         [X(x0), 0, Y(y0 + kh), X(x0 + kw), 0, Y(y0 + kh), X(x0 + kw), 0, Y(y0), X(x0), 0, Y(y0)], texture(sky, meta.pixel), meta.pixel);
     gl.enable(gl.DEPTH_TEST);
     const VP = gameVP(meta, tx, ty, zoom), P = window.P;   // the effects' lights (VoxelSet.SetLights), from job.lights
     gl.useProgram(P);
@@ -210,9 +231,13 @@ window.run = async (job) => {
     gl.uniform1f(gl.getUniformLocation(P, 'nl'), L.length); gl.uniform1f(gl.getUniformLocation(P, 'gain'), 0.9);
     drawMesh(await mesh('http://vox/mesh.bytes'), VP);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);   // premultiplied pictures
-    for (const L of [...meta.layers].reverse()) quad(VP, L.corners, texture(await image('http://vox/' + L.file + '.png'), !!job.px));
+    const Q = window.Q; gl.useProgram(Q);   // the same lights on pixel-art pictures; none on the sky of the next frame
+    gl.uniform4fv(gl.getUniformLocation(Q, 'lp'), lp); gl.uniform4fv(gl.getUniformLocation(Q, 'lc'), lc);
+    gl.uniform1f(gl.getUniformLocation(Q, 'nl'), L.length); gl.uniform1f(gl.getUniformLocation(Q, 'gain'), 0.9);
+    for (const L of [...meta.layers].reverse()) quad(VP, L.corners, texture(await image('http://vox/' + L.file + '.png'), meta.pixel || !!job.px), meta.pixel || !!job.px);
+    gl.useProgram(Q); gl.uniform1f(gl.getUniformLocation(Q, 'nl'), 0);
     gl.depthMask(true); gl.disable(gl.BLEND);
-    if (P) pixelEnd(P, job.w, job.h, false);
+    if (PX) pixelEnd(PX, job.w, job.h, false);
   }
   return cv.toDataURL('image/png');
 };
@@ -224,17 +249,17 @@ window.run = async (job) => {
   let jobs;
   if (mode === 'layer') {
     const [vox, meta, name, out] = a, L = JSON.parse(fs.readFileSync(meta)).layers.find(l => l.file === name);
-    files['group.vox'] = zlib.gunzipSync(fs.readFileSync(vox)); files['meta.json'] = fs.readFileSync(meta);
+    files['group.vox'] = fs.readFileSync(vox); files['meta.json'] = fs.readFileSync(meta);
     const px = +(process.env.VOX_PIXEL || 0), toon = +(process.env.VOX_TOON || 2);
     jobs = [{ mode, name, px, toon, w: L.w, h: Math.round(L.w * 9 / 16), out }];
   } else {
     const [udir, sky, out, ...cams] = a, meta = JSON.parse(fs.readFileSync(udir + '/meta.json'));
-    files['mesh.bytes'] = zlib.gunzipSync(fs.readFileSync(udir + '/mesh.bytes')); files['meta.json'] = fs.readFileSync(udir + '/meta.json');
+    files['mesh.bytes'] = fs.readFileSync(udir + '/mesh.bytes'); files['meta.json'] = fs.readFileSync(udir + '/meta.json');
     files['sky.png'] = fs.readFileSync(sky);
     for (const L of meta.layers) files[L.file + '.png'] = fs.readFileSync(`${udir}/${L.file}.bytes`);
     // VOX_LIGHTS="x,y,r,r255,g255,b255,k;...": effect lights (world units) for every frame
     const lights = (process.env.VOX_LIGHTS || '').split(';').filter(Boolean).map(t => t.split(',').map(Number)).map(q => [q[0], q[1], q[2], q[3] / 255, q[4] / 255, q[5] / 255, q[6]]);
-    const px = +(process.env.VOX_PIXEL || 0), toon = +(process.env.VOX_TOON || 2);   // VOX_PIXEL=3: one art pixel = 3 x 3
+    const px = +(process.env.VOX_PIXEL || 0), toon = +(process.env.VOX_TOON || 2);   // VOX_PIXEL=5: one art pixel = 5 x 5 at zoom 1
     jobs = cams.map((c, i) => ({ mode, cam: c.split(',').map(Number), lights, px, toon, w: 1920, h: 1080, out: out.replace('.png', `_${i}.png`) }));
   }
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

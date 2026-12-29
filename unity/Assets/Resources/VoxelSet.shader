@@ -1,6 +1,7 @@
 // VoxelSet.cs: a cube map in 3D, at the target's full resolution. Pass 0 draws the cubes: their colour x the light baked
 // by tools/blender/maps/vox_export.py, a thin bright rim on each cube's edges, glow, the effects' light, tone and fog. Pass 1 lays a
-// cloud layer (a finished premultiplied picture) over them. tools/blender/maps/vox_view.js is the same shading in WebGL.
+// layer (a finished premultiplied picture) over them: clouds, or on a pixel-art set the whole set, crisp and lit by the effects.
+// tools/blender/maps/vox_view.js is the same shading in WebGL.
 // Gamma project: colours and the target are raw sRGB, the light maths is done in linear here.
 Shader "Hidden/ClashHorizon/VoxelSet"
 {
@@ -11,6 +12,8 @@ Shader "Hidden/ClashHorizon/VoxelSet"
     CGINCLUDE
     #include "UnityCG.cginc"
     sampler2D _MainTex;
+    float4 _MainTex_TexelSize;
+    float _Sharp;          // 1 on a pixel-art set: crisp texels of even size at any zoom
     float4x4 _VP;
     float4 _Fog;
     float _Expo, _FogK, _D0, _Edge, _Unit;  // _Unit: BU per snorm16 unit of a vertex position
@@ -89,17 +92,38 @@ Shader "Hidden/ClashHorizon/VoxelSet"
             #pragma target 3.0
 
             struct appdata { float3 pos : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 wp : TEXCOORD1; };
 
             v2f vert(appdata v)
             {
                 v2f o;
                 o.pos = mul(_VP, float4(v.pos, 1));
                 o.uv = v.uv;  // Unity keeps a loaded picture's top row at v = 1: corner BL is (0, 0)
+                o.wp = v.pos;
                 return o;
             }
 
-            float4 frag(v2f i) : SV_Target { return tex2D(_MainTex, i.uv); }
+            float4 frag(v2f i) : SV_Target
+            {
+                // Pixel art: each texel a crisp square, one screen pixel blended at its seams (no uneven columns or
+                // crawl when the camera zooms or pans). Both samples outside any branch: they need the gradients.
+                float2 p = i.uv * _MainTex_TexelSize.zw, s = floor(p + 0.5);
+                float4 crisp = tex2Dlod(_MainTex, float4((s + clamp((p - s) / fwidth(p), -0.5, 0.5)) * _MainTex_TexelSize.xy, 0, 0));
+                float4 smooth = tex2D(_MainTex, i.uv);
+                if (_Sharp < 0.5) return smooth;
+                float4 c = crisp;
+                // The effects' light: a pool in their colour on what is near them, as on the cube sets.
+                // shortcut: no floor sheen here (a picture has no normals); bake a floor mask if the floors look flat.
+                float3 pool = 0;
+                for (int k = 0; k < 16; ++k)
+                {
+                    if (k >= (int)_NL) break;
+                    float f = saturate(1 - (length(_LightP[k].xyz - i.wp) - _LightP[k].w) / 2.0);
+                    pool += ToLin(_LightC[k].rgb) * (_LightC[k].a * f * f);
+                }
+                float3 g = min(pool, 0.6) * (3.0 * _Gain), a = ToLin(c.rgb / max(c.a, 1e-4));
+                return float4(ToSrgb(a * (1 + g) + 0.08 * g) * c.a, c.a);
+            }
             ENDCG
         }
     }
