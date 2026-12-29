@@ -21,6 +21,7 @@ namespace ClashHorizon.Core
         const int kMarkTime = 60 * 8;     // the spirit marks fade 8 s after the last one
         const float kMarkDamage = 1.5f;   // what each adds to the blow that sets them off
         const float kUltShieldMul = 2.5f;  // shield cost per damage (an ordinary blow: 1.1)
+        public const float kCritMul = 1.5f;  // damage of a critical hit
 
         // Below 100 % the launches are softened, so that nobody flies out at 50-60 %: the knockback beyond a light hit
         // (combos and jabs keep theirs) shrinks by up to 40 % at 0 %, less and less up to 100 %.
@@ -78,6 +79,17 @@ namespace ClashHorizon.Core
             float sum = (float)((float)(p / 10.0f) + (float)((float)(p * d) / 20.0f));
             float scaled = (float)((float)(sum * (float)(200.0f / (float)(w + 100.0f))) * 1.4f);
             return (float)((float)((float)(scaled + 18.0f) * (float)(g / 100.0f)) + b);
+        }
+
+        // Caught at the end of its own attack, once nothing of it can hit or parry any more: a blow is critical.
+        static bool Exposed(Fighter v)
+        {
+            MoveDef m = v.CurrentMove();
+            if (m == null) return false;
+            int end = Math.Max(m.counterEnd, m.projectileFrame + m.projectileRepeat * m.projectileEvery);
+            foreach (HitboxDef h in m.hitboxes) end = Math.Max(end, h.end);
+            foreach (ProjShot s in m.shots) end = Math.Max(end, s.frame);
+            return end > 0 && v.moveFrame >= end;
         }
 
         public bool TryCounter(Fighter v, Fighter attacker)
@@ -360,6 +372,10 @@ namespace ClashHorizon.Core
                 }
                 return;
             }
+            // no critical from afar (projectiles), nor for throws and ultimates
+            bool crit = attacker != null && !throwHit && !ult && !oldGame && Exposed(v);
+            float blow = dmg;  // the launch stays the plain blow's: a critical smash KO'd at 30 %
+            if (crit) dmg *= kCritMul;
             v.percent = Minf(999.0f, v.percent + dmg);
             GainUlt(v, dmg * kUltPerDamageTaken);
             if (attacker != null)
@@ -370,7 +386,7 @@ namespace ClashHorizon.Core
                 v.lastHitFrame = frame;
             }
             FormDef vf = v.FormDef();
-            float kb = ComputeKnockback(v.percent, dmg, v.def.weight, h.growth, h.baseKB) * (vf != null ? vf.kbTakenMul : 1.0f);
+            float kb = ComputeKnockback(v.percent, blow, v.def.weight, h.growth, h.baseKB) * (vf != null ? vf.kbTakenMul : 1.0f);
             MoveDef vm = v.CurrentMove();
             bool moveArmor = vm != null && vm.armorStart >= 0 && v.moveFrame >= vm.armorStart && v.moveFrame < vm.armorEnd;
             bool formArmor = vf != null && vf.superArmor && kb < 95.0f && !ult;  // only big blows (and ultimates) make it flinch
@@ -382,6 +398,7 @@ namespace ClashHorizon.Core
                 v.flash = 8;
                 v.flashFx = h.fx;
                 Emit(EvType.Hit, hitPos, attacker != null ? attacker.id : -1, v.id, dmg * 0.5f, new Vec2(dirSign, 0), h.fx);
+                events[events.Count - 1].crit = crit;
                 return;
             }
             if (ult) kb *= kUltKnockbackMul;
@@ -424,6 +441,7 @@ namespace ClashHorizon.Core
             v.flashFx = h.fx;
             Emit(EvType.Hit, hitPos, attacker != null ? attacker.id : -1, v.id, kb, dir, h.fx);
             events[events.Count - 1].impact = h.impact;
+            events[events.Count - 1].crit = crit;
         }
 
         // Damage credit for projectiles and explosions (no attacker in ApplyHit).
