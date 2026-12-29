@@ -21,9 +21,15 @@ if GAUNT: VAR = 'hit' + VAR[1]
 CRIT, TRAIL = VAR == 'crit', VAR.startswith('trail')
 VIO, LAV, DEEP = (.17, .010, .95), (.60, .34, 1.0), (.030, .0, .13)
 GOLD, PINK = (1.0, .40, .03), (1.0, .22, .85)
-NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9)[VAR]
+# the other fist trails: the path of the fist, px from his feet (clips.py); how far it is at each picture; how wide (1 = bare fist)
+WAYS = dict(
+    trail_g1=([(-20, 76), (26, 87), (62, 93), (98, 94)], (.62, 1, 1, 1, 1), 2.0),
+    trail_g2=([(22, 78), (59, 60), (88, 82), (112, 97)], (.55, 1, 1, 1, 1), 2.0),
+    trail_g3=([(-32, 58), (-6, 40), (40, 54), (68, 90), (70, 126), (60, 154)], (.22, .5, .85, 1, 1, 1, 1, 1), 1.7),
+)
+NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9, **{k: len(v[1]) for k, v in WAYS.items()})[VAR]
 W, H, OX, OZ = dict(hit1=(360, 340, 0, 0), hit2=(560, 380, -.35, 0), hit3=(620, 620, 0, -.20), crit=(720, 680, 0, 0),
-                    trail1=(420, 300, -.3, -.55), trail2=(420, 300, -.3, -.55), trail3=(420, 360, -.3, -.70))[VAR]
+                    trail1=(420, 300, -.3, -.55), trail2=(420, 300, -.3, -.55), trail3=(420, 360, -.3, -.70), **{k: (640, 640, -.2, -.5) for k in WAYS})[VAR]
 if GAUNT: W, H, NF = dict(g1=(480, 460, 12), g2=(700, 480, 14), g3=(720, 680, 17))[NAME]
 kit.stage(W, H, OX, OZ)
 SEED = dict(hit1=4, hit2=17, hit3=8, crit=23).get(VAR, 1)
@@ -131,7 +137,7 @@ def show():
 # ------------------------------------------------------------------ the hits
 glow = disc('glow', VIO, 1.5)
 rng = random.Random(SEED)
-S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1) * (1.24 if GAUNT else 1)
+S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1) * dict(g1=1.02, g2=1.12, g3=1.22).get(NAME, 1)
 FLOOR = -.775                                  # hit3: how far the floor is under the fist
 AIM = dict(hit1=0, hit2=0, hit3=1.25, crit=.1).get(VAR, 0)
 WIDE = dict(hit1=1.0, hit2=.40, hit3=.60, crit=1.7).get(VAR, 1)
@@ -146,7 +152,7 @@ BOLTS = dict(
     hit2=[(.03, 1.05, .040, 0, 5), (.26, .80, .022, 1, 6), (-.24, .86, .024, 1, 5), (2.75, .40, .016, 0, 3), (-2.6, .38, .014, 1, 4), (1.5, .36, .013, 1, 3)],
     hit3=[(1.95, .62, .022, 1, 6), (.75, .66, .024, 1, 6), (.12, .50, .016, 1, 4), (-.35, .40, .014, 1, 4), (2.9, .46, .015, 1, 4)],
     crit=[(.05, 1.25, .046, 0, 7), (.40, 1.05, .030, 1, 7), (-.62, .80, .026, 1, 5), (1.30, .95, .026, 1, 6), (1.72, .55, .016, 2, 4), (2.70, .85, .022, 1, 5), (-2.75, .60, .020, 2, 6), (-1.15, .90, .024, 2, 7), (-.30, .70, .018, 2, 4)]).get(VAR, [])
-if GAUNT: BOLTS = [(a, L * 1.15, w * 1.12, t0, t1 + 1) for a, L, w, t0, t1 in BOLTS]
+if GAUNT: BOLTS = [(a, L * dict(g1=.95, g2=1.05, g3=1.12)[NAME], w * 1.12, t0, t1 + 1) for a, L, w, t0, t1 in BOLTS]
 # the shock of a gauntlet: a few broken arcs that open from the hit (angle, how wide, first radius, speed)
 ARCS = dict(g1=[(.1, .9, .34, .075), (2.6, .5, .30, .05)], g2=[(.0, .8, .40, .13), (.05, .5, .62, .15), (-2.7, .5, .34, .05)],
             g3=[(1.35, .8, .42, .12), (1.9, .4, .66, .10), (-.2, .5, .40, .06), (-2.9, .5, .40, .06)]).get(NAME, [])
@@ -227,14 +233,15 @@ HEAD = {'trail1': (.62, 1, 1, 1, 1), 'trail2': (.5, 1, 1, 1, 1), 'trail3': (.22,
 
 
 def trail(t):
-    p = spline(FIST[VAR]); n = len(p)
-    rise = VAR == 'trail3'
+    fist, head, wide = WAYS.get(VAR) or (FIST[VAR], HEAD[VAR], 1)
+    p = spline(fist); n = len(p)
+    rise = NF > 6
     late = max(0, t - (2 if rise else 1)) / (NF - (2 if rise else 1))
-    i1, i0 = int(HEAD[VAR][t] * (n - 1)) + 1, int(late ** .8 * (n - 6))
+    i1, i0 = int(head[t] * (n - 1)) + 1, int(late ** .8 * (n - 6))
     q = p[i0:i1]
     if len(q) < 4: return
     u = np.linspace(0, 1, len(q))
-    w = min(1, len(q) / 26) * (.034 if rise else .024) * (1 - .7 * late) * u ** .8 * np.clip((1.02 - u) * 3.2, 0, 1)
+    w = min(1, len(q) / 26) * (.034 if rise else .024) * wide * (1 - .7 * late) * u ** .8 * np.clip((1.02 - u) * 3.2, 0, 1)
     rimmed(q[::3], list(w[::3]), 3 if late < .35 else 2 if late < .65 else 1, k=.9)
     r = random.Random(t // 2 + 5)
     for j in range(4 if rise else 2):                            # small arcs jump off the path
