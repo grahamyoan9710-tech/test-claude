@@ -357,7 +357,6 @@ namespace ClashHorizon.Game
             Render.LightBackdrop(m, cam);
             Render.DrawPlatforms(m);
             Render.LightArena(m, cam);  // the effects' light on the platforms, the shadows
-            var back = Render.BeforeFighters(m);
             Render.DrawOrb(m, time);
             aura.DrawDim();
             fx.DrawBack();
@@ -384,7 +383,6 @@ namespace ClashHorizon.Game
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
             drops.DrawFront(m);
-            Render.DrawReflections(m, cam, back, time);
             if (debug)  // F1: the blast zone, the platforms and the ledges
             {
                 var b = m.Stage().blast;

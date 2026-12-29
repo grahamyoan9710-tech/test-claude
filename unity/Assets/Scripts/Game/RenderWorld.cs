@@ -146,38 +146,6 @@ namespace ClashHorizon.Game
             }
         }
 
-        // render_light.cpp arena (its last step) and reflections, without RTX: each glossy floor mirrors the sky behind it
-        // (`back`: the frame before the fighters) and, by its walk line, what stands on it (the frame now), screen-blended.
-        public static RenderTexture BeforeFighters(Match m)
-        {
-            if (!Settings.Current.reflections) return null;
-            foreach (var p in m.platforms)
-                if (StageArt.FloorOf(p, m.Stage().theme, out var fl) && fl.gloss > 0.0f) return Rl.CopyFrame();
-            return null;
-        }
-
-        static Material mirror;
-        public static void DrawReflections(Match m, Rl.Camera2D cam, RenderTexture back, float time)
-        {
-            if (back == null) return;
-            var now = Rl.CopyFrame();
-            if (mirror == null) mirror = new Material(Resources.Load<Shader>("Mirror"));
-            mirror.SetTexture("_Now", now);
-            mirror.SetTexture("_Back", back);
-            mirror.SetVector("_Cam", new Vector4(cam.zoom, cam.target.x, cam.target.y, 0.0f));
-            mirror.SetVector("_Size", new Vector4(cam.offset.x, cam.offset.y, Rl.kScreenW, Rl.kScreenH));
-            foreach (var p in m.platforms)
-            {
-                if (!StageArt.FloorOf(p, m.Stage().theme, out var fl) || fl.gloss <= 0.0f) continue;
-                mirror.SetVector("_Floor", new Vector4(fl.back, fl.walk, fl.front, fl.gloss));
-                mirror.SetVector("_Ends", new Vector4(fl.leftBack, fl.rightBack, fl.leftFront, fl.rightFront));
-                mirror.SetVector("_Rain", new Vector4(fl.rain ? 1.2f : 0.0f, time, 0.0f, 0.0f));
-                Rl.DrawRectWith(mirror, p.rect.x + 2.0f, fl.back, p.rect.x + p.rect.w - 2.0f, fl.front);
-            }
-            RenderTexture.ReleaseTemporary(now);
-            RenderTexture.ReleaseTemporary(back);
-        }
-
         static readonly Color32 kOrbCyan = new Color32(111, 227, 255, 255), kOrbPale = new Color32(200, 245, 255, 255);
 
         // The Éclipse's cage: a truncated icosahedron's 90 edges on the unit sphere.
