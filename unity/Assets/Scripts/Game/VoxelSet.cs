@@ -85,7 +85,7 @@ namespace ClashHorizon.Game
             s.mesh.SetVertexBufferData(vb, 0, 0, n, 0, keep);
             s.mesh.SetIndexBufferParams(tri.Length, IndexFormat.UInt32);
             s.mesh.SetIndexBufferData(tri, 0, 0, tri.Length, keep);
-            s.mesh.SetSubMesh(0, new SubMeshDescriptor(0, tri.Length), keep);
+            s.mesh.SetSubMesh(0, new SubMeshDescriptor(0, tri.Length) { vertexCount = n }, keep);  // its vertex range: some APIs draw none without it
             s.mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2.0f);  // snorm space; drawn unculled by DrawMeshNow anyway
             s.mesh.UploadMeshData(true);
             s.unit = bu * 32767.0f;
@@ -127,7 +127,7 @@ namespace ClashHorizon.Game
             return new Vector2((c.x / c.w + 1) * 0.5f * Rl.kScreenW, (1 - c.y / c.w) * 0.5f * Rl.kScreenH);
         }
 
-        public static int VertexCount(StageTheme t) => Load(t)?.mesh.vertexCount ?? 0;
+        public static int VertexCount(StageTheme t) => Load(t)?.mesh.GetSubMesh(0).vertexCount ?? 0;  // what it draws, not just holds
 
         // The effects drawn the frame before light the cubes in 3D, as RenderWorld.LightArena lights the painted floors
         // (at "Haute" quality): pools in their colour, and a soft sheen on the floors in front of them, never a mirror image.
