@@ -19,13 +19,14 @@ namespace ClashHorizon.Game
         }
         static readonly Arena[] kArenas =  // by StageTheme
         {
-            new Arena { key = "lunaire", solidTop = 26, thinTop = 0, smallTop = 0, edge = 9, floorBack = 3, floorFront = 48, insetBack = 30, insetFront = 4, light = 0.9f },
+            new Arena { key = "lunaire", solidTop = 26, thinTop = 10, smallTop = 26, edge = 9, floorBack = 3, floorFront = 48, insetBack = 30, insetFront = 4, light = 0.9f },
             new Arena { key = "givre", solidTop = 18, thinTop = 12, smallTop = 0, edge = 72, floorBack = 10, floorFront = 31, insetBack = 76, insetFront = 62, light = 0.6f },
             new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12, floorBack = 4, floorFront = 26, light = 1.0f },
             new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, insetBack = 142, insetFront = 108, light = 1.6f },
             new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, insetBack = 72, insetFront = 4, light = 0.5f },
         };
         public static float LightGain(StageTheme t) => kArenas[(int)t].light;
+        public static string Key(StageTheme t) => kArenas[(int)t].key;
         static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
 
         public struct Placed { public string name; public float top, l, k, w, h; public bool small; }
@@ -52,7 +53,6 @@ namespace ClashHorizon.Game
         {
             Arena a = kArenas[(int)theme];
             o = default;
-            if (VoxelSet.Has(theme)) return false;  // drawn in 3D by VoxelSet
             o.small = p.solid && p.rect.w < 300.0f && PictureSize(PictureName(a, "small"), out o.w, out o.h);
             o.name = PictureName(a, o.small ? "small" : p.solid ? "solid" : "thin");
             o.top = o.small ? a.smallTop : p.solid ? a.solidTop : a.thinTop;
@@ -88,8 +88,8 @@ namespace ClashHorizon.Game
             return true;
         }
 
-        // The sky covers the screen and 40 px more each side, so the parallax never shows its edge. In the menus a block
-        // map shows its render (its sky alone is empty: the set is 3D).
+        // The sky covers the screen and 40 px more each side, so the parallax never shows its edge. In the menus an arena
+        // shows its thumb picture when it has one.
         public static void DrawBackground(StageTheme theme, float skyX, float skyY, bool menu = false)
         {
             string name = PictureName(kArenas[(int)theme], menu && Picture(PictureName(kArenas[(int)theme], "thumb")) != null ? "thumb" : "bg");
@@ -103,7 +103,7 @@ namespace ClashHorizon.Game
         // A card's picture: the middle of the sky, cropped to cover it.
         public static void DrawThumb(StageTheme theme, UnityEngine.Rect r)
         {
-            string name = PictureName(kArenas[(int)theme], "thumb");  // a block map's sky alone is empty: its render instead
+            string name = PictureName(kArenas[(int)theme], "thumb");
             if (Picture(name) == null) name = PictureName(kArenas[(int)theme], "bg");
             if (!PictureSize(name, out float w, out float h)) return;
             float k = Maxf(r.width / w, r.height / h), sw = r.width / k, sh = r.height / k;

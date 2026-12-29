@@ -28,7 +28,31 @@ namespace ClashHorizon.Tests
             Assert.IsTrue(c.small);
             Assert.AreEqual(10.0f, c.top);
 
-            Assert.IsFalse(StageArt.Place(thin, StageTheme.Lunar, out _));  // the moon arena paints no thin platform
+            Assert.IsTrue(StageArt.Place(thin, StageTheme.Lunar, out var lt));  // the moon arena's high ledges
+            Assert.AreEqual("arena_lunaire_thin", lt.name);
+            var cliff = new Platform { rect = new Rect { x = 805, y = -260, w = 255, h = 440 }, solid = true };
+            Assert.IsTrue(StageArt.Place(cliff, StageTheme.Lunar, out var lc));  // its side cliffs
+            Assert.IsTrue(lc.small);
+        }
+
+        // The layered arenas (tools/maps2d) find their layers, and every layer has the sky's size or they would not line up.
+        [Test]
+        public void LayeredArenas_HaveTheirLayers()
+        {
+            Assert.IsTrue(ArenaLayers.Has(StageTheme.Kurenai));
+            Assert.IsTrue(ArenaLayers.Has(StageTheme.Lunar));
+            Assert.IsFalse(ArenaLayers.Has(StageTheme.Frost));
+            foreach (var key in new[] { "kurenai", "lunaire" })
+            {
+                var sky = StageArt.Picture("arena_" + key + "_sky");
+                foreach (var part in key == "kurenai" ? new[] { "far", "near" } : new[] { "mid", "nearl", "nearr" })
+                {
+                    var p = StageArt.Picture("arena_" + key + "_" + part);
+                    Assert.IsNotNull(p, part);
+                    Assert.AreEqual(sky.width, p.width, part);
+                    Assert.AreEqual(sky.height, p.height, part);
+                }
+            }
         }
     }
 }
