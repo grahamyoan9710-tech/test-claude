@@ -6,11 +6,22 @@ using NUnit.Framework;
 using ClashHorizon.Core;
 using ClashHorizon.Game;
 using Unity.Networking.Transport;
+using UnityEngine.InputSystem;
 
 namespace ClashHorizon.Tests
 {
     public class OnlineTests
     {
+        // A friend's code is typed key by key, without the desktop's text input: a digit needs no Shift, the other keys give nothing.
+        [Test]
+        public void EachKeyGivesItsSign()
+        {
+            Assert.AreEqual("6789", Controls.SignOf(Key.Digit6) + Controls.SignOf(Key.Digit7) + Controls.SignOf(Key.Digit8) + Controls.SignOf(Key.Digit9));
+            Assert.AreEqual("069", Controls.SignOf(Key.Digit0) + Controls.SignOf(Key.Numpad6) + Controls.SignOf(Key.Numpad9));
+            Assert.AreEqual("B", Controls.SignOf(Key.B).ToUpperInvariant());
+            Assert.AreEqual("", Controls.SignOf(Key.Enter) + Controls.SignOf(Key.Backspace) + Controls.SignOf(Key.NumpadMinus) + Controls.SignOf(Key.UpArrow));
+        }
+
         // Two ends of a bad network: each packet takes `min` to `max` updates (so some arrive swapped), some never arrive.
         sealed class BadNet
         {

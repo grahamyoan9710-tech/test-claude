@@ -168,15 +168,23 @@ namespace ClashHorizon.Game
             return nav;
         }
 
-        // The text typed since the last call, in the keyboard's own layout.
-        static Keyboard heard;
-        static string text = "";
+        // The signs of the keys pressed this frame. Not onTextInput: on Linux it goes through the desktop's input method, and may never come.
         public static string TakeTyped()
         {
-            if (Keyboard.current != null && Keyboard.current != heard) (heard = Keyboard.current).onTextInput += c => { if (text.Length < 32) text += c; };
-            string t = text;
-            text = "";
+            string t = "";
+            if (Keyboard.current != null)
+                foreach (var k in Keyboard.current.allKeys)
+                    if (k != null && k.wasPressedThisFrame) t += SignOf(k.keyCode);
             return t;
+        }
+
+        // a digit's key gives its digit without Shift too (French keyboards); the others give the layout's own letter
+        public static string SignOf(Key k)
+        {
+            if (k >= Key.Digit1 && k <= Key.Digit0) return ((k - Key.Digit1 + 1) % 10).ToString();
+            if (k >= Key.Numpad0 && k <= Key.Numpad9) return (k - Key.Numpad0).ToString();
+            string n = KeyName(k);
+            return n.Length == 1 ? n : "";
         }
 
         // pad i's stick (with some hysteresis) or d-pad into dir, A / B / Start into nav
