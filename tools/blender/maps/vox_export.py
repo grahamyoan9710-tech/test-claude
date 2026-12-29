@@ -2,8 +2,8 @@
 # and the camera/look constants. Lighting is baked here (sky, moon suns with one cast shadow, lanterns, corner shade), so
 # the game only adds the cube edge highlight, glow, tone and fog (VoxelSet.shader). The cloud layers and previews are
 # drawn by vox_view.js (the same shading in WebGL, headless Chromium); the sky picture is painted here.
-# Run: python3 -I vox_export.py <work_dir> <unity_dir> <sky_png>
-import sys, os, json, math, struct, gzip, subprocess
+# Run: python3 -I vox_export.py <map> <work_dir> <unity_dir> <sky_png>   (map: lunaire, or X for the set in vox_X.py)
+import sys, os, json, math, struct, gzip, subprocess, importlib
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -11,12 +11,26 @@ import voxset
 
 DIST, TILT, LENS, OVER = 19.5, math.radians(7.0), 35.0, 2.0   # the reference camera, cloud overscan
 D, H_EYE = DIST * math.cos(TILT), DIST * math.sin(TILT)
-WORLD = ("#4a2a78", 0.9)
-SUNS = (((-0.45, 0.35, -0.82), "#ece0ff", 4.0, True), ((-0.3, -0.75, -0.55), "#a8b0ff", 2.5, False),
-        ((0.1, 0.3, 0.95), "#d070c8", 1.5, False))   # travel direction, colour, strength, casts a shadow
 GI = 1.6   # the sky light also stands in for bounces
-LOOK = {"expo": 1.25, "fogk": 140.0, "d0": 30.0, "fog": "#8a6ad0", "edge": 0.32}
-SKY = {"top": "#0c1248", "mid": "#33207a", "horizon": "#b070c0", "below": "#241052", "moon": "#f4e4ff", "halo": "#c8a0ff"}
+# Per map: world = sky light (colour, strength); suns = (travel direction, colour, strength, casts a shadow); look = the
+# game's tone and fog (meta.json); sky = the painted sky: gradient, stars, moon (x, y above the horizon and radius in
+# picture widths), aurora ribbons, a glow low on the horizon.
+MAPS = {
+    "lunaire": dict(world=("#4a2a78", 0.9),
+                    suns=(((-0.45, 0.35, -0.82), "#ece0ff", 4.0, True), ((-0.3, -0.75, -0.55), "#a8b0ff", 2.5, False),
+                          ((0.1, 0.3, 0.95), "#d070c8", 1.5, False)),
+                    look={"expo": 1.25, "fogk": 140.0, "d0": 30.0, "fog": "#8a6ad0", "edge": 0.32},
+                    sky={"top": "#0c1248", "mid": "#33207a", "horizon": "#b070c0", "below": "#241052", "stars": 420,
+                         "moon": ((0.68, 0.035, 0.095), "#f4e4ff", "#c8a0ff")}),
+    "givre": dict(world=("#4a5090", 0.9),
+                  suns=(((0.75, 0.45, -0.5), "#ffd6c4", 3.2, True), ((-0.3, -0.6, -0.75), "#98b0ff", 2.6, False),
+                        ((0.1, 0.3, 0.95), "#c0c8ff", 1.2, False)),
+                  look={"expo": 1.12, "fogk": 100.0, "d0": 26.0, "fog": "#9a96cc", "edge": 0.32},
+                  sky={"top": "#121848", "mid": "#363a88", "horizon": "#f0a08c", "below": "#3a3266", "stars": 260,
+                       "glow": (0.18, "#ffb48c", 0.55),
+                       "aurora": ((0.02, 0.58, 0.075, 0.018, 0.035, ("#5af0d8", "#8a7aff"), 0.8),
+                                  (0.26, 0.84, 0.115, 0.015, 0.03, ("#7ad0ff", "#d080ff"), 0.5))}),
+}
 LAYER_W = {"clouds_near": 4096, "clouds_mid": 4096, "clouds_far": 2048, "clouds_horizon": 2048}
 
 
@@ -38,13 +52,13 @@ def shadowed(P, L, grids):
     return hit
 
 
-def bake(grp, lights, casters):
+def bake(grp, lights, casters, cfg):
     """Vertices (4F, 3), linear light per vertex (4F, 3), colour (F, 3) and glow (F,) for one group."""
     V, N, ao, col, glow = voxset.faces(grp)
     N4 = np.repeat(N, 4, 0)
-    Lt = lin(WORLD[0]) * WORLD[1] * GI * ao[:, None]
+    Lt = lin(cfg["world"][0]) * cfg["world"][1] * GI * ao[:, None]
     cen = V.reshape(-1, 4, 3).mean(1) + N * 0.01
-    for d, c, s, casts in SUNS:
+    for d, c, s, casts in cfg["suns"]:
         to = -np.array(d) / np.linalg.norm(d)
         k = np.clip(N @ to, 0, None)
         if casts and casters:
@@ -86,31 +100,51 @@ def corners(y):
     return [[-hw, y, cz - hh], [hw, y, cz - hh], [hw, y, cz + hh], [-hw, y, cz + hh]]
 
 
-def sky(path, W=1920, H=1080):
-    """Smooth painted sky: deep blue to violet to a pink horizon, a long fall to the dark below it, the moon, stars."""
+def sky(path, S, W=1920, H=1080):
+    """Smooth painted sky: top to mid to the horizon colour, a long fall to the dark below it; stars, a moon, aurora."""
     hy = H * (0.5 - math.tan(TILT) * LENS / 36 * 16 / 9)   # the reference camera's horizon row
     y = np.arange(H, dtype=np.float64)[:, None, None]
-    c = {k: np.array([int(v[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for k, v in SKY.items()}
+    hx = lambda v: np.array([int(v[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    c = {k: hx(S[k]) for k in ("top", "mid", "horizon", "below")}
     t1 = np.clip(y / (hy * 0.55), 0, 1); t2 = np.clip((y - hy * 0.55) / (hy * 0.45), 0, 1)
     t3 = np.clip((y - hy) / (H - hy), 0, 1) ** 0.7
     img = np.where(y < hy * 0.55, c["top"] * (1 - t1) + c["mid"] * t1,
                    np.where(y < hy, c["mid"] * (1 - t2 ** 1.6) + c["horizon"] * t2 ** 1.6, c["horizon"] * (1 - t3) + c["below"] * t3))
     img = np.broadcast_to(img, (H, W, 3)).copy()
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
+    if "glow" in S:  # a warm glow low on the horizon (a set sun): (x in widths, colour, strength)
+        gx, gc, gk = S["glow"]
+        g = np.exp(-((xx - gx * W) / (0.45 * W)) ** 2 - ((yy - hy) / (0.22 * H)) ** 2) * gk
+        img = img * (1 - g[..., None]) + hx(gc) * g[..., None]
+    for k, (x0, x1, yc, amp, wid, cols, a) in enumerate(S.get("aurora", ())):
+        # a ribbon from x0 to x1 (widths), waving around row yc (widths above the horizon): bright lower edge, soft
+        # curtain rising from it, fading at both ends
+        u = np.clip((xx - x0 * W) / ((x1 - x0) * W), 0, 1)
+        mid_ = hy - yc * W + amp * W * (np.sin(u * 5.0 + k) * 0.6 + np.sin(u * 11.0 + 2 * k) * 0.25)
+        up = mid_ - yy                                                    # rows above the lower edge
+        ends = np.sin(u * math.pi) ** 1.5 * ((xx > x0 * W) & (xx < x1 * W))
+        curtain = np.where(up >= 0, np.exp(-up / (wid * W)), np.exp(up / (0.004 * W)))
+        rays = 0.75 + 0.25 * np.sin(xx / W * 260 + k * 7) * np.sin(xx / W * 97)
+        m = np.clip(curtain * ends * rays * a, 0, 1)[..., None]
+        t = np.clip(up / (wid * W * 2.5), 0, 1)[..., None]                # colour: lower edge -> top of the curtain
+        col = hx(cols[0]) * (1 - t) + hx(cols[1]) * t
+        img = img + m * col * (1 - img) * 1.4
     rng = np.random.default_rng(7)
-    for _ in range(420):  # stars: small, a few brighter, none below the horizon
+    for _ in range(S.get("stars", 0)):  # stars: small, a few brighter, none below the horizon
         sx, sy, a = rng.uniform(0, W), rng.uniform(0, hy * 0.92), rng.uniform(0.25, 0.9) ** 2
         r = 0.7 if a < 0.5 else 1.1
         m = np.exp(-((xx[int(sy) - 3:int(sy) + 4, int(sx) - 3:int(sx) + 4] - sx) ** 2 +
                      (yy[int(sy) - 3:int(sy) + 4, int(sx) - 3:int(sx) + 4] - sy) ** 2) / (2 * r * r)) * a
         if m.shape == (7, 7):
             img[int(sy) - 3:int(sy) + 4, int(sx) - 3:int(sx) + 4] += m[..., None] * (1 - img[int(sy) - 3:int(sy) + 4, int(sx) - 3:int(sx) + 4])
-    mx, my, mr = 0.68 * W, hy - 0.035 * W, 0.095 * W
-    dd = np.hypot(xx - mx, yy - my)
-    halo = np.clip(1 - (dd - mr) / (mr * 2.2), 0, 1) ** 2.2 * 0.55
-    img = img * (1 - halo[..., None]) + c["halo"] * halo[..., None]
-    disc = np.clip(mr - dd + 0.5, 0, 1)[..., None]   # an antialiased rim
-    img = img * (1 - disc) + c["moon"] * disc   # a plain disc: its soft seas read as smudges
+    if "moon" in S:
+        (mx, my, mr), mc, hc = S["moon"]
+        mx, my, mr = mx * W, hy - my * W, mr * W
+        dd = np.hypot(xx - mx, yy - my)
+        halo = np.clip(1 - (dd - mr) / (mr * 2.2), 0, 1) ** 2.2 * 0.55
+        img = img * (1 - halo[..., None]) + hx(hc) * halo[..., None]
+        disc = np.clip(mr - dd + 0.5, 0, 1)[..., None]   # an antialiased rim
+        img = img * (1 - disc) + hx(mc) * disc   # a plain disc: its soft seas read as smudges
     Image.fromarray(np.round(np.clip(img, 0, 1) * 255).astype(np.uint8)).save(path)
 
 
@@ -156,15 +190,16 @@ def trim(png, L, pad=4):
     L["corners"] = [x(u0), y, z(vb), x(u1), y, z(vb), x(u1), y, z(vt), x(u0), y, z(vt)]
 
 
-def main(wdir, udir, sky_png):
+def main(name, wdir, udir, sky_png):
+    cfg = MAPS[name]
     os.makedirs(wdir, exist_ok=True); os.makedirs(udir, exist_ok=True)
-    groups = voxset.build_lunaire()
+    groups = voxset.build_lunaire() if name == "lunaire" else importlib.import_module("vox_" + name).build()
     lights = groups.pop("lights")
     casters = [groups[k] for k in ("stage", "near")]
     parts, layers = [], []
     for name, g in groups.items():
         cloud = name.startswith("clouds")
-        part = bake(g, lights, [] if cloud else casters if name in ("stage", "near") else [])
+        part = bake(g, lights, [] if cloud else casters if name in ("stage", "near") else [], cfg)
         print(name, len(part[2]), "faces")
         if not cloud:
             parts.append(part)
@@ -173,7 +208,7 @@ def main(wdir, udir, sky_png):
         y = float(np.median(np.argwhere(g["c"] > 0)[:, 1]) * g["b"] + g["lo"][1])
         layers.append({"file": name, "corners": sum(corners(y), []), "w": LAYER_W[name]})
     n = write_mesh(f"{udir}/mesh.bytes", parts)
-    meta = dict(LOOK, dist=D, eye=H_EYE, lens=LENS, layers=layers, faces=n)
+    meta = dict(cfg["look"], dist=D, eye=H_EYE, lens=LENS, layers=layers, faces=n)
     json.dump(meta, open(f"{udir}/meta.json", "w"), indent=1)
     here = os.path.dirname(os.path.abspath(__file__))
     for L in layers:   # each cloud layer drawn alone from the reference eye, onto its quad
@@ -184,9 +219,9 @@ def main(wdir, udir, sky_png):
         trim(f"{udir}/{L['file']}.png", L)
         os.replace(f"{udir}/{L['file']}.png", f"{udir}/{L['file']}.bytes")   # PNG bytes: the game decodes them
     json.dump(meta, open(f"{udir}/meta.json", "w"), indent=1)   # with the trimmed corners
-    sky(sky_png)
+    sky(sky_png, cfg["sky"])
     print("ok", n, "faces,", os.path.getsize(f"{udir}/mesh.bytes") // 1024, "KB mesh")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

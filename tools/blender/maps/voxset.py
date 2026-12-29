@@ -13,7 +13,7 @@ U = 0.12        # layout unit of the near pieces (the first sets' block): two cu
 
 # type: (pattern, base colour per shade dark -> light, glow strength). Colours: Abime Lunaire's purples, pushed brighter and
 # more saturated like Minecraft Dungeons, with its accents: lacquer red, warm lanterns, glowing runes and crystals.
-TYPES = {
+LUNAIRE = {
     "tile":    ("tile",   ["#9c84c8", "#ae96d8", "#c0aae6"], 0),
     "inlay":   ("inlay",  ["#c858d0", "#e070e4"], 1.4),
     "brick":   ("brick",  ["#55427a", "#634e8a", "#725c9a"], 0),
@@ -36,13 +36,25 @@ TYPES = {
     "gold":    ("trim",   ["#d8a040"], 0.4),
     "cloud":   ("cloud",  ["#262c7c", "#30308e", "#3e349e", "#5038aa", "#6a3eb4", "#8646bc", "#a452c2", "#c264c8",
                            "#dc7ccc", "#ef9ed4", "#fbc6e0"], 0.2),   # indigo undersides to pink moonlit tops
+    "_rune": "#ff78e6", "_flower": "#f0a0e0", "_bud": "#ff8ee6",   # accent cubes (runes, flowers, buds)
 }
-MATS, IDX, GLOW = [("air", 0)], {}, [0.0]
-for _n, (_p, _cols, _g) in TYPES.items():
-    IDX[_n] = np.arange(len(MATS), len(MATS) + len(_cols))
-    MATS += [(_n, s) for s in range(len(_cols))]
-    GLOW += [_g] * len(_cols)
-assert len(MATS) < 255
+
+
+def use(types):
+    """Makes types (name: (pattern, shades dark -> light, glow), plus the "_rune", "_flower" and "_bud" accent colours) the
+    palette that faces() and pick() use: each map has its own."""
+    global TYPES, MATS, IDX, GLOW, COL, PAT, ACC
+    TYPES = {k: v for k, v in types.items() if not k.startswith("_")}
+    ACC = {k[1:]: _hx(v) for k, v in types.items() if k.startswith("_")}
+    MATS, IDX, GLOW = [("air", 0)], {}, [0.0]
+    for _n, (_p, _cols, _g) in TYPES.items():
+        IDX[_n] = np.arange(len(MATS), len(MATS) + len(_cols))
+        MATS += [(_n, s) for s in range(len(_cols))]
+        GLOW += [_g] * len(_cols)
+    assert len(MATS) < 255
+    COL = np.array([np.zeros(3)] + [_hx(TYPES[n][1][sh]) for n, sh in MATS[1:]])
+    PAT = np.array([""] + [TYPES[n][0] for n, _ in MATS[1:]])
+    GLOW = np.array(GLOW)
 
 
 # ------------------------------------------------------------------ noise (deterministic, numpy only)
@@ -97,9 +109,7 @@ def _hx(s):
     return np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], np.float64) / 255
 
 
-COL = np.array([np.zeros(3)] + [_hx(TYPES[n][1][sh]) for n, sh in MATS[1:]])
-PAT = np.array([""] + [TYPES[n][0] for n, _ in MATS[1:]])
-GLOW = np.array(GLOW)
+use(LUNAIRE)
 
 
 def cube_colours(mat, gi, n):
@@ -120,11 +130,11 @@ def cube_colours(mat, gi, n):
     f = np.where(np.isin(pat, ("roof", "plank")), f * np.where(k % 2 == 0, 0.78, 1.0), f)
     f = np.where(pat == "crystal", f * np.where((i + j + k) % 3 == 0, 1.25, 0.92), f)
     rune = (pat == "rune") & side & (_hash(h // 2, k // 2, h % 2 + 2 * (k % 2), 11) < 0.55)
-    col[rune] = _hx("#ff78e6"); glow[rune] = 0.4
+    col[rune] = ACC["rune"]; glow[rune] = 0.4
     flower = (pat == "moss") & (n[2] > 0) & (_hash(i, j, k, 13) < 0.04)
-    col[flower] = _hx("#f0a0e0")
+    col[flower] = ACC["flower"]
     bud = (pat == "vine") & (_hash(i, j, k, 17) < 0.08)
-    col[bud] = _hx("#ff8ee6"); glow[bud] = 0.33
+    col[bud] = ACC["bud"]; glow[bud] = 0.33
     glow = np.maximum(glow, np.select([pat == "inlay", pat == "crystal", pat == "paper", pat == "lamp"],
                                       [GLOW[mat] * 0.25, GLOW[mat] * 0.35, GLOW[mat] * 0.42, GLOW[mat] * 0.42], 0.0))
     return np.clip(col * f[:, None], 0, 1), glow
@@ -564,6 +574,7 @@ def debris(g, rnd, n, xr, yr, zr, rmax, seed):
 def build_lunaire():
     """Abime Lunaire: main stage Solid(-520, 520, 0, 70), ledges Thin(-400, -170, -170, 36) and Thin(170, 400, -170, 36),
     side cliffs Cliff(-1060, -805, -260, 440) and Cliff(805, 1060, -260, 440) whose walls face the stage."""
+    use(LUNAIRE)
     LIGHTS.clear()
     st = Grid(B, (-6.6, -2.2, -6.0), (6.6, 2.6, 1.2))
     near = Grid(B, (-15.0, -2.6, -9.0), (15.0, 10.0, 13.0))
@@ -635,8 +646,12 @@ def build_lunaire():
         cloud(chor, x, rnd.uniform(112, 168), rnd.uniform(-8, -2), rnd.uniform(18, 36), rnd.uniform(3.5, 6.0) + 5 * moon,
               1000 + i, n=12, lit=0.1 + 0.25 * moon)
 
-    groups = {"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor,
-              "clouds_near": cnear, "clouds_mid": cmid, "clouds_far": cfar, "clouds_horizon": chor}
+    return finish({"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor,
+                   "clouds_near": cnear, "clouds_mid": cmid, "clouds_far": cfar, "clouds_horizon": chor})
+
+
+def finish(groups):
+    """The non-empty groups (none may touch its bounds) and the lights, as vox_export takes them."""
     groups = {k: gr for k, gr in groups.items() if gr.c.any()}
     for k, gr in groups.items():
         assert not gr.cut(), f"{k}: {gr.cut()} blocks touch the grid bounds"
