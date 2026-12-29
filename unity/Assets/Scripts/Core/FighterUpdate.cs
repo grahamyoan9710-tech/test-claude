@@ -104,6 +104,19 @@ namespace ClashHorizon.Core
             if (s != FState.Hitstun) f.tumble = false;
         }
 
+        // An attack turns to the nearest foe, so it never hits thin air with a foe right behind (the owner, 29/12). A
+        // direction held away from that foe still counts. Left alone: moves that hit behind or follow a grab or a
+        // ledge, and the up special in the air, a way back to the stage.
+        void FaceNearestFoe(Fighter f, int id)
+        {
+            if (oldGame || id == BAir || (id >= Pummel && id <= GetupAttack) || (id == USpecial && !f.grounded)) return;
+            int o = NearestOpponent(f);
+            if (o < 0 || fighters[o].pos.x == f.pos.x) return;
+            int side = fighters[o].pos.x > f.pos.x ? 1 : -1;
+            if (f.@in.stick.x * side < -0.3f || f.@in.cstick.x * side < -0.3f) return;
+            f.facing = side;
+        }
+
         public void StartMove(Fighter f, int id)
         {
             WeaponDef w = f.WeaponDef();
@@ -140,6 +153,7 @@ namespace ClashHorizon.Core
                     f.moveCooldown[id] = m.cooldown;
                 }
             }
+            FaceNearestFoe(f, id);
             f.state = FState.Attack;
             f.stateFrame = 0;
             f.attackBuffer = 0;
