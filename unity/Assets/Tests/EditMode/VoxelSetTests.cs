@@ -25,17 +25,12 @@ namespace ClashHorizon.Tests
             Assert.Less(back.y, Rl.GetWorldToScreen2D(Vector2.zero, cam).y);
         }
 
-        // The pixel-art sets are all pictures (vox_export bakes them): the floor's on the fight plane, the rest behind.
         [Test]
-        public void PixelArtMaps_AreSets()
+        public void Lunaire_IsA3DSet()
         {
-            foreach (var t in new[] { StageTheme.Lunar, StageTheme.Kurenai })
-            {
-                Assert.IsTrue(VoxelSet.Has(t), $"{t}: a set in Resources/Stages");
-                Assert.Greater(VoxelSet.PictureCount(t), 4, $"{t}: its pictures");
-                var floor = new Platform { rect = new ClashHorizon.Core.Rect(-300, 0, 600, 60), solid = true };
-                Assert.IsFalse(StageArt.Place(floor, t, out _), $"{t}: no painted picture over the set");
-            }
+            Assert.Greater(VoxelSet.VertexCount(StageTheme.Lunar), 100000);
+            var plateau = new Platform { rect = new ClashHorizon.Core.Rect(-520, 0, 1040, 70), solid = true };
+            Assert.IsFalse(StageArt.Place(plateau, StageTheme.Lunar, out _), "no picture over the 3D set");
         }
     }
 }

@@ -26,7 +26,6 @@ namespace ClashHorizon.Game
             new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, insetBack = 72, insetFront = 4, light = 0.5f },
         };
         public static float LightGain(StageTheme t) => kArenas[(int)t].light;
-        public static string Key(StageTheme t) => kArenas[(int)t].key;
         static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
 
         public struct Placed { public string name; public float top, l, k, w, h; public bool small; }
