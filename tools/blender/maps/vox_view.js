@@ -14,7 +14,7 @@ void main() { vec4 p = VP * vec4(pos, 1.0); gl_Position = p; vd = p.w; vuv = uv;
 const FS = \`#version 300 es
 precision highp float;
 in vec2 vuv; in vec3 vl; in vec4 va; in float vd; in vec3 wp;
-uniform float expo, fogk, d0, edge, nl, gain; uniform vec3 fog, eye; uniform vec4 lp[16], lc[16]; out vec4 o;
+uniform float expo, fogk, d0, edge, nl, gain, toon; uniform vec3 fog, eye; uniform vec4 lp[16], lc[16]; out vec4 o;
 vec3 toLin(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045))); }
 vec3 toSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
 vec3 tone(vec3 c) { const float k = 0.75; return mix(k + (1.0 - k) * (1.0 - exp(-(c - k) / (1.0 - k))), c, step(c, vec3(k))); }
@@ -33,7 +33,9 @@ void main() {
     pool += c * (f * f * clamp(dot(n, l) * 0.5 + 0.5, 0.0, 1.0));
     float s = clamp(dot(reflect(-v, n), l), 0.0, 1.0); sheen += c * (s * s * s * s * g * g);
   }
-  vec3 lit = a * (vl * (1.0 + edge * rim) + va.a * 3.0 + min(pool, 0.6) * (3.0 * gain)) + min(sheen, 0.6) * (step(0.5, n.z) * 1.2 * gain);
+  vec3 L = vl;
+  if (toon > 0.0) { float l = max(dot(vl, vec3(0.3, 0.55, 0.15)), 1e-4); L = vl * exp2(floor(log2(l) * toon + 0.5) / toon) / l; rim = 0.0; }
+  vec3 lit = a * (L * (1.0 + edge * rim) + va.a * 3.0 + min(pool, 0.6) * (3.0 * gain)) + min(sheen, 0.6) * (step(0.5, n.z) * 1.2 * gain);
   vec3 c = toSrgb(tone(lit * expo));
   float f = 1.0 - exp(-max(vd - d0, 0.0) / fogk);
   o = vec4(mix(c, fog, f * 0.9), 1.0);
@@ -44,6 +46,29 @@ void main() { gl_Position = VP * vec4(pos, 1.0); vuv = uv; }\`;
 const QFS = \`#version 300 es
 precision highp float; in vec2 vuv; uniform sampler2D tex; out vec4 o;
 void main() { o = texture(tex, vec2(vuv.x, 1.0 - vuv.y)); }\`;
+const PVS = \`#version 300 es
+in vec2 p; out vec2 uv; void main() { uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }\`;
+const PFS = \`#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D col, dep; uniform vec2 res; uniform float dither, clear; out vec4 o;
+float lin(float d) { float z = d * 2.0 - 1.0; return 8000.0 / (4001.0 - z * 3999.0); }
+const float bayer[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+void main() {
+  ivec2 q = ivec2(floor(uv * res));
+  vec3 c = texelFetch(col, q, 0).rgb;
+  float d = texelFetch(dep, q, 0).r, z = lin(d);
+  if (d >= 1.0 && clear > 0.0) { o = vec4(0.0); return; }   // a layer picture: empty air stays clear
+  if (d >= 1.0) {   // sky and pictures: bands with an ordered dither
+    float t = bayer[(q.x & 3) + (q.y & 3) * 4] / 16.0 - 0.5;
+    c = floor(c * 24.0 + 0.5 + t * dither) / 24.0;
+    o = vec4(c, 1.0); return;
+  }
+  float up = lin(texelFetch(dep, q + ivec2(0, 1), 0).r), dn = lin(texelFetch(dep, q - ivec2(0, 1), 0).r);
+  float lf = lin(texelFetch(dep, q - ivec2(1, 0), 0).r), rt = lin(texelFetch(dep, q + ivec2(1, 0), 0).r);
+  float k = 1.04;
+  if (up > z * k) c = min(c * 1.28 + 0.04, 1.0);                       // a top edge catches the light
+  else if (dn > z * k || lf > z * k || rt > z * k) c = mix(c * 0.5, vec3(0.08, 0.04, 0.16), 0.25);   // silhouette
+  o = vec4(c, 1.0);
+}\`;
 let gl;
 function prog(vs, fs) {
   const p = gl.createProgram();
@@ -90,12 +115,13 @@ function drawMesh(m, VP) {
   gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
 }
 async function image(url) { const im = new Image(); im.src = url; await im.decode(); return im; }
-function texture(im) {
+function texture(im, hard) {
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, hard ? gl.NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+  if (hard) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
@@ -125,19 +151,46 @@ function layerVP(meta, c) {
                            0, ZA, 0, -ZA * ey + ZB,
                            0, 1, 0, -ey]);
 }
+function pixelBegin(w, h, px) {
+  const aw = Math.round(w / px), ah = Math.round(h / px), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  const ct = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ct); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, aw, ah);
+  const dt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, aw, ah);
+  for (const t of [ct, dt]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ct, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dt, 0);
+  gl.viewport(0, 0, aw, ah); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  return { aw, ah, ct, dt };
+}
+function pixelEnd(P, w, h, clear) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const p = window.PP; gl.useProgram(p);
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  attr(p, 'p', new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), 2, gl.FLOAT, false);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, P.ct); gl.uniform1i(gl.getUniformLocation(p, 'col'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P.dt); gl.uniform1i(gl.getUniformLocation(p, 'dep'), 1);
+  gl.uniform2f(gl.getUniformLocation(p, 'res'), P.aw, P.ah); gl.uniform1f(gl.getUniformLocation(p, 'dither'), 1.0);
+  gl.uniform1f(gl.getUniformLocation(p, 'clear'), clear ? 1.0 : 0.0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6); gl.activeTexture(gl.TEXTURE0);
+}
 window.run = async (job) => {
   const cv = document.getElementById('c'); cv.width = job.w; cv.height = job.h;
   gl = cv.getContext('webgl2', { antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: true, alpha: true });
-  window.P = prog(VS, FS); window.Q = prog(QVS, QFS);
+  window.P = prog(VS, FS); window.Q = prog(QVS, QFS); window.PP = prog(PVS, PFS);
   const meta = await (await fetch('http://vox/meta.json')).json();
   look(meta);
   gl.viewport(0, 0, job.w, job.h); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   if (job.mode === 'layer') {
     const L = meta.layers.find(l => l.file === job.name);
+    const P = job.px ? pixelBegin(job.w, job.h, job.px) : null;
+    if (P) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
     drawMesh(await mesh('http://vox/group.vox'), layerVP(meta, L.corners));
+    if (P) pixelEnd(P, job.w, job.h, true);
   } else {
     const [tx, ty, zoom] = job.cam;
+    const P = job.px ? pixelBegin(job.w, job.h, job.px) : null;
+    if (P) { gl.useProgram(window.P); gl.uniform1f(gl.getUniformLocation(window.P, 'toon'), job.toon || 2.0); }
     gl.disable(gl.DEPTH_TEST);   // the sky, as StageArt.DrawBackground places it (3 % drift, 40 px at most)
     const sky = await image('http://vox/sky.png');
     const dx = Math.max(-1200, Math.min(1200, tx)), dy = Math.max(-500, Math.min(500, ty + 150));
@@ -157,8 +210,9 @@ window.run = async (job) => {
     gl.uniform1f(gl.getUniformLocation(P, 'nl'), L.length); gl.uniform1f(gl.getUniformLocation(P, 'gain'), 0.9);
     drawMesh(await mesh('http://vox/mesh.bytes'), VP);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);   // premultiplied pictures
-    for (const L of [...meta.layers].reverse()) quad(VP, L.corners, texture(await image('http://vox/' + L.file + '.png')));
+    for (const L of [...meta.layers].reverse()) quad(VP, L.corners, texture(await image('http://vox/' + L.file + '.png'), !!job.px));
     gl.depthMask(true); gl.disable(gl.BLEND);
+    if (P) pixelEnd(P, job.w, job.h, false);
   }
   return cv.toDataURL('image/png');
 };
@@ -171,7 +225,8 @@ window.run = async (job) => {
   if (mode === 'layer') {
     const [vox, meta, name, out] = a, L = JSON.parse(fs.readFileSync(meta)).layers.find(l => l.file === name);
     files['group.vox'] = zlib.gunzipSync(fs.readFileSync(vox)); files['meta.json'] = fs.readFileSync(meta);
-    jobs = [{ mode, name, w: L.w, h: Math.round(L.w * 9 / 16), out }];
+    const px = +(process.env.VOX_PIXEL || 0), toon = +(process.env.VOX_TOON || 2);
+    jobs = [{ mode, name, px, toon, w: L.w, h: Math.round(L.w * 9 / 16), out }];
   } else {
     const [udir, sky, out, ...cams] = a, meta = JSON.parse(fs.readFileSync(udir + '/meta.json'));
     files['mesh.bytes'] = zlib.gunzipSync(fs.readFileSync(udir + '/mesh.bytes')); files['meta.json'] = fs.readFileSync(udir + '/meta.json');
@@ -179,7 +234,8 @@ window.run = async (job) => {
     for (const L of meta.layers) files[L.file + '.png'] = fs.readFileSync(`${udir}/${L.file}.bytes`);
     // VOX_LIGHTS="x,y,r,r255,g255,b255,k;...": effect lights (world units) for every frame
     const lights = (process.env.VOX_LIGHTS || '').split(';').filter(Boolean).map(t => t.split(',').map(Number)).map(q => [q[0], q[1], q[2], q[3] / 255, q[4] / 255, q[5] / 255, q[6]]);
-    jobs = cams.map((c, i) => ({ mode, cam: c.split(',').map(Number), lights, w: 1920, h: 1080, out: out.replace('.png', `_${i}.png`) }));
+    const px = +(process.env.VOX_PIXEL || 0), toon = +(process.env.VOX_TOON || 2);   // VOX_PIXEL=3: one art pixel = 3 x 3
+    jobs = cams.map((c, i) => ({ mode, cam: c.split(',').map(Number), lights, px, toon, w: 1920, h: 1080, out: out.replace('.png', `_${i}.png`) }));
   }
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage();

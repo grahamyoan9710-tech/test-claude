@@ -42,6 +42,7 @@ def snowcap(g, seed, depth=1, names=SNOWY, cover=0.0):
     """Snow on every cube of these kinds with open air above (and the depth - 1 cubes under it); cover > 0 leaves bare
     patches where a noise is under it."""
     c = g.c
+    depth = max(1, int(round(depth * g.k / g.b)))   # depth counts layout cubes
     kind = np.isin(c, np.concatenate([V.IDX[n] for n in names]))
     top = kind.copy()
     top[:, :, :-1] &= c[:, :, 1:] == 0
@@ -62,14 +63,14 @@ def icicle(g, x, y, z, L, r, seed):
     def fn(X, Y, Z):
         t = np.clip((z - Z) / L, 0, 1)
         d = np.hypot(X - x, Y - y)
-        return np.where((Z <= z) & (Z >= z - L) & (d <= r * (1 - t) + g.b * 0.3), pick(cellrand(X, Y, Z, seed), "ice"), 0)
-    g.put((x - r - g.b, y - r - g.b, z - L - g.b), (x + r + g.b, y + r + g.b, z + g.b), fn)
+        return np.where((Z <= z) & (Z >= z - L) & (d <= r * (1 - t) + g.k * 0.3), pick(cellrand(X, Y, Z, seed), "ice"), 0)
+    g.put((x - r - g.k, y - r - g.k, z - L - g.k), (x + r + g.k, y + r + g.k, z + g.k), fn)
 
 
 def icicles(g, rnd, x0, x1, y, z, n, lmax, seed):
     for i in range(n):
         icicle(g, rnd.uniform(x0, x1), y + rnd.uniform(-0.05, 0.05), z, rnd.uniform(0.25, 1.0) * lmax,
-               g.b * rnd.uniform(1.1, 1.8), seed + i)
+               g.k * rnd.uniform(1.1, 1.8), seed + i)
 
 
 def torch(g, x, y, z, seed, w=60.0):
@@ -82,7 +83,7 @@ def torch(g, x, y, z, seed, w=60.0):
 
 def banner(g, x, y, z_top, h, seed):
     """A red cloth banner with a gold emblem, hung flat on a wall face at y."""
-    b = g.b
+    b = g.k
     def fn(X, Y, Z):
         zz = z_top - Z
         notch = zz > h - 0.12 * (1 - np.abs((X - x) / 0.14))
@@ -152,7 +153,7 @@ def rampart(g, seed=11):
     snowcap(g, seed + 71, depth=1, names=("roof",))
     for i in range(10):
         x = rnd.uniform(-2.6, 2.6)
-        icicle(g, x, rnd.uniform(-1.0, -0.5), -1.6 - rnd.uniform(0, 0.6), rnd.uniform(0.3, 0.7), g.b * 1.6, seed + 80 + i)
+        icicle(g, x, rnd.uniform(-1.0, -0.5), -1.6 - rnd.uniform(0, 0.6), rnd.uniform(0.3, 0.7), g.k * 1.6, seed + 80 + i)
 
 
 def raft(g, x0, x1, z, seed):
@@ -162,15 +163,15 @@ def raft(g, x0, x1, z, seed):
         a, bb = x0 - 0.05 + 0.04 * (i % 2), x1 + 0.05 - 0.04 * ((i + 1) % 2)
         def fn(X, Y, Z, y=y, a=a, bb=bb):
             d = np.hypot(Y - y, Z - (z - r))
-            end = (X - a < g.b) | (bb - X < g.b)   # the cut ends show a lighter ring
+            end = (X - a < g.k) | (bb - X < g.k)   # the cut ends show a lighter ring
             return np.where((d <= r) & (X >= a) & (X <= bb), np.where(end, V.IDX["log"][2], pick(tex(X, Y, Z, seed, 0.4), "log")), 0)
         g.put((a, y - r, z - 2 * r), (bb, y + r, z), fn)
     for xx in (x0 + 0.22, x1 - 0.22):
         def band(X, Y, Z, xx=xx):
-            return np.where((np.abs(X - xx) < g.b) & (Y > ys[0] - r - g.b) & (Y < ys[-1] + r + g.b) & (Z > z - 2 * r - g.b)
-                            & (Z < z + g.b) & ((Z > z - g.b) | (Z < z - 2 * r + g.b) | (Y < ys[0] - r + g.b) | (Y > ys[-1] + r - g.b)),
+            return np.where((np.abs(X - xx) < g.k) & (Y > ys[0] - r - g.k) & (Y < ys[-1] + r + g.k) & (Z > z - 2 * r - g.k)
+                            & (Z < z + g.k) & ((Z > z - g.k) | (Z < z - 2 * r + g.k) | (Y < ys[0] - r + g.k) | (Y > ys[-1] + r - g.k)),
                             pick(tex(X, Y, Z, seed + 1, 0.2), "rope"), 0)
-        g.put((xx - 2 * g.b, ys[0] - r - 2 * g.b, z - 2 * r - 2 * g.b), (xx + 2 * g.b, ys[-1] + r + 2 * g.b, z + 0.0), band)
+        g.put((xx - 2 * g.k, ys[0] - r - 2 * g.k, z - 2 * r - 2 * g.k), (xx + 2 * g.k, ys[-1] + r + 2 * g.k, z + 0.0), band)
     rnd = random.Random(seed)
     icicles(g, rnd, x0 + 0.05, x1 - 0.05, ys[0] - 0.02, z - r, 7, 0.4, seed + 3)
 
@@ -196,7 +197,7 @@ def curtain(g, x0, x1, y, z0, z1, seed, depth=0.5, windows=True):
 def flared_roof(g, cx, cy, zb, hx, inner, H, seed, lift=0.14):
     """A tiled roof skirt two cubes thick: from the eaves (half width hx, at zb) curving up to the wall above (half width
     inner, at zb + H); the corners turn up; a dark eave line."""
-    b = g.b
+    b = g.k
     def fn(X, Y, Z):
         dx, dy = np.abs(X - cx), np.abs(Y - cy)
         d = np.maximum(dx, dy)
@@ -217,19 +218,19 @@ def tower(g, cx, cy, z0, w, tiers, seed, lit=True):
     for i in range(tiers):
         h = 0.6 if i == 0 else 0.42
         box(g, cx - ww / 2, cx + ww / 2, cy - ww / 2, cy + ww / 2, z, z + h, "plaster", seed + i)
-        box(g, cx - ww / 2 - g.b, cx + ww / 2 + g.b, cy - ww / 2 - g.b, cy + ww / 2 + g.b, z + h - g.b, z + h, "wood", seed)
+        box(g, cx - ww / 2 - g.k, cx + ww / 2 + g.k, cy - ww / 2 - g.k, cy + ww / 2 + g.k, z + h - g.k, z + h, "wood", seed)
         for sx in (-1, 1):
-            px = cx + sx * (ww / 2 - g.b)
-            box(g, px - g.b, px + g.b, cy - ww / 2 - g.b, cy - ww / 2 + g.b, z, z + h, "wood", seed)
+            px = cx + sx * (ww / 2 - g.k)
+            box(g, px - g.k, px + g.k, cy - ww / 2 - g.k, cy - ww / 2 + g.k, z, z + h, "wood", seed)
         if lit:
             for wx in (-0.25, 0.25):
-                box(g, cx + ww * wx - g.b, cx + ww * wx + g.b, cy - ww / 2 - g.b, cy - ww / 2, z + h * 0.3, z + h * 0.7, "shoji", seed)
+                box(g, cx + ww * wx - g.k, cx + ww * wx + g.k, cy - ww / 2 - g.k, cy - ww / 2, z + h * 0.3, z + h * 0.7, "shoji", seed)
         nxt = ww * 0.76
         flared_roof(g, cx, cy, z + h, ww / 2 + 0.32, nxt / 2, 0.28, seed + 10 + i)
         z += h + 0.28
         ww = nxt
     flared_roof(g, cx, cy, z - 0.28 + 0.02, ww / 2 + 0.3, 0.0, 0.45, seed + 30)
-    box(g, cx - g.b, cx + g.b, cy - g.b, cy + g.b, z + 0.1, z + 0.5, "gold", seed)
+    box(g, cx - g.k, cx + g.k, cy - g.k, cy + g.k, z + 0.1, z + 0.5, "gold", seed)
     if lit:
         V.LIGHTS.append(((cx, cy - w / 2 - 0.4, z0 + 0.7), "#ff9a40", 60.0))
 
@@ -251,7 +252,7 @@ def crag(g, cx, cy, zt, rx, ry, depth, seed, flat=0.0):
 
 def pine(g, x, y, z0, h, seed):
     """A snowy pine: a short trunk and stacked tiers narrowing to the tip."""
-    b = g.b
+    b = g.k
     rnd = random.Random(seed)
     box(g, x - b, x + b, y - b, y + b, z0 - 0.1, z0 + h * 0.2, "log", seed)
     R = h * 0.32
@@ -278,7 +279,7 @@ def peaks(g, x0, x1, yc, ry, zb, H, seed, snowline=0.4):
         inside = (Z <= h) & (Z >= zb - 0.5) & (env > 0)
         depth = h - Z
         high = (Z - zb) / H > snowline + 0.1 * (fbm(X, Y, Z, s * 0.3, seed + 3) - 0.5)
-        snow = (depth < g.b * np.where(high, 3, 1)) & (high | (fbm(X, Y, Z, s * 0.5, seed + 4) > 0.5))
+        snow = (depth < g.k * np.where(high, 3, 1)) & (high | (fbm(X, Y, Z, s * 0.5, seed + 4) > 0.5))
         t = np.clip(tex(X, Y, Z, seed + 2, s * 0.2, 0.05) * 0.6 + 0.4 * (Z - zb) / H, 0, 0.999)
         return np.where(inside, np.where(snow, pick(cellrand(X, Y, Z, seed), "snow"), pick(t, "rock")), 0)
     g.put((x0, yc - ry, zb - 0.5), (x1, yc + ry, zb + H * 1.1), fn)
@@ -288,15 +289,15 @@ def peaks(g, x0, x1, yc, ry, zb, H, seed, snowline=0.4):
 def build():
     V.use(PALETTE)
     V.LIGHTS.clear()
-    st = Grid(B, (-4.6, -2.4, -3.6), (4.6, 2.2, 1.1))
-    near = Grid(B, (-16.0, -2.0, -9.0), (16.0, 10.0, 9.0))
-    mid = Grid(2 * B, (-30.0, 7.0, -10.0), (30.0, 42.0, 12.0))
-    far = Grid(4 * B, (-64.0, 30.0, -14.0), (64.0, 104.0, 20.0))   # empty: the far pieces go into the cloud pictures
-    hor = Grid(8 * B, (-136.0, 88.0, -16.0), (136.0, 190.0, 40.0))
-    cnear = Grid(B, (-16.0, -2.0, -9.5), (16.0, 10.0, -1.5))
-    cmid = Grid(2 * B, (-30.0, 7.0, -10.0), (30.0, 42.0, 10.0))
-    cfar = Grid(4 * B, (-64.0, 30.0, -12.0), (64.0, 104.0, 12.0))
-    chor = Grid(8 * B, (-136.0, 88.0, -16.0), (136.0, 190.0, 26.0))
+    st = V.G(1, (-4.6, -2.4, -3.6), (4.6, 2.2, 1.1))
+    near = V.G(1, (-16.0, -2.0, -9.0), (16.0, 10.0, 9.0))
+    mid = V.G(2, (-30.0, 7.0, -10.0), (30.0, 42.0, 12.0))
+    far = V.G(4, (-64.0, 30.0, -14.0), (64.0, 104.0, 20.0), fine=False)   # empty: the far pieces go into the cloud pictures
+    hor = V.G(8, (-136.0, 88.0, -16.0), (136.0, 190.0, 40.0), fine=False)
+    cnear = V.G(1, (-16.0, -2.0, -9.5), (16.0, 10.0, -1.5))
+    cmid = V.G(2, (-30.0, 7.0, -10.0), (30.0, 42.0, 10.0))
+    cfar = V.G(4, (-64.0, 30.0, -12.0), (64.0, 104.0, 12.0))
+    chor = V.G(8, (-136.0, 88.0, -16.0), (136.0, 190.0, 26.0))
     rnd = random.Random(7)
 
     rampart(st)

@@ -31,6 +31,7 @@ MAPS = {
                        "aurora": ((0.02, 0.58, 0.075, 0.018, 0.035, ("#5af0d8", "#8a7aff"), 0.8),
                                   (0.26, 0.84, 0.115, 0.015, 0.03, ("#7ad0ff", "#d080ff"), 0.5))}),
 }
+PX = 3   # pixel-art sets: screen pixels (of 1920) per art pixel; the layer pictures hold 2 x 640 art pixels across
 LAYER_W = {"clouds_near": 4096, "clouds_mid": 4096, "clouds_far": 2048, "clouds_horizon": 2048}
 
 
@@ -80,7 +81,7 @@ def write_mesh(path, parts):
     order = np.argsort(P[:, 1].reshape(-1, 4).mean(1), kind="stable")   # near faces first: the depth test skips what they hide
     vo = (order[:, None] * 4 + np.arange(4)).ravel()
     P, L, C, G = P[vo], L[vo], C[order], G[order]
-    u = voxset.B
+    u = voxset.B / voxset.FINE
     pi = np.round(P / u)
     assert np.abs(pi * u - P).max() < 1e-6 and np.abs(pi).max() < 32767, "vertices off the cube lattice"
     li = np.concatenate([np.round(np.clip(np.sqrt(L / 8.0), 0, 1) * 255), np.full((len(L), 1), 255)], 1).astype(np.uint8)
@@ -192,6 +193,7 @@ def trim(png, L, pad=4):
 
 def main(name, wdir, udir, sky_png):
     cfg = MAPS[name]
+    voxset.set_fine(int(os.environ.get("VOX_FINE", "1")))   # 3: pixel-art pictures (cubes one pixel big)
     os.makedirs(wdir, exist_ok=True); os.makedirs(udir, exist_ok=True)
     groups = voxset.build_lunaire() if name == "lunaire" else importlib.import_module("vox_" + name).build()
     lights = groups.pop("lights")
@@ -206,14 +208,15 @@ def main(name, wdir, udir, sky_png):
             continue
         write_mesh(f"{wdir}/{name}.vox", [part])
         y = float(np.median(np.argwhere(g["c"] > 0)[:, 1]) * g["b"] + g["lo"][1])
-        layers.append({"file": name, "corners": sum(corners(y), []), "w": LAYER_W[name]})
+        layers.append({"file": name, "corners": sum(corners(y), []), "w": LAYER_W[name] if voxset.FINE == 1 else 1280 * PX // 3})
     n = write_mesh(f"{udir}/mesh.bytes", parts)
     meta = dict(cfg["look"], dist=D, eye=H_EYE, lens=LENS, layers=layers, faces=n)
     json.dump(meta, open(f"{udir}/meta.json", "w"), indent=1)
     here = os.path.dirname(os.path.abspath(__file__))
     for L in layers:   # each cloud layer drawn alone from the reference eye, onto its quad
+        env = dict(os.environ, VOX_PIXEL="1" if voxset.FINE > 1 else "0")   # pixel art: one picture pixel = one art pixel
         subprocess.run(["node", f"{here}/vox_view.js", "layer", f"{wdir}/{L['file']}.vox", f"{udir}/meta.json",
-                        L["file"], f"{udir}/{L['file']}.png"], check=True)
+                        L["file"], f"{udir}/{L['file']}.png"], check=True, env=env)
         if L is layers[-1]:
             haze_below(f"{udir}/{L['file']}.png")
         trim(f"{udir}/{L['file']}.png", L)
