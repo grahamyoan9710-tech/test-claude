@@ -5,6 +5,7 @@ using ClashHorizon.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.XInput;
 
 namespace ClashHorizon.Game
 {
@@ -358,6 +359,7 @@ namespace ClashHorizon.Game
             {
                 padMode = true;
                 promptFamily = FamilyOf(pads[pads.Count - 1]);
+                for (int i = padCount; i < pads.Count; ++i) Debug.Log($"pad {i + 1}: {pads[i].layout}, {pads[i].description}");
             }
             padCount = pads.Count;
             for (int i = 0; i < pads.Count && i < 8; ++i)
@@ -440,13 +442,55 @@ namespace ClashHorizon.Game
             return s;
         }
 
-        // An action is held when either of its two buttons is (a trigger past 0.35); the right stick smashes too.
+        // Windows' own reading of an Xbox pad's triggers: a player's Xbox pad (29/12) had every button in the game but LT and RT.
+        // shortcut: only with one Xbox pad plugged in (Unity does not say which Windows slot is whose), and not when binding a button.
+        [StructLayout(LayoutKind.Sequential)]
+        struct XState { public uint packet; public ushort buttons; public byte lt, rt; public short lx, ly, rx, ry; }
+        [DllImport("xinput1_4.dll")] static extern uint XInputGetState(uint slot, out XState state);
+        static readonly float[] xRetry = new float[4];  // an empty slot is slow to ask: every 2 s only
+        static int xFrame = -1;
+        static float xLt, xRt;
+        static bool xOff, xLogged;
+
+        static float WindowsTrigger(Gamepad g, PadButton b)
+        {
+            if (b != PadButton.LT && b != PadButton.RT || xOff || Application.platform != RuntimePlatform.WindowsPlayer || !Application.isFocused
+                || !(g is XInputController)) return 0.0f;
+            if (xFrame != Time.frameCount)
+            {
+                xFrame = Time.frameCount;
+                xLt = xRt = 0.0f;
+                int xbox = 0;
+                foreach (var p in Gamepad.all) if (p is XInputController) ++xbox;
+                try
+                {
+                    for (uint i = 0; xbox == 1 && i < 4; ++i)
+                    {
+                        if (Time.unscaledTime < xRetry[i]) continue;
+                        if (XInputGetState(i, out var x) != 0) { xRetry[i] = Time.unscaledTime + 2.0f; continue; }
+                        xLt = MathF.Max(xLt, x.lt / 255.0f);
+                        xRt = MathF.Max(xRt, x.rt / 255.0f);
+                    }
+                }
+                catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException) { xOff = true; }
+            }
+            float v = b == PadButton.LT ? xLt : xRt;
+            if (!xLogged && v > 0.5f && PadControl(g, b).ReadValue() < 0.1f)
+            {
+                xLogged = true;
+                Debug.Log($"pad: {b} at {v:F2} for Windows, {PadControl(g, b).ReadValue():F2} for Unity");
+            }
+            return v;
+        }
+
+        // An action is held when either of its two buttons is (a trigger past 0.12, XInput's own threshold); the right stick smashes too.
         // Raw stick values: the old deadzone replaces the Input System's.
         static InputState ReadPad(Gamepad g)
         {
             Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
             var p = Settings.Current.pad;
-            bool Held(Action a) => PadControl(g, p[(int)a, 0])?.ReadValue() > 0.35f || PadControl(g, p[(int)a, 1])?.ReadValue() > 0.35f;
+            bool Down(PadButton b) => PadControl(g, b)?.ReadValue() > 0.12f || WindowsTrigger(g, b) > 0.12f;
+            bool Held(Action a) => Down(p[(int)a, 0]) || Down(p[(int)a, 1]);
             var s = new InputState
             {
                 stick = Deadzone(l.x, -l.y, 0.22f),  // the game's +y is down
