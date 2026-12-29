@@ -100,18 +100,18 @@ fx p08_x_u 14 220 149 110.0 186.0 14.9254 0
 fx pfx_airjump 9 81 27 40.0 13.0 30 0 0 1
 fx pfx_dash 11 54 21 37.0 17.0 30 0 0 1
 fx pfx_giant_sphere 30 267 267 138.4 128.1 10 1 75
-fx pfx_h01_a_dtilt 11 165 202 12.0 189.3 30 0 0 0 1
-fx pfx_h01_a_fair 11 113 143 36.8 130.8 30 0 0 0 1
+fx pfx_h01_a_dtilt 17 316 122 46.1 82.6 60 0 0 0 1
+fx pfx_h01_a_fair 17 302 478 77.0 410.5 60 0 0 0 1
 fx pfx_h01_a_fthrow 11 147 162 12.0 149.1 30 0 0 0 1
-fx pfx_h01_a_ftilt 11 170 183 12.0 170.4 30 0 0 0 1
-fx pfx_h01_a_getupattack 11 241 94 106.2 87.2 30 0 0 0 1
+fx pfx_h01_a_ftilt 17 294 312 35.1 278.7 60 0 0 0 1
+fx pfx_h01_a_getupattack 22 488 254 226.1 202.3 60 0 0 0 1
 fx pfx_h01_a_jab 17 286 330 44.4 293.3 60 0 0 0 1
 fx pfx_h01_a_jab2 17 176 246 -42.0 296.0 60 0 0 0 1
 fx pfx_h01_a_jab3 17 308 358 92.0 331.4 60 0 0 0 1
-fx pfx_h01_a_ledgeattack 11 147 100 12.0 87.2 30 0 0 0 1
-fx pfx_h01_a_nair 11 127 202 12.0 189.3 30 0 0 0 1
+fx pfx_h01_a_ledgeattack 17 164 206 -82.4 253.3 60 0 0 0 1
+fx pfx_h01_a_nair 17 200 210 -52.3 279.0 60 0 0 0 1
 fx pfx_h01_a_uthrow 11 117 247 30.5 234.7 30 0 0 0 1
-fx pfx_h01_a_utilt 11 178 294 123.4 281.3 30 0 0 0 1
+fx pfx_h01_a_utilt 17 316 392 92.1 342.2 60 0 0 0 1
 fx pfx_h01_aura 72 167 271 93.9 249.2 30 1 0 0 1
 fx pfx_h01_b_dtilt 11 157 96 12.0 83.9 30 0 0 0 1
 fx pfx_h01_b_fair 11 115 143 56.2 130.8 30 0 0 0 1
