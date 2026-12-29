@@ -62,7 +62,12 @@ def build(b,spec,air=False,k=1):                 # body at its final scale + spe
         f=q(f);d=np.array([np.cos(np.radians(tilt)),-np.sin(np.radians(tilt))]);mouth=np.array(f)-d*back
         s0,s1=scab(mouth,tilt,False);g=mouth+d*(14+out+2)          # guard is 15 px past the grip, toward the blade
         a=np.array(c);a[~poly((W,H),[q(p) for p in arm])]=0
-        top=[s1,blade(180+tilt,g,hi=15+out+3),Image.fromarray(a)]
+        if kind=='hilt' and out:s0.alpha_composite(s1);s1=layer()   # half out: the mouth is behind the coat, not on it
+        bl=blade(180+tilt,g,hi=15+out+3)
+        if out:   # the drawn part of the blade, below the guard, is behind the coat too
+            m=np.array(bl);yy,xx=np.mgrid[0:H,0:W];far=(xx-mouth[0])*d[0]+(yy-mouth[1])*d[1]<out-1;low=m.copy();low[~far]=0;m[far]=0
+            s0.alpha_composite(Image.fromarray(low));bl=Image.fromarray(m)
+        top=[s1,bl,Image.fromarray(a)]
     else:
         f,fb,mouth,nb=v;f=q(f);mo=q(mouth);tilt=np.degrees(np.arctan2(mo[1]-f[1],f[0]-mo[0]));s0,s1=scab(mo,tilt,False)
         top=[blade(180+tilt,f,hi=np.hypot(f[0]-mo[0],f[1]-mo[1])+5),s1,hand(c,bx(fb))]+([hand(c,bx(nb))] if nb else [])
