@@ -1,15 +1,29 @@
-# batch 2, round 2: gen8.sh <pose> <suffix...>  (guide pictures come from poses2.py)
-. ./gen.sh
-mkdir -p $S/log
-H="Her two hands are held as one: the near fist completely covers the far fist, so only ONE closed fist is visible, and both sleeves lead to that single fist. Exactly two arms and two legs. The hand holds nothing. Crisp dark outline, detailed pixel art, empty background."
-declare -A D=(
-[utilt0]="Low coiled stance before an upward strike, both knees bent, front foot planted, both arms reaching down in front of her, the fist at hip height ahead of her front hip, eyes looking up at the foe."
-[dtilt0]="Deep crouch, almost sitting on her back heel, torso low, front knee raised high, both arms short and low, the fist just in front of her front hip at knee height, ready to sweep low."
-[dtilt1]="Very deep and long forward lunge, the front thigh level, the back leg stretched far behind and almost flat, torso leaning far forward, both arms stretched forward and down past her front knee, the fist at shin height, close to the ground, well ahead of her front foot. Head raised, face looking at the foe."
-[nair0]="In mid-air, coiled like a spring, both knees tucked up high against her belly, feet off the ground, shoulders turned, elbows bent and drawn in, the fist held against her front hip above her front knee, hair and coat floating up."
-[fair1]="In mid-air, plunging forward, torso leaning forward, chest and face turned toward the viewer and the foe, head up, both knees bent with the feet trailing behind, both arms stretched down in front of her body, the fist below and ahead of her hips, hair and coat blown up behind her. Her back is never shown."
-[fair2]="In mid-air at the end of a downward strike, torso bent forward, chest and face turned toward the viewer and the foe, head up, both knees tucked with the feet trailing behind, both arms straight down in front of her thighs, the fist at knee height, hair and coat blown up behind her. Her back is never shown."
-[ledgeattack0]="Climbing up onto a ledge: front foot planted flat with the front knee raised very high near her chest, back leg still low and stretched behind with its knee just above the ground, torso leaning forward over the raised knee, both arms pushed forward over the knee, the fist at chest height ahead of her."
-[getupattack0]="Rising from the ground: she is still sitting on the floor on her back leg, folded flat under her, hips almost touching the ground, front foot planted with the knee up, torso low, both arms short, the fist low in front of her belly beside her front knee.")
-g(){ python3 $T/tools/pxcli.py image $OUT/$1_$2 --model pro --w 256 --h 256 --style $REF --ref "$REF|the character: keep her face, hair, outfit, colours, proportions and head size exactly" --ref "$S/pg/$1.png|the pose: copy the position and angle of every limb, the torso, the head and where the fist is; the orange arm is her front arm" --desc "The same character, full body, facing right in three-quarter view, face fully visible, small head, lots of empty space around her. ${D[$1]} $H" >$S/log/gen_$1_$2.log 2>&1; }
-m=$1;shift;for s in "$@";do g $m $s & done;wait
+# batch 2 in-betweens: 22 moves x 2 seeds, 8 at a time (1 generation each)
+T=/home/yoyo/test-claude-hakuen/tools/pixellab; O=$T/pxa/h01/b2; export T O
+SUB="adult woman swordfighter, very long silver-white ponytail with red ribbons, long white coat with red-gold flames, black trousers, boots, both hands closed in one fist, empty hands"; export SUB
+one(){ IFS='|' read -r n a b k d s <<<"$1"; [ -e $O/ib_${n}_$s/f_00.png ] && exit; python3 $T/tools/pxcli.py anim $O/ib_${n}_$s --src $O/src/$a.png --last $O/src/$b.png --desc "$d" --frames $k --seed $s --subject "$SUB" --direction east >log/ib_${n}_$s.log 2>&1; }
+export -f one
+UPR="rises smoothly until she stands tall and upright, front foot slides back so both feet come close together, near hand stays a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat fall back down"
+while IFS='|' read -r l;do for s in 1 2;do echo "$l|$s";done;done <<E2 | xargs -d '\n' -P 8 -I{} bash -c 'one "$1"' _ {}
+ftin|guard|ftilt0|4|she steps back into a wide low stance and lifts both joined hands up in front of her far shoulder, face stays visible
+ftcut|ftilt0|ftilt1|4|continuous even motion: both joined hands swing down in front of her while she steps forward into the lunge
+ftrec|ftilt2|guard|8|$UPR
+utin|guard|utilt0|4|she sinks into a low crouched stance and brings both joined hands down in front of her front knee
+utcut|utilt0|utilt1|4|continuous even motion: she drives up from the crouch and both joined hands swing up in front of her to above her head
+utrec|utilt2|guard|8|both joined hands come down in front of her from above her head to her front hip while she settles and stands tall, near hand stays a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat fall
+dtin|guard|dtilt0|4|she sinks into a low stance and brings both joined hands to her front hip
+dtcut|dtilt0|dtilt1|4|continuous even motion: she lunges far forward and low, both joined hands sweep forward just above the floor
+dtrec|dtilt2|guard|8|$UPR
+nacut|nair0|nair1|4|in the air, continuous even motion: her body opens up and both joined hands swing forward to shoulder height, arms extended
+narec|nair2|nair0|8|in the air, floating: she draws both joined hands back in to her hip and tucks her knees up, hair and coat swing
+fain|nair0|fair0|4|in the air: her body stretches up and both joined hands rise in front of her face to above her head
+facut|fair0|fair1|4|in the air, continuous even motion: both joined hands swing down in front of her from above her head to below her knees while her torso folds forward
+farec|fair2|nair0|8|in the air, floating: her torso straightens back up, both joined hands come back in to her hip, knees tucked, hair and coat fall back down
+lein|ledgeattack2|ledgeattack0|4|kneeling on one knee, she lifts both joined hands up in front of her to shoulder height
+lecut|ledgeattack0|ledgeattack1|4|kneeling on one knee, continuous even motion: both joined hands sweep down and forward to a straight arm
+lerec|ledgeattack2|guard|8|$UPR
+gein|lie|getupattack0|8|lying on her back, she sits up on the floor, pulls her feet under her and brings both joined hands forward to shoulder height
+gecut|getupattack0|getupattack1|4|continuous even motion: she rises off the floor onto one knee and lunges forward, both joined hands sweep down and forward low
+geturn|getupattack1|getupattack2|4|staying low on one knee she turns around quickly to face the other way, both joined hands sweep across low in front of her to the left side
+gerec|getupattack2|guard|8|staying low she turns back around to face right, then $UPR
+E2
