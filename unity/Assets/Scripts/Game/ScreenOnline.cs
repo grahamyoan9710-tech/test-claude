@@ -65,7 +65,6 @@ namespace ClashHorizon.Game
         void Open(Page p)
         {
             (page, since, error) = (p, frames, null);
-            Controls.TakeTyped();
         }
 
         public void OpenJoin() => Open(Page.Join);
@@ -241,10 +240,8 @@ namespace ClashHorizon.Game
             string typed = Controls.TakeTyped();
             if (kb != null && kb.ctrlKey.isPressed && kb.vKey.wasPressedThisFrame) (typed, at) = (GUIUtility.systemCopyBuffer ?? "", 0);
             bool changed = false;
-            foreach (char c in typed.ToUpperInvariant())
+            foreach (char sign in typed.ToUpperInvariant())
             {
-                int digit = "-È_Ç".IndexOf(c);  // the 6, 7, 8 and 9 keys of a French keyboard without Shift
-                char sign = digit >= 0 ? (char)('6' + digit) : c;
                 if (kSigns.IndexOf(sign) < 0) continue;
                 code[at] = sign;
                 at = Math.Min(at + 1, kCode - 1);
