@@ -15,11 +15,11 @@ SCALE={('nspecial',0):.88,('nspecial',1):.93,('sspecial',0):.92,('sspecial',1):.
 # half: fist on the handle, blade running back into the mouth at the hip; cut: drawn (grip, blade angle, fist box, belt, scabbard tilt, edge flipped)
 T={
  ('nspecial',0):('hilt',(131,153),18,[(98,130),(120,142),(141,146),(141,166),(118,170),(98,160)]),
- ('nspecial',1):('cut',(201,137),0,(188,124,212,146),(122,163),8,0),
+ ('nspecial',1):('cut',(201,137),0,(188,124,212,146),(108,158),18,0),
  ('nspecial',2):('half',(182,155),(174,144,190,166),(128,170),(108,158,130,180)),
  ('sspecial',0):('hilt',(145,170),14,[(112,150),(130,150),(150,160),(156,172),(150,180),(125,172),(112,165)]),
- ('sspecial',1):('cut',(79,161),186,(68,150,96,170),(140,175),4,1),
- ('sspecial',2):('half',(200,113),(188,102,208,124),(154,136),None),
+ ('sspecial',1):('cut',(79,161),186,(68,150,96,170),(122,176),14,1),
+ ('sspecial',2):('half',(200,113),(188,102,208,124),(139,142),None),
  ('uspecial',0):('cut',(201,186),-18,(188,174,210,198),(133,172),-8,1),
  ('uspecial',1):('cut',(180,46),108,(170,34,192,60),(142,118),6,1),
  ('uspecial',2):('cut',(214,97),2,(200,84,222,108),(148,126),4,0),
@@ -33,6 +33,9 @@ T={
  ('ultimate',3):('thumb',(143,174),10,0,[(110,160),(130,166),(152,164),(154,180),(130,182),(112,180)]),
 }
 MOUTH=(171,168);NATIVE=13.5
+def short(n=30):                    # base scabbard minus n columns of its plain middle: 118 px -> 87, the blade (83) plus 4; caps and tassel untouched
+    a=np.array(SCAB);o=a.copy();d=round(n*16/67);o[:,:125]=0;o[:-d,n:125]=a[d:,:125-n];return Image.fromarray(o)
+SCAB=short();HIP=12;LEN={}          # HIP: mouth of the empty scabbard, px ahead of the belt point, where the sheathed poses have it
 def layer():return Image.new('RGBA',(W,H))
 def scab(mouth,tilt,tassel=True):               # (part behind the body, mouth cap and tassel in front)
     r=rot(SCAB,tilt-NATIVE,*MOUTH);o=layer();o.paste(r,(round(mouth[0])-MOUTH[0],round(mouth[1])-MOUTH[1]))
@@ -52,7 +55,7 @@ def pose(m,i):
     c=layer();c.paste(b,(DX,dy));kind,*v=T[m,i];top=[]
     if kind=='cut':
         g,ang,f,belt,tilt,fl=v;g=q(g);be=q(belt);t=np.radians(tilt)
-        s0,s1=scab((be[0]+46*np.cos(t),be[1]-46*np.sin(t)),tilt);s0.alpha_composite(s1)   # batch 2 layout: all of it behind the body
+        s0,s1=scab((be[0]+HIP*np.cos(t),be[1]-HIP*np.sin(t)),tilt);s0.alpha_composite(s1)   # batch 2 layout: all of it behind the body
         w=np.array(blade(ang,g,flip=bool(fl)));yy,xx=np.mgrid[0:H,0:W];r=np.radians(ang);u=(xx-g[0])*np.cos(r)-(yy-g[1])*np.sin(r)
         w[(u<-7)&(np.array(c)[...,3]>0)]=0;top=[Image.fromarray(w),hand(c,bx(f))]
     elif kind in('hilt','thumb'):
@@ -65,12 +68,15 @@ def pose(m,i):
     else:
         f,fb,mouth,nb=v;f=q(f);mo=q(mouth);tilt=np.degrees(np.arctan2(mo[1]-f[1],f[0]-mo[0]));s0,s1=scab(mo,tilt,False)
         top=[blade(180+tilt,f,hi=np.hypot(f[0]-mo[0],f[1]-mo[1])+5),s1,hand(c,bx(fb))]+([hand(c,bx(nb))] if nb else [])
+    full=s0.copy();full.alpha_composite(s1);yy,xx=np.where(np.array(full)[...,3]>0);t=np.radians(tilt);u=xx*np.cos(t)-yy*np.sin(t)
+    LEN[m,i]=(kind,round(float(u.max()-u.min())+1))
     o=layer()
     for z in(s0,c,*top):o.alpha_composite(z)
     return o
 if __name__=='__main__':
     for m in(sys.argv[1:] or P):
         for i in range(len(P[m])):pose(m,i).save(S+f'w/k3_{m}_{i}.png')
+    print(LEN)
     A=[(m,i) for m in P for i in range(len(P[m]))]
     for n in range(0,17,6):
         o=Image.new('RGBA',(3*330,2*330),(255,255,255,255))

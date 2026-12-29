@@ -3,7 +3,7 @@ from lib import *
 from refsheet import font
 from PIL import ImageDraw
 import os
-D='/home/yoyo/test-claude-hakuen3/tools/pixellab/pxa/h01/b3/keys/';O=S+'vr/batch3/r1/';os.makedirs(O,exist_ok=True)
+D='/home/yoyo/test-claude-hakuen3/tools/pixellab/pxa/h01/b3/keys/';O=S+'vr/batch3/r2/';os.makedirs(O,exist_ok=True)
 N=[('nspecial','Fente écarlate (neutre)',['a. immobile, main sur la poignée','b. fin de la coupe','c. rengaine']),
    ('sspecial','Ruée-iaï (côté)',['a. prêt à partir','b. réapparaît derrière l\'ennemi, dos à lui','c. rengaine sans se retourner']),
    ('uspecial','Coupe en spirale (haut)',['a. ramassé, lame basse','b. coupe montante','c. coupe en tournant','d. dernière coupe, droit vers le haut']),
