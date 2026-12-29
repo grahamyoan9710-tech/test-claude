@@ -22,6 +22,8 @@ namespace ClashHorizon.Game
         Vector2 shake;
         int endTimer;
         readonly Fx fx = new Fx();
+        readonly UltAura aura = new UltAura();
+        readonly WeaponDrops drops = new WeaponDrops();
         int shown;  // frames drawn, for « PRÊTS ? »
         readonly float[] popValue, seenPercent;  // « +14 % »: the damage a fighter took, summed over a combo
         readonly int[] popAge;
@@ -143,6 +145,8 @@ namespace ClashHorizon.Game
         {
             fx.OnEvents(m);
             fx.Update(m);
+            aura.Update(m, fx);
+            drops.Update(m, fx);
             TrackCallouts();  // shortcut: always, until the menus' attract mode (P4) skips it
         }
 
@@ -221,11 +225,11 @@ namespace ClashHorizon.Game
                 GameEvent orb = null;  // won by breaking the Clash Orb: its spark flies to the winner first
                 foreach (var o in m.events) if (o.type == EvType.OrbBreak && o.a == e.a) orb = o;
                 if (orb != null) { starFrom = orb.pos; starTo = e.a; starT = 0; }
-                else UltReadyFx(e.a);
+                else aura.Burst(m.fighters[e.a], fx);
             }
-            if (starTo >= 0 && ++starT >= 36)  // there: its column of light
+            if (starTo >= 0 && ++starT >= 36)  // there: the ultimate's burst
             {
-                if (m.fighters[starTo].Active()) UltReadyFx(starTo);
+                if (m.fighters[starTo].Active()) aura.Burst(m.fighters[starTo], fx);
                 starTo = -1;
             }
         }
@@ -245,13 +249,6 @@ namespace ClashHorizon.Game
                 }
                 else if (age[i] < 1000) ++age[i];
             }
-        }
-
-        // The ultimate's column of light: the owner's ParticleFX one, else the shared one.
-        void UltReadyFx(int who)
-        {
-            Vec2 at = m.fighters[who].pos;
-            if (!fx.MoveFx(m, who, "pfx_ult_ready", at)) fx.MoveFx(m, who, "sys_ult_ready", at);
         }
 
         public void UpdateCamera(bool snap)
@@ -362,8 +359,9 @@ namespace ClashHorizon.Game
             Render.LightArena(m, cam);  // the effects' light on the platforms, the shadows
             var back = Render.BeforeFighters(m);
             Render.DrawOrb(m, time);
-            Render.DrawItems(m, time);
+            aura.DrawDim();
             fx.DrawBack();
+            drops.DrawBack(m, cam);
             // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri always; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 3; ++pass)
@@ -371,7 +369,10 @@ namespace ClashHorizon.Game
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
                     bool over = f.state == FState.Attack ? f.weapon >= 0 || f.def.hero == Hero.H02 : f.state == FState.Holding && f.def.hero == Hero.H02;
-                    if (pass == (over ? 2 : late ? 1 : 0) && f.id != star) Render.DrawFighter(f, m, time, debug);
+                    if (pass != (over ? 2 : late ? 1 : 0) || f.id == star) continue;
+                    aura.Draw(f, m, false);
+                    Render.DrawFighter(f, m, time, debug, aura.Light(f));
+                    aura.Draw(f, m, true);
                 }
             if (star >= 0)
             {
@@ -382,6 +383,7 @@ namespace ClashHorizon.Game
             Render.DrawBeams(m);
             Render.DrawProjectiles(m, time);
             fx.DrawImpacts();
+            drops.DrawFront(m);
             Render.DrawReflections(m, cam, back, time);
             if (debug)  // F1: the blast zone, the platforms and the ledges
             {
@@ -399,7 +401,7 @@ namespace ClashHorizon.Game
             DrawCallouts();
             Rl.EndMode2D();
             Render.DrawOffscreenBubbles(m, cam, time);
-            Render.DrawItemPrompts(m, cam, time);
+            drops.DrawPrompts(m, cam, f => f.cpu || (online != null && f.port != online.Port) ? -1 : Controls.PortDevice(f.port));
             Render.DrawHud(m, fx.hudHit, time);
             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
             DrawUltCutIn();
@@ -509,7 +511,7 @@ namespace ClashHorizon.Game
             Rl.DrawRectangleRec(640 - l * 0.5f, 470, l, 4, Ui.kSilver);
         }
 
-        // match_screen.cpp drawCallouts: the Clash Orb's spark over whoever holds the ultimate, « +14 % » over a hit fighter.
+        // match_screen.cpp drawCallouts: « +14 % » over a hit fighter, the Clash Orb's spark flying to its winner.
         void DrawCallouts()
         {
             if (m.freezeTimer > 0) return;  // not over an ultimate's cinematic
@@ -517,13 +519,6 @@ namespace ClashHorizon.Game
             {
                 if (!f.Active() || f.state == FState.Grabbed) continue;
                 int i = f.id;
-                if (f.finalSmash && i != starTo)  // the spark turning over whoever holds the ultimate
-                {
-                    Vec2 c = Render.UltStarPos(m, i);
-                    float rot = (float)((float)(time * 2.0f) * MathF.PI / 9.0f);
-                    Ui.Spark(new Vector2(c.x, c.y), 15.0f, rot, Ui.kInk, 0.24f);
-                    Ui.Spark(new Vector2(c.x, c.y), 12.0f, rot, Rl.WHITE);
-                }
                 if (i < popAge.Length && popAge[i] < 70 && !fx.ComboShown(i))  // « +14 % » rising over its tag (a combo has its counter)
                 {
                     int age = popAge[i];
@@ -539,7 +534,7 @@ namespace ClashHorizon.Game
             if (starTo >= 0)  // flying from the broken orb to its winner, on an arc
             {
                 Fighter f = m.fighters[starTo];
-                Vec2 to = Render.UltStarPos(m, starTo), mid = (starFrom + to) * 0.5f + new Vec2(0.0f, -140.0f);
+                Vec2 to = f.Center(), mid = (starFrom + to) * 0.5f + new Vec2(0.0f, -140.0f);
                 for (int k = 2; k >= 0; --k)  // two fading copies behind it
                 {
                     float t = Smoothstep(Maxf(0.0f, starT - k * 3.0f) / 36.0f), u = 1.0f - t;

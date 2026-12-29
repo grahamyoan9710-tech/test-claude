@@ -19,6 +19,7 @@ namespace ClashHorizon.Game
             public bool flip;
             public int t, follow = -1;  // the fighter it moves with; -1: none, drawn in front; -2: none, drawn behind
             public Color32 tint = Rl.WHITE;
+            public CharacterDef fire;  // whose colours the crimson and gold sheet takes (Ui.BeginFire); null: its own
             // FxH02.cs: played by that fighter's move from that frame, removed at age `end`; follows in front; grows in
             public int owner = -1, move, from, end = int.MaxValue;
             public bool front;
@@ -95,6 +96,15 @@ namespace ClashHorizon.Game
             if (!name.StartsWith("pfx_", StringComparison.Ordinal) || FxArt.InfoOf(name) == null) return;
             sprites.Add(new SpriteFx { name = name, pos = at, size = size, rot = rot, flip = flip, tint = tint ?? Rl.WHITE });
         }
+
+        // The ultimate's and the falling weapons' sheets, in d's colours.
+        internal void Fire(string name, Vec2 at, float size, CharacterDef d, bool behind)
+        {
+            if (FxArt.InfoOf(name) != null) sprites.Add(new SpriteFx { name = name, pos = at, size = size, follow = behind ? -2 : -1, fire = d });
+        }
+
+        internal void Shake(float px) => shake = Maxf(shake, px);
+        internal void Unname(string weapon) => texts.RemoveAll(t => t.text == weapon && t.t <= 1);  // just taken: its plate is still there, naming it
 
         internal bool MoveFx(Match m, int who, string name, Vec2 at, float size = 1.0f)
         {
@@ -410,7 +420,6 @@ namespace ClashHorizon.Game
                         Audio.Play(Sfx.Explosion, Clampf(r / 90.0f, 0.5f, 1.0f), rng.Range(0.9f, 1.1f));
                         break;
                     }
-                    case EvType.WeaponSpawn: Audio.Play(Sfx.WeaponPickup, 0.4f, 0.7f); break;
                     case EvType.WeaponLand: shake = Maxf(shake, 4.0f); Audio.Play(Sfx.Land, 0.7f, 0.8f); Audio.Play(Sfx.ShieldHit, 0.35f, 0.9f); break;
                     case EvType.WeaponSummon:  // the weapon's name over its holder, in its colour
                     {
@@ -541,7 +550,9 @@ namespace ClashHorizon.Game
 
         void DrawSprite(SpriteFx s)
         {
+            if (s.fire != null) Ui.BeginFire(s.fire);
             if (s.t >= 0) FxArt.Draw(s.name, s.t / 60.0f, V(s.pos), s.size * Minf(1.0f, s.grow0 + s.grow * s.t), s.rot, s.flip, 1.0f, s.tint);
+            if (s.fire != null) Ui.EndFire();
         }
 
         // The techniques' effects behind the fighters.

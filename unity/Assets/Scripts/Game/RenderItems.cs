@@ -1,23 +1,12 @@
 using System;
 using ClashHorizon.Core;
 using UnityEngine;
-using static ClashHorizon.Game.Ui;
 
 namespace ClashHorizon.Game
 {
-    // render_items.cpp, render_weapons.cpp's icons and render_body.cpp's portraits.
-    // shortcut: no beacon (the effects are off in the old game too) and no button over the hold bar until the devices (P4).
+    // render_weapons.cpp's icons and render_body.cpp's portraits (the weapons on the stage: WeaponDrops).
     public static partial class Render
     {
-        static CharacterDef OwnerOf(WeaponItem it)
-        {
-            var all = Roster.All();
-            return all[Math.Clamp(it.character, 0, all.Count - 1)];
-        }
-
-        static float BobOf(WeaponItem it, float time) => it.grounded ? MathF.Sin(time * 3.0f + it.age * 0.02f) * 5.0f : 0.0f;
-        static bool BlinkedOut(WeaponItem it) => it.life < 120 && (it.life / 6) % 2 == 0;  // about to vanish
-
         // A picture fitted in a size x size square around center.
         static bool DrawFitted(string name, Vector2 center, float size, float alpha = 1.0f)
         {
@@ -48,41 +37,6 @@ namespace ClashHorizon.Game
             Rl.BeginScissorMode((int)(center.x - side * 0.5f), (int)(center.y - side * 0.5f), (int)side, (int)side);
             DrawPortrait(d, center, radius * 1.9f);
             Rl.EndScissorMode();
-        }
-
-        // The weapons lying on the stage (whose they are: DrawItemPrompts).
-        public static void DrawItems(Match m, float time)
-        {
-            foreach (var it in m.items)
-                if (!BlinkedOut(it))
-                    DrawWeaponIcon(OwnerOf(it), it.slot, new Vector2(it.pos.x, it.pos.y - 46.0f + BobOf(it, time)), 76.0f);
-        }
-
-        // Whose weapon: the owner's portrait in a ring, on the screen; above it, the hold so far.
-        public static void DrawItemPrompts(Match m, Rl.Camera2D cam, float time)
-        {
-            foreach (var it in m.items)
-            {
-                if (BlinkedOut(it)) continue;
-                var d = OwnerOf(it);
-                Vector2 tag = Rl.GetWorldToScreen2D(new Vector2(it.pos.x, it.pos.y - 104.0f + BobOf(it, time)), cam);
-                Rl.DrawCircleV(tag, 21.0f * cam.zoom, Rl.WithAlpha(Common.HitFxColor(d.weapons[it.slot & 1].fx), 0.9f));
-                Rl.DrawCircleV(tag, 18.0f * cam.zoom, new Color32(24, 30, 34, 235));
-                DrawPortraitDisc(d, tag, 18.0f * cam.zoom);
-                if (!it.grounded) continue;
-                Fighter owner = null;  // the closest one that does not have it yet (both, in a mirror match)
-                foreach (var f in m.fighters)
-                    if (f.Active() && ((f.weapons >> it.slot) & 1) == 0 && f.charIndex == it.character &&
-                        (owner == null || (f.pos - it.pos).Len2() < (owner.pos - it.pos).Len2()))
-                        owner = f;
-                if (owner == null || it.hold <= 0) continue;  // (a human owner's button comes with the devices)
-                var bar = new UnityEngine.Rect(tag.x - 34.0f, tag.y - 21.0f * cam.zoom - 17.0f, 68.0f, 9.0f);
-                float k = MathF.Min(1.0f, it.hold / (float)Match.kPickupFrames);
-                var shade = new Color32(12, 12, 18, 230);
-                Slanted(Grow(bar, 2.0f), 4.0f, shade, shade);
-                if (k > 0.0f) Slanted(new UnityEngine.Rect(bar.x, bar.y, bar.width * k, bar.height), 3.0f, kRed, kRedDark);
-                SlantedOutline(Grow(bar, 2.0f), 4.0f, 1.5f, Rl.WHITE);
-            }
         }
     }
 }
