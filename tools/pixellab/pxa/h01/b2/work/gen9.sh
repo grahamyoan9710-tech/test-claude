@@ -1,0 +1,12 @@
+# batch 2, round 2, second draw: body copied from a good earlier picture. gen9.sh <pose> <suffix...>
+. ./gen.sh
+mkdir -p $S/log
+H="Her two hands are held as one: the near fist completely covers the far fist, so only ONE closed fist is visible, and both sleeves lead to that single fist. Exactly two arms and two legs. The hand holds nothing. Crisp dark outline, detailed pixel art, empty background."
+declare -A B=([dtilt0]=dtilt0_l [nair0]=nair0_k [ledgeattack0]=getupattack1_r [getupattack0]=getupattack0_k)
+declare -A D=(
+[dtilt0]="Deep crouch, almost sitting on her back heel, front knee raised, torso leaning a little forward. Both arms reach forward and down to her front side: the fist is just ahead of her front knee's inner side, at knee height, clearly in front of her body, ready to sweep low."
+[nair0]="In mid-air, coiled like a spring, both knees tucked up high, feet off the ground, torso leaning forward over the knees, black trousers. Both forearms reach forward over the front knee and the fist is held just above and ahead of the front knee, at belly height. Hair and coat floating."
+[ledgeattack0]="Climbing up onto the edge of a platform: the front foot is flat on the ground with the front knee bent high against her chest, the back leg drags behind with its knee and toes on the ground, torso leaning far forward over the raised knee, head up. Both arms reach forward over the raised knee, elbows bent, the fist at chin height just ahead of the front knee."
+[getupattack0]="Just rising from the ground after a fall: she sits on the floor, hips and the side of her back thigh resting on the ground, back leg folded on the ground behind her, front foot planted with the front knee up, torso leaning a little back, head low and looking up at the foe. Both forearms rest over her front knee, the fist just ahead of the front knee, at knee height.")
+g(){ python3 $T/tools/pxcli.py image $OUT/$1_$2 --model pro --w 256 --h 256 --style $REF --ref "$REF|the character: keep her face, hair, outfit, colours, proportions and head size exactly" --ref "$OUT/${B[$1]}/f_00.png|the body, size and style to start from, but not the arms" --ref "$S/pg/$1.png|the pose: copy the position and angle of every limb, the torso and where the fist is; the orange arm is her front arm" --desc "The same character, full body, facing right in three-quarter view, face fully visible, small head, lots of empty space around her. ${D[$1]} $H" >$S/log/gen_$1_$2.log 2>&1; }
+m=$1;shift;for s in "$@";do g $m $s & done;wait
