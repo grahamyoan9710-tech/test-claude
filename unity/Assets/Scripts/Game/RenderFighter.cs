@@ -54,6 +54,7 @@ namespace ClashHorizon.Game
             Anim anim = AnimFor(f, m);
             float at = anim.clock + f.id;  // animation time (stops in hit-stop)
             bool usingFs = f.state == FState.Attack && f.move == MoveId.FinalSmash;
+            bool plain = f.def.hero == Hero.H02;  // Fuyuri: her own effects tell her counter and her ultimate, no tint nor sparkles
             MoveDef mv = f.CurrentMove();
 
             float alpha = 1.0f;
@@ -71,7 +72,7 @@ namespace ClashHorizon.Game
                     flashCol = new Color32(255, 235, 120, 255);
                     flash = (float)(0.14f + (float)(0.1f * MathF.Sin((float)(time * 30.0f))));
                 }
-                else if (mv.counterStart >= 0 && !f.counterTriggered && f.moveFrame >= mv.counterStart && f.moveFrame < mv.counterEnd)
+                else if (!plain && mv.counterStart >= 0 && !f.counterTriggered && f.moveFrame >= mv.counterStart && f.moveFrame < mv.counterEnd)
                 {
                     flashCol = new Color32(130, 190, 255, 255);
                     flash = (float)(0.18f + (float)(0.08f * MathF.Sin((float)(time * 25.0f))));
@@ -82,7 +83,7 @@ namespace ClashHorizon.Game
                     flash = MathF.Max(flash, 0.2f);
                 }
             }
-            if (usingFs)
+            if (usingFs && !plain)
             {
                 flashCol = Common.MixColor(Common.HitFxGlow(Fx.HeroElement(f.def.hero)), Rl.WHITE, 0.3f);
                 flash = MathF.Max(flash, (float)(0.1f + (float)(0.04f * MathF.Sin((float)(at * 6.0f)))));
@@ -150,7 +151,7 @@ namespace ClashHorizon.Game
                 FxArt.Draw("pfx_shield", FxArt.LoopTime("pfx_shield", at), cv, r / 100.0f, 0.0f, false, 0.9f, null, false);
             }
             // sparkles all around during the ultimate, stars turning over the head of a dazed fighter
-            if (usingFs && FxArt.InfoOf("pfx_sparkle") is FxArt.Info I)
+            if (usingFs && !plain && FxArt.InfoOf("pfx_sparkle") is FxArt.Info I)
                 FxArt.Draw("pfx_sparkle", at, cv, (float)(1.5f * H) / I.fh, 0.0f, f.facing < 0, alpha, null, false);
             if (f.state == FState.ShieldBreak && f.grounded && FxArt.InfoOf("pfx_stun_stars") is FxArt.Info J)
                 FxArt.Draw("pfx_stun_stars", at, new Vector2(c.x, (float)(c.y - (float)(H * 0.55f))), (float)(0.62f * H) / J.fw, 0.0f, false, alpha, null, false);

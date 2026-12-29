@@ -47,7 +47,9 @@ namespace ClashHorizon.Core
         Counter, Swing, Clank, Countdown, Go, GameSet, OrbSpawn, OrbHit, OrbBreak, FinalSmash, UltReady,
         WeaponSpawn, WeaponLand,
         WeaponSummon, WeaponVanish,  // taken (or switched to) / lost: a = fighter, b = weapon slot, strength = character
-        SuperFlash, Explosion, Reflect, Transform, FormEnd, Capture, Glint
+        SuperFlash, Explosion, Reflect, Transform, FormEnd, Capture, Glint,
+        MarksBurst,  // its spirit marks blow up: a = by whom, b = who carried them, strength = how many
+        TrapLit      // a foe steps on a trap: a = its owner, b = the foe
     }
 
     // A fighter's weapon lying on the stage (or falling on it): its owner takes it by standing on it and holding the
@@ -126,6 +128,8 @@ namespace ClashHorizon.Core
         public int armDelay = 0;     // harmless and motionless while age < armDelay
         public bool ignoreGround = false;
         public bool column = false;  // hits everything above it, not only its circle
+        public int fuse = 0;         // a trap (ProjectileDef.fuse)
+        public bool lit = false;
         public bool ult = false;     // fired by an ultimate: cannot be blocked, countered or reflected
         public bool Armed() => age >= armDelay;
         public Projectile Clone()
@@ -404,6 +408,7 @@ namespace ClashHorizon.Core
             LoseWeapon(f);
             if (f.form >= 0) EndForm(f);
             f.captor = -1;
+            f.marks = 0;
             if (f.lastHitBy >= 0 && f.lastHitBy != f.id && frame - f.lastHitFrame < 600)
                 fighters[f.lastHitBy].kos++;
             f.falls++;
@@ -604,6 +609,7 @@ namespace ClashHorizon.Core
                 f.finalSmash = false;
                 f.ult = 0.0f;
                 f.captor = -1;
+                f.marks = 0;
                 LoseWeapon(f);
                 if (f.form >= 0) EndForm(f);
                 SetState(f, FState.Air);

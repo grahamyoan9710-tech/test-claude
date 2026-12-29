@@ -90,6 +90,8 @@ namespace ClashHorizon.Core
         public int lastHitBy = -1;
         public int lastHitFrame = -10000;
         public float lastKnockback = 0.0f;
+        public int marks = 0;      // spirit marks it carries (HitboxDef.marks)
+        public int markTimer = 0;  // frames before they fade
 
         // Ledges / grabs / platforms
         public int ledge = -1;

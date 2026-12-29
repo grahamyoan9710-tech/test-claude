@@ -343,19 +343,19 @@ namespace ClashHorizon.Game
         }
 
         // render_body.cpp drawArtDisc: the face of the character's art in a disc, or the portrait without art.
-        // shortcut: only Hakuen's art is framed (kArtFaces), the others get their portrait; add a face per art when one ships.
+        // shortcut: only Hakuen's and Fuyuri's art is framed (kArtFaces), the others get their portrait; add a face per art when one ships.
         static readonly Vector2[] discPts = new Vector2[40], discUv = new Vector2[40], fanQ = new Vector2[4], fanUv = new Vector2[4];
         public static void DrawArtDisc(Core.CharacterDef d, Vector2 center, float radius)
         {
             const float kSpan = 1.1f;
-            if (d.id != "h01" || !StageArt.PictureSize("h01_art", out float w, out float h) || w <= 0.0f || h <= 0.0f)
+            if (!(d.id is "h01" or "h02") || !StageArt.PictureSize(d.id + "_art", out float w, out float h) || w <= 0.0f || h <= 0.0f)
             {
                 Render.DrawPortraitDisc(d, center, radius);
                 return;
             }
             float k = 2.0f * radius / (kSpan * w);
             var at = new Vector2(center.x, center.y + 0.08f * kSpan * w * k);
-            var face = new Vector2(0.72f * w, 0.51f * h);
+            var face = d.id == "h02" ? new Vector2(0.62f * w, 0.40f * h) : new Vector2(0.72f * w, 0.51f * h);
             for (int i = 0; i < 40; ++i)
             {
                 float a = i * MathF.PI * 2.0f / 40.0f;
@@ -363,7 +363,7 @@ namespace ClashHorizon.Game
                 Vector2 src = face + (discPts[i] - at) / k;
                 discUv[i] = new Vector2(src.x / w, src.y / h);
             }
-            Texture tex = StageArt.Picture("h01_art");
+            Texture tex = StageArt.Picture(d.id + "_art");
             for (int i = 1; i + 1 < 40; ++i)
             {
                 fanQ[0] = discPts[0]; fanQ[1] = discPts[i]; fanQ[2] = fanQ[3] = discPts[i + 1];

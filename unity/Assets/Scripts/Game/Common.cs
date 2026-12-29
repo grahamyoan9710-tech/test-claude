@@ -112,7 +112,7 @@ namespace ClashHorizon.Game
         // The fiche's title (screen_gallery.cpp), the name on a fighter's card.
         public static string Nick(CharacterDef d) => d.id switch
         {
-            "p02" => "GIVRE STELLAIRE", "p03" => "BRASIER ROUGE", "p07" => "FOUDRE ROUGE", "p08" => "LUMIÈRE BLANCHE", "h01" => "HAKUEN",
+            "p02" => "GIVRE STELLAIRE", "p03" => "BRASIER ROUGE", "p07" => "FOUDRE ROUGE", "p08" => "LUMIÈRE BLANCHE", "h01" => "HAKUEN", "h02" => "FUYURI",
             _ => d.series.ToUpperInvariant(),
         };
     }

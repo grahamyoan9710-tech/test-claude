@@ -7,8 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 copy() { mkdir -p "$2" && rsync -a --delete --exclude='*.meta' "${@:3}" "$1/" "$2/"; }
-# Unity ships only the 2 playable characters, Hakuen (h01) and p02 (yoyo, 1 Dec 2026): hide the others so --delete drops them
-copy assets/sprites unity/Assets/Resources/Sprites --filter='H *p0[378]_*'
+# Unity ships only the 2 playable characters, Hakuen (h01) and Fuyuri (h02): hide the others so --delete drops them
+copy assets/sprites unity/Assets/Resources/Sprites --filter='H *p0[2378]_*'
 copy assets/audio unity/Assets/Resources/Audio
 copy assets/fonts unity/Assets/Resources/Fonts
 # head (zip releases): the checkout is shared with other sessions, so an asset left modified or new there is put
@@ -17,7 +17,7 @@ if [ "${1:-}" = head ]; then
   { git diff --name-only HEAD -- assets/sprites assets/audio assets/fonts; git ls-files --others --exclude-standard assets/sprites assets/audio assets/fonts; } |
   while read -r f; do
     dst=unity/Assets/Resources/$(echo "${f#assets/}" | sed 's/^sprites/Sprites/; s/^audio/Audio/; s/^fonts/Fonts/')
-    case "$f" in *p0[378]_*) continue ;; esac
+    case "$f" in *p0[2378]_*) continue ;; esac
     if git cat-file -e "HEAD:$f" 2>/dev/null; then git show "HEAD:$f" > "$dst"; else rm -f "$dst"; fi
     echo "sync head: $f"
   done

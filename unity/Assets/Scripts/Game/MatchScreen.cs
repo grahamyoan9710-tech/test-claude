@@ -153,10 +153,11 @@ namespace ClashHorizon.Game
         // main.cpp --ult, --weapon, --skill (with --demo): the first fighter shows off, the second stands still.
         int ultShow = -2, weaponShow = -1;
         char skillShow;
+        float skillGap;  // how far the foe stands
         bool ultFired;
         public void ShowUltimate(int slot) { ultShow = Math.Clamp(slot, -1, 1); if (brains.Count > 1) brains[1].SetDummy(CpuBrain.kDummyStand); }
         public void ShowWeapon(int slot) => weaponShow = slot;
-        public void ShowSkill(char dir) { skillShow = dir; if (brains.Count > 1) brains[1].SetDummy(CpuBrain.kDummyStand); }
+        public void ShowSkill(char dir, float gap) { (skillShow, skillGap) = (dir, gap); if (brains.Count > 1) brains[1].SetDummy(CpuBrain.kDummyStand); }
 
         void DemoShows()
         {
@@ -185,15 +186,16 @@ namespace ClashHorizon.Game
                 inputs[f.port] = new InputState();
                 if (skillShow == 'j')  // its M1 combo (jab, jab2, jab3): a press every 12 frames, the dummy within the blade's reach
                 {
-                    if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-80.0f, 0.0f));
+                    if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
                     inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
                 }
                 else if (m.frame > 260 && m.frame % 150 == 0 && f.grounded && f.state != FState.Attack)
                 {
-                    (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(130.0f, 0.0f));
+                    (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
                     inputs[f.port].special = true;
                     inputs[f.port].stick = skillShow == 's' ? new Vec2(1, 0) : skillShow == 'u' ? new Vec2(0, -1) : skillShow == 'd' ? new Vec2(0, 1) : new Vec2(0, 0);
                 }
+                if (f.CurrentMove()?.counterStart >= 0 && f.moveFrame == 6) inputs[m.fighters[1].port].attack = true;  // a counter needs a blow
             }
         }
 
@@ -360,14 +362,14 @@ namespace ClashHorizon.Game
             aura.DrawDim();
             fx.DrawBack();
             drops.DrawBack(m, cam);
-            // Grabbed fighters and victims are drawn late so they stay visible, then Hakuen over them during its weapon attacks (the blade stays in sight); a final smash darkens the scene behind its user.
+            // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri always; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             for (int pass = 0; pass < 3; ++pass)
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    bool blade = f.state == FState.Attack && f.weapon >= 0 && f.def.hero == Hero.H01;
-                    if (pass != (blade ? 2 : late ? 1 : 0) || f.id == star) continue;
+                    bool over = f.state == FState.Attack ? f.weapon >= 0 || f.def.hero == Hero.H02 : f.state == FState.Holding && f.def.hero == Hero.H02;
+                    if (pass != (over ? 2 : late ? 1 : 0) || f.id == star) continue;
                     aura.Draw(f, m, false);
                     Render.DrawFighter(f, m, time, debug, aura.Light(f));
                     aura.Draw(f, m, true);
@@ -474,11 +476,11 @@ namespace ClashHorizon.Game
             }
             if (s >= 0.5f) Ui.SwooshFrame((int)((s - 0.5f) * 24.0f), 370 + 1420.0f * o, 334, 900, 160, Rl.WithAlpha(deep, keep));
             float un = Ui.Seg(s, 0.6f, 1.05f), an = un * keep;
-            if (an > 0.0f)  // the ultimate's name, fitted to 860 px
+            if (an > 0.0f)  // the ultimate's name, fitted to 860 px (Fuyuri: 660, clear of the arm she holds out)
             {
                 string nm = f.MoveDef(MoveId.FinalSmash).name.ToUpperInvariant();  // upperFr: the same for French names
-                float em = 96.0f;
-                while (em > 48.0f && Ui.BigWidth(nm, em, Ui.Face.Cond) > 860.0f) em -= 2.0f;
+                float em = 96.0f, room = f.def.hero == Hero.H02 ? 660.0f : 860.0f;
+                while (em > 48.0f && Ui.BigWidth(nm, em, Ui.Face.Cond) > room) em -= 2.0f;
                 float w = Ui.BigWidth(nm, em, Ui.Face.Cond);
                 Ui.Big(nm, (float)(1224.0f - w + 60.0f * (1.0f - un) + 1420.0f * o), (float)(324.0f + (96.0f - em) * 0.42f), em, Ui.Face.Cond,
                        Rl.WithAlpha(Rl.WHITE, an), 0.84f, 0.0f, 0.0f, Ui.kNight);

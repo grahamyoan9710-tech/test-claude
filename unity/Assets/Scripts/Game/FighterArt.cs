@@ -13,8 +13,8 @@ namespace ClashHorizon.Game
             kSheetJump = 5, kSheetAirJump = 6, kSheetFall = 7, kSheetLand = 8, kSheetShield = 9, kSheetRoll = 10,
             kSheetSpotDodge = 11, kSheetAirDodge = 12, kSheetHurt = 13, kSheetTumble = 14, kSheetKnockdown = 15,
             kSheetGetUp = 16, kSheetHelpless = 17, kSheetLedge = 18, kSheetClimb = 19, kSheetHold = 20,
-            kSheetGrabbed = 21, kSheetDizzy = 22, kSheetVictory = 23, kSheetDash = 24,
-            kSheetMove0 = 25,                                     // + MoveId: one clip per move
+            kSheetGrabbed = 21, kSheetDizzy = 22, kSheetVictory = 23, kSheetDash = 24, kSheetAirHurt = 25,
+            kSheetMove0 = 26,                                     // + MoveId: one clip per move
             kSheetWeapon0 = kSheetMove0 + MoveId.MOVE_COUNT,      // + MoveId: the move done with weapon slot 0
             kSheetWeapon1 = kSheetWeapon0 + MoveId.MOVE_COUNT,    // ... with weapon slot 1
             kSheetWState0 = kSheetWeapon1 + MoveId.MOVE_COUNT,    // + state: the state while holding weapon slot 0
@@ -30,6 +30,7 @@ namespace ClashHorizon.Game
             public float fw, fh, ax, ay, pxPerH = 1;     // frame size, the feet, pixels per fighter height
             public float fps = 15.0f, drop;
             public int lastAir = -1;  // up specials: the last frame drawn in the air
+            public int[] ticks;       // how long each drawing shows, in game frames, for the whole clip; null: evenly, round its impacts
         }
 
         sealed class Art
@@ -58,7 +59,7 @@ namespace ClashHorizon.Game
             {
                 string[] states = { "idle", "walk", "run", "crouch", "jumpsquat", "jump", "airjump", "fall", "land",
                     "shield", "roll", "spotdodge", "airdodge", "hurt", "tumble", "knockdown", "getup", "helpless",
-                    "ledge", "climb", "hold", "grabbed", "dizzy", "victory", "dash" };
+                    "ledge", "climb", "hold", "grabbed", "dizzy", "victory", "dash", "airhurt" };
                 string[] moves = { "jab", "jab2", "jab3", "ftilt", "utilt", "dtilt", "dashattack", "fsmash", "usmash",
                     "dsmash", "nair", "fair", "bair", "uair", "dair", "nspecial", "sspecial", "uspecial", "dspecial",
                     "grab", "pummel", "fthrow", "bthrow", "uthrow", "dthrow", "ledgeattack", "getupattack", "extra1",
@@ -103,7 +104,8 @@ namespace ClashHorizon.Game
 
         static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
-        // "sheet <who> <anim> frames fw fh ax ay pxPerH loop [impacts] [fps] [drop]", as loadSheets' sscanf reads it.
+        // "sheet <who> <anim> frames fw fh ax ay pxPerH loop [impacts] [fps] [drop] [ticks]", as loadSheets' sscanf reads it.
+        // ticks "5,4,7,7": Fuyuri's (scripts/import_h02.py), the same length as the move.
         static void LoadSheets(Art A, string fighter)
         {
             foreach (string line in SpriteIndex().Split('\n'))
@@ -122,7 +124,8 @@ namespace ClashHorizon.Game
                 var tex = Resources.Load<Texture2D>("Sprites/" + key);
                 if (tex == null) continue;
                 var S = A.sheets[id];
-                S.lastAir = anim.Contains("uspecial") ? LastAirFrame(tex, frames, (int)fw, ay, pxh) : -1;
+                S.ticks = t.Length > 13 ? Array.ConvertAll(t[13].Split(','), int.Parse) : null;
+                S.lastAir = anim.Contains("uspecial") && S.ticks == null ? LastAirFrame(tex, frames, (int)fw, ay, pxh) : -1;
                 S.tex = tex;  // mipmaps, trilinear and the -0.6 bias come from the import (SpriteImport.cs)
                 S.frames = frames;
                 S.fw = fw; S.fh = fh; S.ax = ax; S.ay = ay; S.pxPerH = pxh;
@@ -224,12 +227,33 @@ namespace ClashHorizon.Game
             Rl.SetTextureFilter(S.tex, FilterMode.Trilinear);
         }
 
+        static int Total(Sheet S)
+        {
+            int n = 0;
+            foreach (int k in S.ticks) n += k;
+            return n;
+        }
+
+        static int TickFrame(Sheet S, float t)
+        {
+            int i = 0;
+            for (t += 1e-3f; i < S.frames - 1 && t >= S.ticks[i]; ++i) t -= S.ticks[i];
+            return i;
+        }
+
+        public static bool Loops(CharacterDef d, int sheet) => Ok(d, sheet)?.loop ?? false;
+        // A clip's length in game frames, 0 without `ticks`, and its drawing `seconds` in, the last one held.
+        public static int SheetTicks(CharacterDef d, int sheet) => Ok(d, sheet) is { ticks: { } } S ? Total(S) : 0;
+        public static int FrameAt(CharacterDef d, int sheet, float seconds) =>
+            Ok(d, sheet) is not { } S ? 0 : S.ticks != null ? TickFrame(S, seconds * 60.0f) : Math.Min(S.frames - 1, (int)(seconds * S.fps));
+
         // The clip's frame at pose.sheetT, each blow's frame held while its hitbox is out (sheetHitA..B).
         public static int ClipFrame(Sheet S, Pose pose)
         {
             if (S.loop && pose.sheetPhase >= 0.0f) return (int)MathF.Floor((float)(pose.sheetPhase * S.frames)) % S.frames;
             if (S.loop) return (int)MathF.Floor((float)(Maxf(0.0f, pose.sheetT) * S.fps)) % S.frames;
             float t = Clampf(pose.sheetT, 0.0f, 1.0f);
+            if (S.ticks != null) return TickFrame(S, t * Total(S));
             int m = Math.Min(S.nImpacts, pose.sheetHits);
             if (m == 0) return Math.Clamp((int)(float)(t * S.frames), 0, S.frames - 1);
             int from = pose.sheetFrom;

@@ -17,7 +17,26 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(8, FighterArt.SheetFrames(h01, FighterArt.kSheetMove0 + MoveId.Jab));
             // the last airborne frame, found in the pixels (Python/PIL gives the same)
             Assert.AreEqual(6, FighterArt.SheetLastAir(h01, FighterArt.kSheetMove0 + MoveId.USpecial));
-            Assert.AreEqual(5, FighterArt.SheetLastAir(Def("p02"), FighterArt.kSheetWeapon1 + MoveId.USpecial));
+        }
+
+        [Test]
+        public void Fuyuri_HerClipsLastAsLongAsHerMoves()  // scripts/import_h02.py and RosterH02.cs say the same
+        {
+            var d = Def("h02");
+            for (int i = 0; i < MoveId.MOVE_COUNT; ++i)
+                if (d.moves[i].duration > 0) Assert.AreEqual(d.moves[i].duration, FighterArt.SheetTicks(d, FighterArt.kSheetMove0 + i), d.moves[i].name);
+            for (int s = 0; s < 2; ++s)
+                foreach (var (id, m) in d.weapons[s].moves)
+                    Assert.AreEqual(m.duration, FighterArt.SheetTicks(d, FighterArt.kSheetWeapon0 + s * MoveId.MOVE_COUNT + id), m.name);
+            // jab: 2,1,4...: her palm is out on the third drawing, as long as its hitbox
+            Assert.AreEqual(new[] { 0, 1, 2, 2, 3 }, new[] { 1, 2, 3, 6, 7 }.Select(t => FighterArt.FrameAt(d, FighterArt.kSheetMove0 + MoveId.Jab, t / 60.0f)).ToArray());
+        }
+
+        [Test]
+        public void Fuyuri_HerEffectsAreThere()
+        {
+            foreach (string n in "cut cut_crit star star_crit pop palm charm slide slam spiral spiral_front ward lift lift_front trap seal mark storm storm_front final".Split(' '))
+                Assert.IsNotNull(FxArt.InfoOf("pfx_h02_" + n), n);
         }
 
         [Test]

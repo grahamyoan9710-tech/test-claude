@@ -1,0 +1,21 @@
+{
+ "status": "done",
+ "job_id": "e3627ffa-ab42-4c9c-94cf-ba68bb77e271",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:ccdd454c-0dc7-47d1-963a-1ee63d9692a4",
+  "last_frame_url": "upload:cca3c1f2-4100-48e3-8d11-aaf099dc7384",
+  "seed": 2,
+  "description": "she keeps her fighting stance and breathes slowly, her shoulders rise and fall a little, one hand stays raised with two fingers up, the other fist stays low at her side, her long hair and ribbons sway gently, her feet do not move",
+  "frame_count": 12,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "an adult woman with very long dark brown-black hair falling to her knees, tied in a high ponytail with long red ribbons and a cluster of red and gold beads, a long front lock, red eyes, a white shrine maiden robe with very long wide sleeves with red patterns and red cuffs, worn off her bare shoulders, a black top with a red collar, a wide red belt with a gold buckle, a red and gold front sash, a long white and red skirt panel over a red and black checkered underskirt, sheer black stockings with garters, red and black heeled boots with gold buckles",
+  "initial_pose": "fighting stance turned three-quarter to the right, one hand raised with two fingers up, the other fist low at her side"
+ },
+ "reply": "id: e3627ffa-ab42-4c9c-94cf-ba68bb77e271\njob_id: e3627ffa-ab42-4c9c-94cf-ba68bb77e271\ndescription: she keeps her fighting stance and breathes slowly, her shoulders rise and fall a little, one hand stays raised with two fingers up, the other fist stays low at her side, her long hair and ribbons sway gently, her feet do not move\nframes: 12\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 2\ncost: 2 generations\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"e3627ffa-ab42-4c9c-94cf-ba68bb77e271\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/e3627ffa-ab42-4c9c-94cf-ba68bb77e271/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: fccfa03d-bda2-50e9-8324-011fdf23b58b\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "pxa/base/h02_talisman256.png",
+ "last": "pxa/base/h02_talisman256.png",
+ "frames": 13,
+ "charged": "2 generations"
+}
