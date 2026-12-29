@@ -1,8 +1,8 @@
-"""A new map's concept frame: its PixelLab backdrop and platform kit laid out like a fight (two fighters for scale).
+"""A new map's concept frame: its PixelLab backdrop and platforms laid out like a fight (two fighters for scale).
 
-python3 tools/maps2d/concept_mock.py BG.png KIT.png OUT.png
-BG: a 688x384 backdrop (shown x2 like in the game). KIT: the 480x160 kit, a long platform and a short thin one on
-transparency (tools/pixellab/pxa/arenas/gen_kits.sh). Sizes are fractions of the 1280x720 frame, read off
+python3 tools/maps2d/concept_mock.py BG.png SOLID.png THIN.png OUT.png
+BG: a 688x384 backdrop (shown x2 like in the game). SOLID, THIN: one platform each on transparency, seen slightly
+from above (tools/pixellab/pxa/arenas/gen_platforms.sh). Sizes are fractions of the 1280x720 frame, read off
 docs/captures/kurenai.jpg: fighters 17 % of the height, main floor at 56 %, thin platforms at 30 %.
 """
 import sys
@@ -14,20 +14,16 @@ W, H = 1280, 720
 ROOT = __file__.rsplit('/tools/', 1)[0]
 
 
-def pieces(kit):
-    """The kit's two biggest opaque parts, largest first, each cropped with the row its walkable top lies on."""
-    a = np.asarray(kit)[:, :, 3] > 40
+def piece(path):
+    """A platform picture's biggest opaque part, cropped, with the row its fighters stand on."""
+    pic = Image.open(path).convert('RGBA')
+    a = np.asarray(pic)[:, :, 3] > 40
     lab, n = ndimage.label(ndimage.binary_closing(a, iterations=2))
-    sizes = ndimage.sum(a, lab, range(1, n + 1))
-    out = []
-    for i in np.argsort(sizes)[::-1][:2]:
-        ys, xs = np.nonzero(lab == i + 1)
-        crop = kit.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
-        m = np.asarray(crop)[:, :, 3] > 40
-        top = int(np.argmax(m.mean(1) > 0.6))  # first row covering most of the width = the walkable top
-        out.append((crop, top))
-    assert len(out) == 2, 'the kit needs two platforms'
-    return out
+    assert n > 0, path + ' is empty'
+    ys, xs = np.nonzero(lab == 1 + int(np.argmax(ndimage.sum(a, lab, range(1, n + 1)))))
+    crop = pic.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    back = int(np.argmax((np.asarray(crop)[:, :, 3] > 40).mean(1) > 0.6))  # the floor's back edge
+    return crop, back + round(0.14 * crop.height)  # shortcut: feet a little in front of the back edge, by eye
 
 
 def put(frame, pic, cx, top_y, width, top_row):
@@ -45,13 +41,13 @@ def fighter(frame, sheet, fw, fh, ax, ay, cx, floor, flip):
     frame.alpha_composite(pic, (round(cx - ax * k), round(floor - ay * k)))
 
 
-def main(bg_path, kit_path, out_path):
+def main(bg_path, solid_path, thin_path, out_path):
     bg = Image.open(bg_path).convert('RGBA')
     k = max((W + 80) / bg.width, (H + 80) / bg.height)  # StageArt.DrawBackground's cover
     bg = bg.resize((round(bg.width * k), round(bg.height * k)), Image.NEAREST)
     frame = Image.new('RGBA', (W, H))
     frame.alpha_composite(bg, ((W - bg.width) // 2, (H - bg.height) // 2))
-    (solid, st), (thin, tt) = pieces(Image.open(kit_path).convert('RGBA'))
+    (solid, st), (thin, tt) = piece(solid_path), piece(thin_path)
     floor, ledge = 0.56 * H, 0.30 * H
     put(frame, solid, W / 2, floor, 0.80 * W, st)
     for cx in (0.21 * W, 0.79 * W):
@@ -62,4 +58,4 @@ def main(bg_path, kit_path, out_path):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
