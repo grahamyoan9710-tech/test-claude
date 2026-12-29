@@ -64,10 +64,10 @@ namespace ClashHorizon.Game
             int d = bound[port & 3];
             if (d >= 0)
             {
-                if (d < kPad1) return ReadKeys(d);
+                if (d < kPad1) return ReadKeys(d, port);
                 return PadAt(d - kPad1) is Gamepad g ? ReadPad(g, port) : new InputState();  // unplugged: still
             }
-            InputState s = ReadKeys(port);
+            InputState s = ReadKeys(port, port);
             if (Any(s))
             {
                 lastDevice[port & 3] = port == 1 ? kKeyboard2 : kKeyboard1;
@@ -115,7 +115,7 @@ namespace ClashHorizon.Game
             bool on = kb.enterKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame
                 || kb.dKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame
                 || arrows && (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
-            foreach (Key k in Settings.Current.keys[0]) on |= kb[k].wasPressedThisFrame;
+            foreach (Key k in Settings.Current.PresetOf(0).keys[0]) on |= kb[k].wasPressedThisFrame;
             return on;
         }
         // controls.cpp readMenuNavFor(device).confirm: that device's own confirm key or A (the results screen's ready chips)
@@ -267,7 +267,13 @@ namespace ClashHorizon.Game
             return nav;
         }
 
-        public static Key KeyFor(int dev, Action a) => Settings.Current.keys[dev == kKeyboard2 ? 1 : 0][(int)a];
+        // the player on that device: their preset gives its prompts
+        static int PlayerOn(int dev)
+        {
+            int p = Array.IndexOf(bound, dev);
+            return p >= 0 ? p : Math.Max(0, Array.IndexOf(lastDevice, dev));
+        }
+        public static Key KeyFor(int dev, Action a) => Settings.Current.PresetOf(PlayerOn(dev)).keys[dev == kKeyboard2 ? 1 : 0][(int)a];
 
         // controls.cpp keyName: French names for the special keys, the layout's own letter for the others
         public static string KeyName(Key k)
@@ -367,12 +373,7 @@ namespace ClashHorizon.Game
         }
 
         // the action's first button for the player on that pad (its prompt)
-        public static PadButton PadButtonFor(int dev, Action a)
-        {
-            int p = Array.IndexOf(bound, dev);
-            if (p < 0) p = Math.Max(0, Array.IndexOf(lastDevice, dev));
-            return Settings.Current.pads[p][(int)a, 0];
-        }
+        public static PadButton PadButtonFor(int dev, Action a) => Settings.Current.PresetOf(PlayerOn(dev)).pad[(int)a, 0];
         public static int LastPadDevice { get; private set; } = kPad1;  // the pad used last
 
         // controls.cpp pollPads: the prompts follow the last device used, a key back to the keyboard's, a pad's press or new pad to its own.
@@ -459,13 +460,13 @@ namespace ClashHorizon.Game
         public static PadFamily PromptFamily() => Forced(promptFamily);
         public static PadFamily DeviceFamily(int dev) => Forced(PadAt(dev - kPad1) is Gamepad g ? FamilyOf(g) : promptFamily);
 
-        static InputState ReadKeys(int port)
+        static InputState ReadKeys(int board, int player)
         {
             var s = new InputState { tapJump = Settings.Current.tapJump, digital = true };  // the Up key jumps too (Paramètres > Jeu)
             var kb = Keyboard.current;
-            if (kb == null || port > 1) return s;
-            Key[] k = Settings.Current.keys[port];
-            bool Down(int action) => kb[k[action]].isPressed || (port == 1 && action >= 4 && kb[numpad[action - 4]].isPressed);
+            if (kb == null || board > 1) return s;
+            Key[] k = Settings.Current.PresetOf(player).keys[board];
+            bool Down(int action) => kb[k[action]].isPressed || (board == 1 && action >= 4 && kb[numpad[action - 4]].isPressed);
             s.stick = new Vec2((Down(1) ? 1.0f : 0.0f) - (Down(0) ? 1.0f : 0.0f), (Down(3) ? 1.0f : 0.0f) - (Down(2) ? 1.0f : 0.0f));
             s.jump = Down(4);
             s.attack = Down(5);
@@ -524,7 +525,7 @@ namespace ClashHorizon.Game
         static InputState ReadPad(Gamepad g, int player)
         {
             Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
-            var p = Settings.Current.pads[player & 3];
+            var p = Settings.Current.PresetOf(player).pad;
             bool Down(PadButton b) => PadControl(g, b)?.ReadValue() > 0.12f || WindowsTrigger(g, b) > 0.12f;
             bool Held(Action a) => Down(p[(int)a, 0]) || Down(p[(int)a, 1]);
             var s = new InputState

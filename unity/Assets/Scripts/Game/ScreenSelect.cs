@@ -15,7 +15,8 @@ namespace ClashHorizon.Game
     // menus.cpp « Prestige » character select: each card's fighter in his colour on his side, cut by a blade leaning 12°, in
     // his own pixel art (x4), who plays him on a night plate; between the blades the roster, the head to head and FIGHT.
     // The last tile, the dice, draws a fighter at random when the match starts. Nobody picks a device (Claim): player 1's is
-    // the one they press, each other pad joins with START, a second player on the keyboard with pavé 1. Each has its own cursor: on the plate it turns the card into a player, the CPU or nobody, on the
+    // the one they press, each other pad joins with START, a second player on the keyboard with pavé 1.
+    // Each has its own cursor: on the plate it turns the card into a player, the CPU or nobody, under it ← → pick their button preset, on the
     // fighter ← → pick him (your own card's or a CPU's). Above the roster « Règles & mode » (R, Y, or the cursor on it) opens
     // the drawer: the mode, lives, orb, weapons, and each card's player or CPU level, and team. Three or four
     // players: four cards leaning like the blade, the roster in a row on top, FIGHT bottom right.
@@ -33,7 +34,7 @@ namespace ClashHorizon.Game
         readonly int shipped;
         readonly bool training;
         int frames, cssCol;  // cssCol: the card the mouse picks for
-        readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row -1 « Règles & mode », 0 the plate, 1 the fighter
+        readonly (bool on, int col, int row)[] cur = new (bool, int, int)[Controls.kDeviceCount];  // row -1 « Règles & mode », 0 the plate, 2 the button preset (a player's card), 1 the fighter
         readonly int[] pickAt = new int[kCols], pickSeen = { -3, -3, -3, -3 };
         bool wide = true;  // two sides (two cards joined or fewer), else four cards
         readonly int[] side = new int[kCols];  // two sides: each card's (0 left, 1 right, -1 not shown)
@@ -157,6 +158,8 @@ namespace ClashHorizon.Game
         int OwnedCard(int d) => training ? (slots[0].device == d ? 0 : -1) : Array.FindIndex(slots, 0, kCols, s => s.type == 1 && s.device == d);
         bool CanPick(int col, int d) => training ? col == 1 || slots[0].device == d : slots[col].type == 2 || (slots[col].type == 1 && slots[col].device == d);
         bool Cpu(int col) => training ? col == 1 : slots[col].type == 2;
+        bool Human(int col) => training ? col == 0 : slots[col].type == 1;
+        int RowOf(int col, int row) => row == 1 && !Joined(col) || row == 2 && !Human(col) ? 0 : row;  // where a cursor is once its card changed
         string Who(int col) => training ? (col == 0 ? "J1" : "CIBLE") : Cpu(col) ? "CPU" : $"J{col + 1}";
         string How(int col) => training && col == 1 ? "MANNEQUIN · RÉGLABLE EN PAUSE"
             : Cpu(col) ? (slots[col].level >= Fighter.kMaxCpuLevel ? "IA · NIVEAU 10 X2" : "IA · NIVEAU " + slots[col].level)
@@ -171,9 +174,29 @@ namespace ClashHorizon.Game
             return new URect(side[col] == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 30 + dy, w, 28);
         }
 
+        // the button preset under the plate, « TOUCHES ‹ YOYO › »
+        URect KeysRect(int col, float dy)
+        {
+            float w = 58.0f + Ui.CapsWidth("TOUCHES", 9, 0.16f) + Ui.CapsWidth(Settings.Current.PresetOf(col).name, 11, 0.08f);
+            if (!wide) return new URect(CardLeft(col, 505) + 12, 492 + dy, w, 26);  // by his feet
+            return new URect(side[col] == 0 ? 36.0f : Rl.kScreenW - 36.0f - w, 62 + dy, w, 28);
+        }
+        void DrawKeys(int col, float dy, float a)
+        {
+            URect r = KeysRect(col, dy);
+            string name = Settings.Current.PresetOf(col).name;
+            float cy = r.y + r.height * 0.5f, x = r.x + 10;
+            Rl.DrawRectangleRec(r.x, r.y, r.width, r.height, Rl.WithAlpha(Ui.kNight, a));
+            Ui.Caps("TOUCHES", x, cy, 9, 0.16f, Rl.WithAlpha(Ui.kMist, a));
+            x += Ui.CapsWidth("TOUCHES", 9, 0.16f) + 10;
+            Ui.DrawIcon(Icon.ChevronL, V(x + 5, cy), 11, Rl.WithAlpha(Ui.kSilver, a), 2.0f);
+            Ui.Caps(name, x + 14, cy, 11, 0.08f, Rl.WithAlpha(Ui.kSilver, a));
+            Ui.DrawIcon(Icon.ChevronR, V(r.xMax - 13, cy), 11, Rl.WithAlpha(Ui.kSilver, a), 2.0f);
+        }
+
         // menus.cpp changeField: row -1 the rules (col 0 lives, 1 orb, 2 weapons, 3 the mode); row 1 the fighter; row 0 who
         // plays the card (nobody, a player on `by` or a free device, the CPU); row 2 the CPU's level;
-        // row 3 the team.
+        // row 3 the team; row 4 the player's button preset.
         void ChangeField(int col, int row, int delta, int by)
         {
             Audio.Play(Sfx.MenuMove, 0.6f);
@@ -189,6 +212,12 @@ namespace ClashHorizon.Game
             }
             var s = slots[col];
             if (row == 3) { s.team = 1 - SlotTeam(col); return; }
+            if (row == 4)
+            {
+                st.choice[col] = (st.choice[col] + delta + st.PresetCount) % st.PresetCount;
+                Settings.Save();
+                return;
+            }
             if (row == 1) { s.character = (s.character + delta + shipped + 1) % (shipped + 1); return; }
             if (training)
             {
@@ -228,19 +257,23 @@ namespace ClashHorizon.Game
                 return;
             }
             var (_, col, row) = cur[e];
-            if (row == 1 && !Joined(col)) row = 0;
-            bool moved = n.up && row >= 0 || n.down && (row < 0 || row == 0 && Joined(col));  // from the top: the button, the plate, the fighter
-            if (moved) row += n.up ? -1 : 1;
-            bool pick = row == 1 && CanPick(col, e);
+            row = RowOf(col, row);
+            int[] order = Array.FindAll(wide ? new[] { -1, 0, 2, 1 } : new[] { -1, 0, 1, 2 }, r => RowOf(col, r) == r);  // from the top, as they lie
+            int at = Math.Clamp(Array.IndexOf(order, row) + (n.up ? -1 : n.down ? 1 : 0), 0, order.Length - 1);
+            bool moved = order[at] != row;
+            row = order[at];
+            bool pick = row == 1 && CanPick(col, e), keys = row == 2 && OwnedCard(e) == col;
             int dx = (n.right ? 1 : 0) - (n.left ? 1 : 0);
             if (dx != 0 && pick) ChangeField(col, 1, dx, e);
+            else if (dx != 0 && keys) ChangeField(col, 4, dx, e);
             else if (dx != 0 && row >= 0) (col, moved) = (NextCard(col, dx), true);
             if (moved) Audio.Play(Sfx.MenuMove, 0.6f);
             cur[e] = (true, col, row);
             if (n.confirm && row < 0) OpenRules();
             else if (n.confirm && pick) Announce(col);
             else if (n.confirm && row == 0) ChangeField(col, 0, 1, e);
-            if (n.prev && (row == 0 || pick)) ChangeField(col, row, -1, e);
+            else if (n.confirm && keys) ChangeField(col, 4, 1, e);
+            if (n.prev && (row == 0 || pick || keys)) ChangeField(col, keys ? 4 : row, -1, e);
         }
 
         // ---- « Règles & mode »: the button above the roster, the drawer from the right (menus.cpp) ----
@@ -392,7 +425,8 @@ namespace ClashHorizon.Game
             {
                 if (!Shown(col) || !Ui.Hovered(Panel(col))) continue;
                 cssCol = col;
-                if (Ui.MousePressed && (!Joined(col) || Ui.Hovered(PlateRect(col, Who(col), How(col), 0)))) ChangeField(col, 0, 1, -1);
+                if (Human(col) && Ui.Clicked(KeysRect(col, 0))) ChangeField(col, 4, Ui.MousePos.x < KeysRect(col, 0).center.x ? -1 : 1, -1);
+                else if (Ui.MousePressed && (!Joined(col) || Ui.Hovered(PlateRect(col, Who(col), How(col), 0)))) ChangeField(col, 0, 1, -1);
             }
             for (int i = 0; i <= shipped; ++i)
             {
@@ -420,8 +454,8 @@ namespace ClashHorizon.Game
             Rl.DrawRectangle(0, 0, Rl.kScreenW, Rl.kScreenH, Ui.kNight);
             const FontKind kB = FontKind.Body;
             void Ring(URect f) => Rl.DrawRectangleLinesEx(f.x - 3, f.y - 3, f.width + 6, f.height + 6, 2.0f, Ui.kBlue);  // the focus
-            bool CursorOn(int col, int row) => Array.Exists(cur, c => c.on && c.col == col && (c.row == 1 && !Joined(col) ? 0 : c.row) == row);
-            var tagAt = new Vector2[kCols, 2];  // where the cursors' tags go on each card's plate (0) and fighter (1)
+            bool CursorOn(int col, int row) => Array.Exists(cur, c => c.on && c.col == col && RowOf(col, c.row) == row);
+            var tagAt = new Vector2[kCols, 3];  // where the cursors' tags go on each card's plate (0), fighter (1) and preset (2)
             if (!wide) Ui.Caps(training ? "ENTRAÎNEMENT" : "CHOIX DES COMBATTANTS", 36, 30 + 0.534f * 12, 12, 0.3f, Rl.WithAlpha(Ui.kSilver, Up(0.2f)));
             for (int col = 0; col < Cols; ++col)
             {
@@ -475,6 +509,13 @@ namespace ClashHorizon.Game
                     Ui.Caps(how, c.x + 19 + whoW, c.y + 13, hs, 0.16f, Rl.WithAlpha(Ui.kSilver, a));
                     if (CursorOn(col, 0) || Ui.Hovered(c)) Ring(c);
                     tagAt[col, 0] = V(c.xMax + 8, c.y + 4 + dy);
+                    if (Human(col))
+                    {
+                        URect kr = KeysRect(col, 0);
+                        DrawKeys(col, 0, a);
+                        if (CursorOn(col, 2) || Ui.Hovered(kr)) Ring(kr);
+                        tagAt[col, 2] = V(kr.x, kr.y - 24 + dy);
+                    }
                     string art4 = d != null ? MatchScreen.Fiche(d).art : "";
                     string lab4 = d == null ? "N° ? · TIRÉ AU SORT" : "N° " + d.id.Substring(1) + (art4 == "" ? "" : " · " + art4.ToUpperInvariant());
                     Rl.DrawRectangleRec(CardLeft(col, 545) + 14, 536, 14.0f + Ui.CapsWidth(lab4, 10, 0.2f), 18, Rl.WithAlpha(fill, a));
@@ -546,6 +587,13 @@ namespace ClashHorizon.Game
                     Ui.Caps(how, L ? c.x + 20 + whoW : c.x + 10, c.y + 14, 11, 0.2f, Rl.WithAlpha(Ui.kSilver, a));
                     if (CursorOn(col, 0) || Ui.Hovered(c)) Ring(c);
                     tagAt[col, 0] = L ? V(c.xMax + 10, c.y + 5) : V(c.x - 10, c.y + 5);
+                    if (Human(col))
+                    {
+                        URect kr = KeysRect(col, dy);
+                        DrawKeys(col, dy, a);
+                        if (CursorOn(col, 2) || Ui.Hovered(kr)) Ring(kr);
+                        tagAt[col, 2] = L ? V(kr.xMax + 10, kr.y + 5) : V(kr.x - 10, kr.y + 5);
+                    }
                 }
                 // his number and martial art on his colour, his name on a night plate cut like the blade, his weapons
                 string nick = d != null ? Nick(d) : "ALÉATOIRE";
@@ -658,7 +706,7 @@ namespace ClashHorizon.Game
                 }
             }
             {
-                string help = training ? "← → ou un clic pour choisir · le dé : un combattant au hasard" : "← → pour choisir · START sur une autre manette : rejoindre";
+                string help = training ? "← → ou un clic pour choisir · le dé : un combattant au hasard" : $"← → combattant · {(wide ? "↑" : "↓")} tes touches · START : rejoindre";
                 float a = Up(0.58f);
                 DrawText(help, (wide ? MidX(351) : Rl.kScreenW * 0.5f) - TextWidth(help, 12, kB) * 0.5f, (wide ? 344.0f : 186.0f) + 12.0f * (1.0f - a), 12, Rl.WithAlpha(Ui.kMist, a), kB);
             }
@@ -738,12 +786,12 @@ namespace ClashHorizon.Game
                 }
             }
             // whose cursor is where: a tag in the player's colour by the field (on the right side and four cards' fighters, stacked to the left)
-            var stacked = new int[kCols * 2 + 1];  // the last: the rules button, its tags on its top edge going right
+            var stacked = new int[kCols * 3 + 1];  // the last: the rules button, its tags on its top edge going right
             for (int dev = 0; dev < cur.Length; ++dev)
             {
                 if (!cur[dev].on) continue;
-                int col = cur[dev].col, row = cur[dev].row == 1 && !Joined(col) ? 0 : cur[dev].row, own = OwnedCard(dev);
-                int slot = row < 0 ? kCols * 2 : row * kCols + col;
+                int col = cur[dev].col, row = RowOf(col, cur[dev].row), own = OwnedCard(dev);
+                int slot = row < 0 ? kCols * 3 : row * kCols + col;
                 Vector2 at = row < 0 ? V(RulesRect().x, RulesRect().y - 22) : tagAt[col, row];
                 string label = own >= 0 ? $"J{own + 1}" : dev == Controls.kKeyboard1 ? "C1" : dev == Controls.kKeyboard2 ? "C2" : "M";
                 bool left = row >= 0 && (wide ? side[col] != 0 : row == 1);

@@ -207,7 +207,7 @@ namespace ClashHorizon.Game
             }
             else if (options != null)
             {
-                if (options.Update(Controls.ReadMenuNav()))
+                if (options.Update(Controls.ReadMenuNav(options.Typing)))
                 {
                     options = null;
                     if (optionsFromMatch) match.SetHitboxes(Settings.Current.showHitboxes);

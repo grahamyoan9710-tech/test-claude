@@ -1,3 +1,4 @@
+using System.Linq;
 using ClashHorizon.Core;
 using ClashHorizon.Game;
 using NUnit.Framework;
@@ -66,6 +67,11 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(1, slots[0].character);
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // the other keyboard joins: the CPU's card
             Assert.AreEqual((1, Controls.kKeyboard2), (slots[1].type, slots[1].device));
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // J2 to its button preset
+            var choice = (int[])Settings.Current.choice.Clone();
+            css.Steer(Controls.kKeyboard2, new Controls.MenuNav { right = true });
+            Assert.AreEqual((choice[0], (choice[1] + 1) % Settings.Current.PresetCount), (Settings.Current.choice[0], Settings.Current.choice[1]));  // J2's only
+            Settings.Current.choice[1] = choice[1];
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { up = true });  // J2 to its plate
             css.Steer(Controls.kKeyboard2, new Controls.MenuNav { confirm = true });  // a player -> the CPU
             Assert.AreEqual(2, slots[1].type);
@@ -141,20 +147,45 @@ namespace ClashHorizon.Tests
         {
             var s = new Settings { masterVolume = 33, vsync = false, screenShake = 1, stocks = 5, items = false, cpuLevel = 9, tapJump = false, padStyle = 3,
                                   highQuality = false, upscale = 2, antiAlias = 2, sharpness = 80 };
-            s.keys[1][3] = Key.B;
-            s.pads[1][4, 1] = Controls.PadButton.Y;
+            int mine = s.AddPreset("YOYO", Settings.kReady[1]);
+            s.choice[2] = mine;
+            s.PresetAt(mine).keys[1][3] = Key.B;
+            s.PresetAt(mine).pad[4, 1] = Controls.PadButton.Y;
             var back = Settings.FromText(s.ToText());
             Assert.AreEqual(s.ToText(), back.ToText());
-            Assert.AreEqual(Key.B, back.keys[1][3]);
-            Assert.AreEqual((Controls.PadButton.None, Controls.PadButton.Y), (back.pads[0][4, 1], back.pads[1][4, 1]));  // each player their own
-            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\nkb2.jump=99999\ncpu_level=x\nshow_fps = 1\npad.jump=40\npad2.jump=4\n");
-            Assert.AreEqual(Key.Comma, bad.keys[1][4]);  // no such key: the default
-            Assert.AreEqual(Controls.PadButton.Back, bad.pads[0][4, 0]);  // clamped
-            Assert.AreEqual((Controls.PadButton.Y, Controls.PadButton.Back), (bad.pads[1][4, 0], bad.pads[3][4, 0]));  // pad.jump, up to 16.9: every player
+            Assert.AreEqual(("YOYO", Key.B, Controls.PadButton.Y), (back.PresetOf(2).name, back.PresetOf(2).keys[1][3], back.PresetOf(2).pad[4, 1]));
+            Assert.AreEqual((Settings.kReady[0], Controls.PadButton.None), (back.PresetOf(0), Settings.kReady[1].pad[4, 1]));  // the others and the ready-made one: unchanged
+            var bad = Settings.FromText("stocks=9\r\nmusic_volume=-4\nnope\ncpu_level=x\nshow_fps = 1\nplayer2.preset=7\n"
+                                        + "preset2.kb2.jump=99999\npreset2.pad.jump=40\npreset2.name= a=b;c \npreset99.name=X\npresetx.pad.jump=1\n");
+            Assert.AreEqual((2, 0, "ABC"), (bad.mine.Count, bad.choice[1], bad.mine[1].name));  // no such preset: the first
+            Assert.AreEqual((Key.Comma, Controls.PadButton.Back), (bad.mine[1].keys[1][4], bad.mine[1].pad[4, 0]));  // no such key: the default; clamped
+            var old = Settings.FromText("kb1.jump=15\npad.jump=4\n");  // up to 16.9, one set for all: a preset, player 1's only
+            Assert.AreEqual((1, Controls.PadButton.Y, Settings.kReady[0]), (old.mine.Count, old.PresetOf(0).pad[4, 0], old.PresetOf(1)));
+            Assert.AreEqual(0, Settings.FromText("pad.jump=3\n").mine.Count);  // nothing changed: nothing to keep
             Assert.AreEqual(5, bad.stocks);
             Assert.AreEqual(0, bad.musicVolume);
             Assert.AreEqual(5, bad.cpuLevel);  // unreadable: the default
             Assert.IsTrue(bad.showFps);
+        }
+
+        [Test]
+        public void Presets_ReadyOnesPlayAndRemovedOnesLetGo()
+        {
+            foreach (var p in Settings.kReady)
+            {
+                var keys = p.keys[0].Concat(p.keys[1]).ToArray();
+                Assert.AreEqual(keys.Length, keys.Distinct().Count(), p.name);  // two players on one keyboard never share a key
+                var pad = p.pad.Cast<Controls.PadButton>().Where(b => b != Controls.PadButton.None).ToArray();
+                Assert.AreEqual(pad.Length, pad.Distinct().Count(), p.name);
+                for (int a = 4; a < 12; ++a) Assert.IsTrue(a == (int)Controls.Action.Smash || p.pad[a, 0] != Controls.PadButton.None, p.name);  // the right stick smashes
+            }
+            var s = new Settings();
+            int a1 = s.AddPreset("YOYO", Settings.kReady[0]), a2 = s.AddPreset("AMI", Settings.kReady[0]);
+            (s.choice[0], s.choice[1]) = (a1, a2);
+            s.RemovePreset(a1);
+            Assert.AreEqual(("CLASSIQUE", "AMI"), (s.PresetOf(0).name, s.PresetOf(1).name));
+            Assert.AreEqual("ÉMI-1", KeyPreset.Clean(" émi=-1\n"));
+            Assert.AreEqual(KeyPreset.kMaxName, KeyPreset.Clean("abcdefghijklmnop").Length);
         }
 
         [Test]
