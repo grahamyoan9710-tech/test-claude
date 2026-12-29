@@ -1,0 +1,59 @@
+diff --git a/unity/Assets/Scripts/Game/GameMain.cs b/unity/Assets/Scripts/Game/GameMain.cs
+index d70791ec..f7cb7e14 100644
+--- a/unity/Assets/Scripts/Game/GameMain.cs
++++ b/unity/Assets/Scripts/Game/GameMain.cs
+@@ -373,6 +373,7 @@ namespace ClashHorizon.Game
+         {
+             var st = Settings.Current;
+             var cfg = new MatchConfig { stage = stage >= 0 ? stage % Stage.List().Count : 1, stocks = st.stocks, items = st.items, weapons = st.weapons };
++            if (MatchScreen.cap != null) (humans, cfg.items, cfg.weapons) = (1, false, false);
+             for (int i = 0; i < 4 && i < fighters.Length; ++i)
+             {
+                 int f = fighters[i] == kShipped ? UnityEngine.Random.Range(0, kShipped) : Math.Clamp(fighters[i], 0, kShipped - 1);  // kShipped: the select's dice, drawn each match
+diff --git a/unity/Assets/Scripts/Game/MatchScreen.cs b/unity/Assets/Scripts/Game/MatchScreen.cs
+index acecdc48..049b26ad 100644
+--- a/unity/Assets/Scripts/Game/MatchScreen.cs
++++ b/unity/Assets/Scripts/Game/MatchScreen.cs
+@@ -137,10 +137,33 @@ namespace ClashHorizon.Game
+                 MaskHeld(ref inputs[f.port], ref heldIn[f.port & 3]);
+             }
+             DemoShows();
++            Capture();
+             m.Step(inputs);
++            if (cap != null && m.frame == capAt + 200) { m.fighters[0].finalSmash = true; m.fighters[0].ult = Fighter.kUltMax; m.Emit(EvType.UltReady, m.fighters[0].Center(), 0); }
+             Show();
+         }
+ 
++        // CAPTURE ONLY, never commit. VFXSHOW=slot[,pad]: weapon falls at 245, taken, then the ultimate is won, hits, run, jump, ultimate.
++        public static readonly string cap = Environment.GetEnvironmentVariable("VFXSHOW");
++        int capAt = 9999;
++        void Capture()
++        {
++            if (cap == null) return;
++            var f = m.fighters[0];
++            if (m.frame < 300) { f.pos.x = -190; f.facing = 1; m.fighters[1].pos.x = 230; brains[1].SetDummy(CpuBrain.kDummyStand); }
++            if (m.frame == 245)
++            {
++                m.SpawnWeapon(new List<CharacterDef>(Roster.All()).IndexOf(f.def), cap[0] - '0', new Vec2(-20, -620));
++                capAt = m.frame + WeaponDrops.FramesToLand(m, m.items[^1], out _) + 1;
++            }
++            int t = m.frame - capAt;
++            inputs[f.port] = new InputState
++            {
++                stick = new Vec2(t >= 34 && t < 90 && f.pos.x < -45 ? 0.55f : t >= 300 && t < 314 ? -1 : t >= 370 && t < 384 ? 1 : 0, 0),
++                weapon = t >= 90 && t < 160, attack = t >= 245 && t < 290 && t % 12 < 3, jump = t >= 312 && t < 324, ultimate = t >= 430 && t < 434,
++            };
++        }
++
+         void Show()  // the last step's effects and sounds
+         {
+             fx.OnEvents(m);
+@@ -398,7 +421,7 @@ namespace ClashHorizon.Game
+             DrawCallouts();
+             Rl.EndMode2D();
+             Render.DrawOffscreenBubbles(m, cam, time);
+-            drops.DrawPrompts(m, cam, f => f.cpu || (online != null && f.port != online.Port) ? -1 : Controls.PortDevice(f.port));
++            drops.DrawPrompts(m, cam, f => cap != null && cap.Contains("pad") ? (f.cpu ? -1 : Controls.kPad1) : f.cpu || (online != null && f.port != online.Port) ? -1 : Controls.PortDevice(f.port));
+             Render.DrawHud(m, fx.hudHit, time);
+             if (!paused) Render.DrawCountdown(m, shown / 60.0f);
+             DrawUltCutIn();
