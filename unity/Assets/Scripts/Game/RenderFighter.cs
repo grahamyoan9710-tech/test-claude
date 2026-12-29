@@ -210,9 +210,7 @@ namespace ClashHorizon.Game
 
         // Height of a fighter's name tag; tags of fighters standing close together stack up.
         static readonly float[] tagYs = new float[8];
-        // render_fighter.cpp ultStarPos / tagTop: the ultimate's spark sits over the name tag, which then rises.
-        public static Vec2 UltStarPos(Match m, int id) => new Vec2(m.fighters[id].pos.x, (float)(TagY(m, id) + 16.0f));
-        public static float TagTop(Match m, int id) => (float)(TagY(m, id) + (m.fighters[id].finalSmash ? -24.0f : 2.0f));
+        public static float TagTop(Match m, int id) => (float)(TagY(m, id) + 2.0f);
 
         static float TagY(Match m, int id)
         {
@@ -250,7 +248,7 @@ namespace ClashHorizon.Game
                 string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
                 float top = TagTop(m, f.id), w = Ui.CapsWidth(tag, 15, 0.08f);
                 Ui.Caps(tag, f.pos.x - w * 0.5f, top + 8, 15, 0.08f, pc);
-                if (!f.finalSmash) Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
+                Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
             }
         }
     }

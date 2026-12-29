@@ -15,8 +15,9 @@ namespace ClashHorizon.Game
     public sealed class WeaponDrops
     {
         const int kSky = 26, kFall = 11, kFly = 14;  // frames from the cut to the landing; the weapon leaves the cut; its flight to the hand
-        const float kLength = 164.0f, kLeanPlanted = 13.0f * kPi / 180.0f, kSunk = 14.0f;  // world units; how it stands in the floor
+        const float kLength = 82.0f, kLeanPlanted = 13.0f * kPi / 180.0f, kSunk = 7.0f;  // world units; how it stands in the floor
         internal const float kPx = 170.0f / 150.0f;  // world units per pixel of the sheets (150 px per fighter height)
+        const float kDrop = kPx * 0.5f;  // the sheets round a weapon, drawn for one twice as long (yoyo, 29 Dec: much smaller)
 
         sealed class Drop
         {
@@ -69,8 +70,8 @@ namespace ClashHorizon.Game
                 else if (it.grounded)
                 {
                     d.land = 0;
-                    fx.Fire("pfx_drop_land", it.pos, kPx, def, true);
-                    fx.Fire("pfx_drop_land_front", it.pos, kPx, def, false);
+                    fx.Fire("pfx_drop_land", it.pos, kDrop, def, true);
+                    fx.Fire("pfx_drop_land_front", it.pos, kDrop, def, false);
                     fx.Shake(11.0f);
                     Audio.Play(Sfx.ImpactBoom, 0.5f, 1.2f);
                 }
@@ -101,7 +102,7 @@ namespace ClashHorizon.Game
                     if (d.who >= 0)
                     {
                         d.gone = 0;
-                        fx.Fire("pfx_drop_take", d.at + new Vec2(17.0f, -63.0f), kPx * 0.76f, Roster.All()[key / 2], false);  // smaller than drawn: it must not hide the fighter
+                        fx.Fire("pfx_drop_take", d.at + new Vec2(8.5f, -31.5f), kPx * 0.5f, Roster.All()[key / 2], false);  // smaller than drawn: it must not hide the fighter
                         fx.Shake(5.0f);
                         fx.Unname(Roster.All()[key / 2].weapons[key & 1].name);
                     }
@@ -145,18 +146,18 @@ namespace ClashHorizon.Game
                 int since = d.land >= 0 ? kSky + d.land : d.sky;
                 float hold = Minf(1.0f, d.hold / (float)Match.kPickupFrames);
                 Ui.BeginFire(def);
-                if (d.sky >= 0 && since < 32 && !d.slip) FxArt.DrawFrame("pfx_drop_tear", since / 2, sky, kPx);
+                if (d.sky >= 0 && since < 32 && !d.slip) FxArt.DrawFrame("pfx_drop_tear", since / 2, sky, kDrop);
                 if (d.land >= 0)
                 {
                     float a = Ease((d.land - 12) / 20.0f) * (1.0f - Ease(d.gone / 6.0f)) * (1.0f - 0.35f * hold * d.glow) * d.left;
-                    FxArt.DrawFrame("pfx_drop_planted", m.frame / 2 % 30, at, kPx, 0.0f, false, a);
-                    if (d.gone < 0) FxArt.DrawFrame("pfx_drop_hold", (int)(hold * 31.0f), at, kPx, 0.0f, false, d.glow);
+                    FxArt.DrawFrame("pfx_drop_planted", m.frame / 2 % 30, at, kDrop, 0.0f, false, a);
+                    if (d.gone < 0) FxArt.DrawFrame("pfx_drop_hold", (int)(hold * 31.0f), at, kDrop, 0.0f, false, d.glow);
                 }
                 else if (d.sky >= kFall)
                 {
                     float u = (d.sky - kFall) / (float)(kSky - kFall);
                     if (!d.slip) at.y = Lerpf(sky.y, at.y, MathF.Pow(u, 1.25f));
-                    FxArt.DrawFrame("pfx_drop_comet", m.frame / 2 % 12, at, kPx, 0.0f, false, Minf(1.0f, u * 7.0f));
+                    FxArt.DrawFrame("pfx_drop_comet", m.frame / 2 % 12, at, kDrop, 0.0f, false, Minf(1.0f, u * 7.0f));
                 }
                 Ui.EndFire();
                 if (d.gone >= 0) continue;
@@ -169,7 +170,7 @@ namespace ClashHorizon.Game
                 float ring = 5.0f * kPi / 180.0f * MathF.Exp(-d.land / 7.0f) * MathF.Sin(d.land * 1.5f);  // it still quivers from the blow
                 float floor = Rl.GetWorldToScreen2D(at, cam).y + 2.0f * cam.zoom;
                 Rl.BeginClip(-1e4f, -1e4f, 1e4f, floor);  // the point is in the floor
-                at.y += HasBlade(key) ? kSunk : -14.0f + 5.0f * MathF.Sin(m.frame * 0.05f);
+                at.y += HasBlade(key) ? kSunk : -9.0f + 4.0f * MathF.Sin(m.frame * 0.05f);
                 DrawWeapon(key, at, kLeanPlanted + ring, kLength, Maxf(0.75f * Maxf(0.0f, 1.0f - d.land / 14.0f), 0.55f * hold * hold * d.glow));
                 Rl.EndClip();
             }
@@ -190,13 +191,13 @@ namespace ClashHorizon.Game
                 if (d.gone < 0 && d.glow > 0.0f)
                 {
                     Ui.BeginFire(Roster.All()[key / 2]);
-                    FxArt.DrawFrame("pfx_drop_hold_front", (int)(Minf(1.0f, d.hold / (float)Match.kPickupFrames) * 31.0f), V(d.at), kPx, 0.0f, false, d.glow);
+                    FxArt.DrawFrame("pfx_drop_hold_front", (int)(Minf(1.0f, d.hold / (float)Match.kPickupFrames) * 31.0f), V(d.at), kDrop, 0.0f, false, d.glow);
                     Ui.EndFire();
                 }
                 if (d.gone < 0 || d.gone >= kFly || d.who >= m.fighters.Count) continue;
                 var f = m.fighters[d.who];
-                float u = Ease(d.gone / 12.0f), len = kLength * (1.0f - 0.55f * u), h = f.def.height / 170.0f;
-                Vector2 from = V(d.at) + new Vector2(17.0f, -63.0f), hand = V(f.pos) + new Vector2(26.0f * f.facing, -74.0f) * h;
+                float u = Ease(d.gone / 12.0f), len = kLength * (1.0f - 0.1f * u), h = f.def.height / 170.0f;
+                Vector2 from = V(d.at) + new Vector2(8.5f, -31.5f), hand = V(f.pos) + new Vector2(26.0f * f.facing, -74.0f) * h;
                 Vector2 p = Vector2.Lerp(from, hand, u) - new Vector2(0.0f, 27.0f * MathF.Sin(u * kPi));
                 DrawWeapon(key, p + new Vector2(-0.14f, 0.41f) * len, kLeanPlanted + 1.2f * u, len, 1.0f, 1.0f - Maxf(0.0f, (d.gone - 9) / 5.0f));
             }
@@ -212,7 +213,7 @@ namespace ClashHorizon.Game
                 if (d.land < 16 || d.gone >= 16) continue;
                 var f = taken ? m.fighters[d.who] : Owner(m, key, d.at);
                 int dev = f != null ? deviceOf(f) : -1;
-                float left = taken ? 1.0f - Ease((d.gone - 6) / 8.0f) : d.left, y = d.at.y - 170.0f;
+                float left = taken ? 1.0f - Ease((d.gone - 6) / 8.0f) : d.left, y = d.at.y - 98.0f;
                 float near = dev >= 0 ? Ease(d.near / 7.0f) : d.glow;  // nothing to press for a CPU: its hold only
                 if (f != null && near > 0.0f && MathF.Abs(f.pos.x - d.at.x) < 90.0f) y = Lerpf(y, Minf(y, Render.TagTop(m, f.id) - 4.0f), near);  // over the « J1 »
                 Vector2 foot = Rl.GetWorldToScreen2D(new Vector2(d.at.x + 12.0f, y), cam);

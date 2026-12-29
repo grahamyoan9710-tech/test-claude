@@ -508,7 +508,7 @@ namespace ClashHorizon.Game
             Rl.DrawRectangleRec(640 - l * 0.5f, 470, l, 4, Ui.kSilver);
         }
 
-        // match_screen.cpp drawCallouts: the Clash Orb's spark over whoever holds the ultimate, « +14 % » over a hit fighter.
+        // match_screen.cpp drawCallouts: « +14 % » over a hit fighter, the Clash Orb's spark flying to its winner.
         void DrawCallouts()
         {
             if (m.freezeTimer > 0) return;  // not over an ultimate's cinematic
@@ -516,13 +516,6 @@ namespace ClashHorizon.Game
             {
                 if (!f.Active() || f.state == FState.Grabbed) continue;
                 int i = f.id;
-                if (f.finalSmash && i != starTo)  // the spark turning over whoever holds the ultimate
-                {
-                    Vec2 c = Render.UltStarPos(m, i);
-                    float rot = (float)((float)(time * 2.0f) * MathF.PI / 9.0f);
-                    Ui.Spark(new Vector2(c.x, c.y), 15.0f, rot, Ui.kInk, 0.24f);
-                    Ui.Spark(new Vector2(c.x, c.y), 12.0f, rot, Rl.WHITE);
-                }
                 if (i < popAge.Length && popAge[i] < 70 && !fx.ComboShown(i))  // « +14 % » rising over its tag (a combo has its counter)
                 {
                     int age = popAge[i];
@@ -538,7 +531,7 @@ namespace ClashHorizon.Game
             if (starTo >= 0)  // flying from the broken orb to its winner, on an arc
             {
                 Fighter f = m.fighters[starTo];
-                Vec2 to = Render.UltStarPos(m, starTo), mid = (starFrom + to) * 0.5f + new Vec2(0.0f, -140.0f);
+                Vec2 to = f.Center(), mid = (starFrom + to) * 0.5f + new Vec2(0.0f, -140.0f);
                 for (int k = 2; k >= 0; --k)  // two fading copies behind it
                 {
                     float t = Smoothstep(Maxf(0.0f, starT - k * 3.0f) / 36.0f), u = 1.0f - t;
