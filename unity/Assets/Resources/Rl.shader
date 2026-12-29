@@ -12,6 +12,8 @@ Shader "Hidden/ClashHorizon/Rl"
         _Show ("Show", Float) = 0
         _Font ("Font", Float) = 0
         _Tint ("Tint", Vector) = (0, 0, 0, 0)
+        _Main ("Main", Vector) = (0, 0, 0, 0)
+        _Hot ("Hot", Vector) = (0, 0, 0, 0)
         _Clip ("Clip", Vector) = (0, 0, 0, 0)
         _Plane ("Plane", Vector) = (0, 0, 0, 0)
     }
@@ -29,6 +31,7 @@ Shader "Hidden/ClashHorizon/Rl"
             sampler2D _MainTex;
             float _Show;
             float4 _Tint;  // fighter_art.cpp's tint shader: the texel mixed towards rgb by a (a hit flash, a form's colour)
+            float4 _Main, _Hot;  // Rl.BeginPalette: the colours that replace pure red and pure yellow (none: _Main.a 0)
             float4 _Clip;  // Rl.BeginClip: frame px x0, y0, x1, y1 (none: x1 <= x0)
             float4 _Plane;  // Rl.BeginPlaneClip: keeps a*x + b*y <= c in frame px (the big text's blade cut); w 1 on
             float _Font;  // 1 for a font atlas (Alpha8): white glyphs whose coverage is the texel's alpha, whatever rgb the platform returns
@@ -66,6 +69,7 @@ Shader "Hidden/ClashHorizon/Rl"
                 if (_Plane.w > 0.5 && dot(_Plane.xy, i.p) > _Plane.z) discard;
                 float4 t = tex2D(_MainTex, i.uv);
                 if (_Font > 0.5) t.rgb = 1;
+                if (_Main.a > 0.5) t.rgb = max(t.r - t.g, 0) * _Main.rgb + max(t.g - t.b, 0) * _Hot.rgb + t.bbb;
                 t.rgb = lerp(t.rgb, _Tint.rgb, _Tint.a);
                 return t * i.color;
             }

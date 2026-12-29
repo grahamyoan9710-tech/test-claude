@@ -70,11 +70,13 @@ namespace ClashHorizon.Game
                 var tex = Resources.Load<Texture2D>("Sprites/fx_" + name);
                 if (tex == null) break;
                 F = new Fx { info = I, tex = tex };
-                // -nographics (the tests): no pixels, no halo or light
-                if (name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && !I.own && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                // -nographics (the tests): no pixels, no halo or light. A sheet with its own bloom gets no halo, but still lights.
+                // The ultimate and the falling weapons neither: they stay lit for long (the shadows would shake) and change colour (Ui.BeginFire).
+                bool lamp = !name.StartsWith("pfx_ult_") && !name.StartsWith("pfx_drop_");
+                if (lamp && name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     var src = PixelsOf(tex);
-                    F.glow = GlowOf(src, tex.width, tex.height, I);
+                    if (!I.own) F.glow = GlowOf(src, tex.width, tex.height, I);
                     if (!I.pixel) LightOf(F, src, tex.width, tex.height);  // pixel art does not light: its yellow turned the dark ones olive
                 }
                 break;
@@ -267,11 +269,11 @@ namespace ClashHorizon.Game
                 Rl.TexQuad(F.glow, q, uv, col);
                 Rl.TexQuad(F.glow, q, uv, col);
                 Rl.BeginBlendMode(was);
-                if (castLight && F.beams != null && i < F.beams.Length)
-                {
-                    var B = F.beams[i];
-                    lights[1].Add(new Light { at = P(B.x, B.y), r = B.z * size, c = F.light, k = B.w * col.a / 255.0f });
-                }
+            }
+            if (castLight && F.beams != null && i < F.beams.Length && Settings.Current.highQuality)  // its light on the arena
+            {
+                var B = F.beams[i];
+                lights[1].Add(new Light { at = P(B.x, B.y), r = B.z * size, c = F.light, k = B.w * col.a / 255.0f });
             }
             return true;
         }

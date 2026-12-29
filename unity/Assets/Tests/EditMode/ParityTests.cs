@@ -24,9 +24,10 @@ namespace ClashHorizon.Tests
         public const double Tol = 0.0002;
 
         // First differing line as a readable message, or null when every line matches.
-        public static string FirstDiff(string name, List<string> actual, double tol)
+        public static string FirstDiff(string name, List<string> actual, double tol, Predicate<string> skip = null)
         {
             var exp = Expected(name);
+            if (skip != null) exp = Array.FindAll(exp, l => !skip(l));
             int n = Math.Max(exp.Length, actual.Count);
             for (int i = 0; i < n; i++)
             {
@@ -54,9 +55,9 @@ namespace ClashHorizon.Tests
             return true;
         }
 
-        public static void Compare(string name, List<string> actual)
+        public static void Compare(string name, List<string> actual, Predicate<string> skip = null)
         {
-            var diff = FirstDiff(name, actual, Tol);
+            var diff = FirstDiff(name, actual, Tol, skip);
             if (diff != null) Assert.Fail(diff);
         }
     }
@@ -130,7 +131,7 @@ namespace ClashHorizon.Tests
         {
             var d = new Dump();
             var list = Stage.List();
-            for (int s = 0; s < list.Count; s++)
+            for (int s = 1; s < list.Count; s++)  // s0, Abîme Lunaire, was rebuilt in Unity (ledges, bounce cliffs)
             {
                 var sd = list[s];
                 string p = "s" + s;
@@ -148,7 +149,7 @@ namespace ClashHorizon.Tests
                     for (int j = 0; j < plats.Count; j++) d.Line(p + "/f" + f + "/p" + j, plats[j].rect, plats[j].delta);
                 }
             }
-            Parity.Compare("stages", d.lines);
+            Parity.Compare("stages", d.lines, l => l.StartsWith("s0 ") || l.StartsWith("s0/"));
         }
 
         [Test]
