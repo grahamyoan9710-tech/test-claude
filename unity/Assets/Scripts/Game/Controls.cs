@@ -533,6 +533,8 @@ namespace ClashHorizon.Game
         }
 
         static float WindowsTrigger(int pad, PadButton b) => pad >= 0 && (b == PadButton.LT || b == PadButton.RT) ? xTrigger[pad, b - PadButton.LT] : 0.0f;
+        // A trigger as the game reads it, 0 to 1 (the live line of Paramètres > Commandes).
+        public static float Trigger(int pad, PadButton b) => PadAt(pad) is Gamepad g ? Mathf.Max(PadControl(g, b)?.ReadValue() ?? 0.0f, WindowsTrigger(pad, b)) : 0.0f;
 
         // An action is held when either of its two buttons is (a trigger past 0.12, XInput's own threshold); the right stick smashes too.
         // Raw stick values: the old deadzone replaces the Input System's.
