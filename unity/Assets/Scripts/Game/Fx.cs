@@ -140,7 +140,7 @@ namespace ClashHorizon.Game
         }
 
         // Hakuen's hit (Blender, tools/blender/h01_vfx_v2.py): a star for the fists, a cut along the swing for a weapon,
-        // and flames that always rise. A crit (a kill now, the critical hits later) plays the _crit sheets.
+        // and flames that always rise. A crit (a kill or a critical hit) plays the _crit sheets.
         void H01Hit(Fighter a, Vec2 pos, Vec2 dir, bool big, bool crit, float height)
         {
             if (dir.Len2() < 0.01f) dir = new Vec2(1.0f, 0.0f);
@@ -242,7 +242,7 @@ namespace ClashHorizon.Game
                             Vec2 d = pos - v.Center();
                             if (d.Len() > v.Height() * 0.6f) pos = v.Center() + d.Norm() * (v.Height() * 0.3f);
                         }
-                        bool big = e.impact || kb >= 140.0f, lethal = (e.impact && kb >= 140.0f) || kb >= 200.0f;
+                        bool big = e.impact || e.crit || kb >= 140.0f, lethal = (e.impact && kb >= 140.0f) || kb >= 200.0f;
                         Color32 hitCol = e.fx == HitFx.Normal ? new Color32(255, 196, 72, 255) : Common.HitFxColor(e.fx);
                         Color32 tint = Common.MixColor(Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol, Rl.WHITE, 0.35f);
                         float px = Has(e.b) ? FighterArt.PixelScale(F[e.b].def) : Has(e.a) ? FighterArt.PixelScale(F[e.a].def) : 1.0f;
@@ -255,7 +255,7 @@ namespace ClashHorizon.Game
                             if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(c.x - F[e.a].pos.x) * hh * 0.1f;  // a cut: past the centre, the hurt pose leans back
                             pos = new Vec2(x, Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
-                        if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal, hh);
+                        if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
@@ -275,7 +275,7 @@ namespace ClashHorizon.Game
                         shake = Maxf(shake, Minf(12.0f, kb / 12.0f));
                         if (e.b >= 0) hudHit[e.b & 3] = 0;
                         HitSound(e.fx, kb, big);
-                        if (kb >= 100.0f && !lethal) Audio.Play(Sfx.ImpactBoom, Clampf(kb / 400.0f, 0.25f, 0.45f), 1.3f);  // a thump
+                        if ((e.crit || kb >= 100.0f) && !lethal) Audio.Play(Sfx.ImpactBoom, Clampf(kb / 400.0f, 0.25f, 0.45f), 1.3f);  // a thump
                         if (lethal) StartImpact(m, pos, e.impact ? 4 : 3, false);
                         break;
                     }
