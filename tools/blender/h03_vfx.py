@@ -1,0 +1,233 @@
+# Clash Horizon - Shiden's bare-hand hits: violet lightning, one recipe. Every picture is drawn anew, as in hand-drawn anime:
+# broken bolts with a white-hot heart, a lavender then violet rim and a dark indigo outline, over a jagged flash.
+# hit1 (jab): a short crackle. hit2 (cross): bolts that go straight through the foe. hit3 (uppercut): lightning that climbs
+# from the floor through the fist. crit: a black flash first, gold edges, bolts all round. trailN: the fist's path.
+# Usage: python3 h03_vfx.py <hit1|hit2|hit3|crit|trail1|trail2|trail3> <out_sheet.png>   (bpy module)
+# Writes the sheet and its .line, 30 fps, frame 0 = the contact. Origin: the hit point, knockback toward +x (trails: between
+# his feet, frame 0 = the drawing before the one that hits).
+import math, os, random, sys
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import h02_kit as kit
+from h02_kit import WHITE, clamp01, disc, eo, flat_mat, mk, place, setp
+
+VAR, SHEET = sys.argv[1], sys.argv[2]
+kit.PREFIX = 'pfx_h03_'
+CRIT, TRAIL = VAR == 'crit', VAR.startswith('trail')
+VIO, LAV, DEEP = (.17, .010, .95), (.60, .34, 1.0), (.030, .0, .13)
+GOLD, PINK = (1.0, .40, .03), (1.0, .22, .85)
+NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9)[VAR]
+W, H, OX, OZ = dict(hit1=(360, 340, 0, 0), hit2=(560, 380, -.35, 0), hit3=(620, 620, 0, -.20), crit=(720, 680, 0, 0),
+                    trail1=(420, 300, -.3, -.55), trail2=(420, 300, -.3, -.55), trail3=(420, 360, -.3, -.70))[VAR]
+kit.stage(W, H, OX, OZ)
+SEED = dict(hit1=4, hit2=17, hit3=8, crit=23).get(VAR, 1)
+
+# ---- a drawing: shapes go into colour layers, dark ones behind, so that crossing bolts share one outline
+LAYERS = {'deep': (DEEP, .7, .30), 'vio': (VIO, 1.7, .20), 'lav': (LAV, 1.15, .10), 'gold': (GOLD, 1.1, .05), 'pink': (PINK, 2.6, .04),
+          'white': (WHITE, 4.2, 0.0), 'ink': ((0, 0, 0), 0.0, -.10)}
+MAT = {}
+for n, (col, k, _) in LAYERS.items():
+    MAT[n] = flat_mat(n)
+    MAT[n].node_tree.nodes['col'].outputs[0].default_value = (*col, 1)
+    MAT[n].node_tree.nodes['k'].outputs[0].default_value = k
+shapes, drawn = {}, []
+RIMS = (('deep', .027), ('vio', .018), ('lav', .008), ('white', 0.0))   # layer, how far it goes past the heart of the shape
+HEAT = {3: (0, 1, 2, 3), 2: (0, 1, 2), 1: (0, 1), 0: (0,)}             # a bolt cools from white to lavender to violet
+
+
+def poly(layer, vs, fs):
+    V, F = shapes.setdefault(layer, ([], []))
+    F += [tuple(i + len(V) for i in f) for f in fs]; V += vs
+
+
+def strip(layer, pts, hw):
+    """A ribbon along pts, hw wide on each side, its corners kept sharp."""
+    p, vs, n = np.array(pts, float), [], len(pts)
+    d = np.diff(p, axis=0); d /= np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-6)[:, None]
+    for i in range(n):
+        a, b = d[max(i - 1, 0)], d[min(i, n - 2)]
+        m = np.array([-(a + b)[1], (a + b)[0]]); m /= max(np.hypot(*m), 1e-6)
+        m *= hw[i] / max(.55, m @ np.array([-b[1], b[0]]))
+        vs += [(*(p[i] + m)[[0]], 0, (p[i] + m)[1]), (*(p[i] - m)[[0]], 0, (p[i] - m)[1])]
+    poly(layer, vs, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n - 1)])
+
+
+def rimmed(pts, hw, heat=3, rims=RIMS, k=1.0):
+    if heat < 2: k *= .55; hw = [h * .7 for h in hw]                # a dying bolt is thin
+    p = np.array(pts, float)
+    for j in HEAT[heat]:
+        layer, g = rims[j]
+        g *= k
+        q = p.copy()
+        for e, i in ((0, 1), (-1, -2)): q[e] += (p[e] - p[i]) / max(np.hypot(*(p[e] - p[i])), 1e-6) * g * 2.2   # the outline goes past the points
+        w = [h + g for h in hw]
+        w[0] = min(w[0], hw[0] + g * .4); w[-1] = min(w[-1], hw[-1] + g * .3)
+        strip(layer, q, w)
+
+
+def path(p0, a, L, r, n, jag):
+    """A broken line from p0 toward a: long and short steps, left then right."""
+    s = [r.uniform(.55, 1.45) for _ in range(n)]; side = r.choice((-1, 1)); u, out = 0.0, [p0]
+    for i in range(n):
+        u += s[i] / sum(s)
+        off = 0 if i == n - 1 else side * (-1) ** i * r.uniform(.45, 1.0) * jag * L
+        out.append((p0[0] + math.cos(a) * u * L - math.sin(a) * off, p0[1] + math.sin(a) * u * L + math.cos(a) * off))
+    return out
+
+
+def zap(p0, a, L, w, r, heat=3, n=6, jag=.075, forks=1, fat=.0, k=1.0):
+    """One bolt: thin where it starts (fat: how thick there), full in its first third, a needle at the end, with forks."""
+    pts = path(p0, a, L, r, n, jag)
+    hw = [w * (fat + (1 - fat) * min(1, 3.2 * i / n)) * (1 - i / n) ** .7 * r.uniform(.75, 1.15) for i in range(n + 1)]
+    for f in r.sample(range(1, n - 1), min(forks, n - 2)):
+        b = a + r.choice((-1, 1)) * r.uniform(.45, .95)
+        zap(pts[f], b, L * r.uniform(.26, .46), w * .55, r, heat, 4, .10, 0, .8, k * .8)
+    rimmed(pts, hw, heat, k=k)
+
+
+def star(spikes, size, valley, r, heat=3, inner=0.0, layers=RIMS, stretch=1.0):
+    """The flash: a star whose points are broken like lightning, in bands that follow its outline. inner: hollow from the middle."""
+    ring = []
+    for i in range(spikes):
+        a = math.tau * (i + r.uniform(-.25, .25)) / spikes
+        L = size * (1.0 if i % 2 == 0 else .62) * r.uniform(.78, 1.05)
+        h, kink = math.pi / spikes, r.choice((-1, 1)) * r.uniform(.10, .20)
+        v = valley * size
+        ring += [(a - h, v * r.uniform(.8, 1.1)), (a - h * .30 + kink, v + (L - v) * .40), (a - h * .28 - kink * .5, v + (L - v) * .46), (a, L),
+                 (a + h * .20 - kink * .2, v + (L - v) * .52), (a + h * .34 + kink, v + (L - v) * .34)]
+    n = len(ring)
+    for j in HEAT[heat]:
+        layer, g = layers[j]
+        b = 1 if heat < 3 else (1, 1, .84, .64)[j]
+        g = (.022 if j == 0 else 0) if heat > 1 else .012 * (j == 0)
+        o = [(math.cos(a) * (q * b + g * (2.4 if i % 6 == 3 else 1)) * stretch, 0, math.sin(a) * (q * b + g * (2.4 if i % 6 == 3 else 1))) for i, (a, q) in enumerate(ring)]
+        if not inner: poly(layer, [(0, 0, 0)] + o, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)])
+        else:
+            c = [(math.cos(a) * max(0, q * (inner + .10 * (j == 2)) - g) * stretch, 0, math.sin(a) * max(0, q * (inner + .10 * (j == 2)) - g)) for a, q in ring]
+            poly(layer, o + c, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+
+
+def needle(layer, p, a, L, w, back=.3):
+    c, s = math.cos(a), math.sin(a)
+    f = lambda x, z: (p[0] + c * x - s * z, 0, p[1] + s * x + c * z)
+    poly(layer, [f(-back * L, 0), f(0, w), f(L, 0), f(0, -w)], [(0, 1, 2, 3)])
+
+
+def show():
+    """Puts the drawing in the scene (its layers at their depth) in place of the last one."""
+    for ob in drawn: kit.bpy.data.objects.remove(ob)
+    drawn.clear()
+    for n, (vs, fs) in shapes.items():
+        ob = mk(n, vs, fs, None, MAT[n]); place(ob, y=LAYERS[n][2]); drawn.append(ob)
+    shapes.clear()
+
+
+# ------------------------------------------------------------------ the hits
+glow = disc('glow', VIO, 1.5)
+rng = random.Random(SEED)
+S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1)
+FLOOR = -.775                                  # hit3: how far the floor is under the fist
+AIM = dict(hit1=0, hit2=0, hit3=1.25, crit=.1).get(VAR, 0)
+WIDE = dict(hit1=1.0, hit2=.40, hit3=.60, crit=1.7).get(VAR, 1)
+SPARK = []
+for i in range(dict(hit1=12, hit2=20, hit3=26, crit=36).get(VAR, 0)):
+    a, v = AIM + rng.gauss(0, WIDE), rng.uniform(.07, .21) * (.7 + .5 * S)
+    SPARK.append(dict(p=np.array([0.0, 0.0]), v=np.array([math.cos(a) * v, math.sin(a) * v + .012]), born=rng.choice((0, 1, 1, 2)), life=rng.randint(5, NF - 3),
+                      c=('white', 'lav', 'vio', 'gold' if CRIT or i % 8 == 3 else 'pink')[i % 4], s=rng.uniform(.6, 1.2)))
+# where the bolts go: (angle, length, width, first frame, last frame)
+BOLTS = dict(
+    hit1=[(.42, .50, .020, 0, 4), (-.50, .46, .020, 1, 5), (1.75, .34, .014, 1, 4), (2.9, .30, .012, 1, 3), (-1.9, .36, .014, 0, 3)],
+    hit2=[(.03, 1.05, .040, 0, 5), (.26, .80, .022, 1, 6), (-.24, .86, .024, 1, 5), (2.75, .40, .016, 0, 3), (-2.6, .38, .014, 1, 4), (1.5, .36, .013, 1, 3)],
+    hit3=[(1.95, .62, .022, 1, 6), (.75, .66, .024, 1, 6), (.12, .50, .016, 1, 4), (-.35, .40, .014, 1, 4), (2.9, .46, .015, 1, 4)],
+    crit=[(.05, 1.25, .046, 0, 7), (.40, 1.05, .030, 1, 7), (-.62, .80, .026, 1, 5), (1.30, .95, .026, 1, 6), (1.72, .55, .016, 2, 4), (2.70, .85, .022, 1, 5), (-2.75, .60, .020, 2, 6), (-1.15, .90, .024, 2, 7), (-.30, .70, .018, 2, 4)]).get(VAR, [])
+CRACKLE = [(rng.uniform(0, math.tau), rng.uniform(.18, .55) * S * 1.1, rng.randint(3, max(4, NF - 5)), rng.uniform(-1, 1)) for _ in range(dict(hit1=4, hit2=7, hit3=8, crit=12).get(VAR, 0))]
+
+
+def hit(t):
+    c = t - (1 if CRIT else 0)
+    r = random.Random(SEED * 100 + max(c, 0) // 2 * 7)           # the bolts change shape every two pictures
+    if c < 0:                                                    # the black flash of a critical
+        star(9, S * .85, .34, random.Random(SEED), 3, layers=(('vio', 0), ('lav', 0), ('white', 0), ('ink', 0)))
+        place(glow, s=S * 1.2, y=.6); setp(glow, op=.4)
+        return
+    if c <= 5: place(glow, s=S * (1.0 + .3 * eo(c / 3)), y=.6); setp(glow, op=(1 - c / 6) * .34)
+    rims = (('deep', .027), ('vio', .019), ('gold' if CRIT else 'lav', .009), ('white', 0.0))
+    # the flash: full, then torn open from the middle, then only its points
+    sr = random.Random(SEED + (c > 0))
+    sq = 1.18 if VAR == 'hit2' else 1.0
+    if c == 0: star(9 if CRIT else 7, S * .80, .40, sr, 3, layers=rims, stretch=sq)
+    if c == 1: star(9 if CRIT else 7, S * 1.0, .30, sr, 3, layers=rims, stretch=sq)
+    if c == 2: star(9 if CRIT else 7, S * 1.08, .32, sr, 2, .78 if CRIT else .62, layers=rims, stretch=sq)
+    if c == 3: star(9 if CRIT else 7, S * 1.14, .34, sr, 1, .86, layers=rims, stretch=sq)
+    for i, (a, L, w, t0, t1) in enumerate(BOLTS):
+        if not t0 <= c <= t1: continue
+        f = (c - t0) / (t1 - t0 + 1)
+        r0 = S * (.10 + .55 * f)                                 # it leaves the fist and thins out on the way
+        heat = 3 if f < .45 else 2 if f < .7 else 1
+        zap((r0 * math.cos(a), r0 * math.sin(a)), a + r.uniform(-.08, .08), L * (1 - .45 * f) * (.75 if c == t0 else 1), w * (1.25 - f), r, heat,
+            7 if L > .7 else 5, .07 if L > .7 else .10, 2 if L > .7 and f < .6 else int(f < .6), .5 if f < .3 else .15, .55 + .8 * min(1, w / .03))
+    if VAR == 'hit3' and c <= 6:                                 # the strike: from the floor up through the fist
+        f = c / 7
+        lo = FLOOR if c < 3 else FLOOR + (.95 * (c - 2) / 4)
+        top = (.35, .85, .95, .98, 1.0, 1.0, 1.0)[c]
+        w = (.034, .062, .050, .036, .026, .017, .010)[c]
+        zap((-.05 + .05 * f, lo), math.pi / 2 - .06, top - lo, w, r, 3 if c < 4 else 2 if c < 6 else 1, 11, .042, 4 if c < 5 else 2, .12, 1.25 - .6 * f)
+        if c < 6:
+            for sd in (-1, 1):                                   # and along the floor
+                zap((-.02, FLOOR + .015), math.pi / 2 - sd * (math.pi / 2 - .10), (.26, .46, .52, .46, .36, .24)[c], .017 * (1 - f), r, 3 if c < 3 else 2, 6, .07, 1, .5, .7)
+    if VAR == 'hit2' and 1 <= c <= 5:                            # air split by the punch: thin lines, no ring
+        for z, L, x in ((.20, .62, .30), (-.17, .74, .20), (.31, .34, .62), (-.29, .40, .55)):
+            needle('lav' if c < 4 else 'vio', (x + .10 * c, z * (1 + .05 * c)), z * .25, L * (1 - c / 7), .008 * (1 - c / 7), .6)
+    for a, d, t0, bend in CRACKLE:                               # what is left in the air: small arcs that jump and go out
+        q = c - t0
+        if not 0 <= q <= 2: continue
+        rr = random.Random(int(a * 1000) + q)
+        p = (math.cos(a) * d + (.45 if VAR == 'hit2' else .25) * S, math.sin(a) * d + (.25 * S if VAR == 'hit3' else 0))
+        zap(p, a + bend, .20 * (1 - .2 * q), .009 * (1 - .25 * q), rr, 3 - q, 4, .16, 0, .4, .45)
+    for d in SPARK:
+        age = c - d['born']
+        if not 0 <= age < d['life']: continue
+        if age: d['p'] = d['p'] + d['v']; d['v'] = d['v'] * .80; d['v'][1] -= .007
+        f = age / d['life']
+        needle(d['c'] if f < .6 else 'vio', d['p'], math.atan2(d['v'][1], d['v'][0]), (.04 + 1.1 * np.hypot(*d['v'])) * d['s'] * (1 - .4 * f), .012 * d['s'] * (1 - .75 * f), .6)
+
+
+# ------------------------------------------------------------------ the fist's path, px from his feet (see clips.py)
+def spline(ks, n=40):
+    k = np.array(ks, float); u = np.linspace(0, len(k) - 1, n)
+    out = []
+    for x in u:
+        i = min(int(x), len(k) - 2); f = x - i
+        a, b, c, d = k[max(i - 1, 0)], k[i], k[i + 1], k[min(i + 2, len(k) - 1)]
+        out.append(.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3))
+    return np.array(out) / kit.PXU
+
+
+FIST = {'trail1': [(22, 92), (50, 98), (84, 101)], 'trail2': [(-6, 84), (30, 88), (80, 92)], 'trail3': [(22, 66), (30, 58), (66, 80), (70, 112), (60, 134), (52, 148)]}
+HEAD = {'trail1': (.62, 1, 1, 1, 1), 'trail2': (.5, 1, 1, 1, 1), 'trail3': (.22, .42, .85, 1, 1, 1, 1, 1, 1)}
+
+
+def trail(t):
+    p = spline(FIST[VAR]); n = len(p)
+    rise = VAR == 'trail3'
+    late = max(0, t - (2 if rise else 1)) / (NF - (2 if rise else 1))
+    i1, i0 = int(HEAD[VAR][t] * (n - 1)) + 1, int(late ** .8 * (n - 6))
+    q = p[i0:i1]
+    if len(q) < 4: return
+    u = np.linspace(0, 1, len(q))
+    w = min(1, len(q) / 26) * (.034 if rise else .024) * (1 - .7 * late) * u ** .8 * np.clip((1.02 - u) * 3.2, 0, 1)
+    rimmed(q[::3], list(w[::3]), 3 if late < .35 else 2 if late < .65 else 1, k=.9)
+    r = random.Random(t // 2 + 5)
+    for j in range(4 if rise else 2):                            # small arcs jump off the path
+        i = r.randint(len(q) // 3, len(q) - 2); d = q[i + 1] - q[i]
+        zap(tuple(q[i]), math.atan2(d[1], d[0]) + r.choice((-1, 1)) * r.uniform(.5, 1.3) + math.pi * (r.random() < .4), r.uniform(.10, .22), .008, r, 3 if late < .5 else 2, 4, .14, 0, .6, .45)
+
+
+def frame(t):
+    glow.hide_render = True
+    (trail if TRAIL else hit)(t)
+    show()
+
+
+kit.write_sheet(VAR, SHEET, NF, frame, W, H, OX, OZ)
