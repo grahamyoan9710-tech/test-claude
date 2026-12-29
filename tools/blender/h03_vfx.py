@@ -2,7 +2,8 @@
 # broken bolts with a white-hot heart, a lavender then violet rim and a dark indigo outline, over a jagged flash.
 # hit1 (jab): a short crackle. hit2 (cross): bolts that go straight through the foe. hit3 (uppercut): lightning that climbs
 # from the floor through the fist. crit: a black flash first, gold edges, bolts all round. trailN: the fist's path.
-# Usage: python3 h03_vfx.py <hit1|hit2|hit3|crit|trail1|trail2|trail3> <out_sheet.png>   (bpy module)
+# g1, g2, g3: the same three hits with the power gauntlets: heavier, gold edges, and the shock leaves in broken arcs.
+# Usage: python3 h03_vfx.py <hit1|hit2|hit3|g1|g2|g3|crit|trail1|trail2|trail3> <out_sheet.png>   (bpy module)
 # Writes the sheet and its .line, 30 fps, frame 0 = the contact. Origin: the hit point, knockback toward +x (trails: between
 # his feet, frame 0 = the drawing before the one that hits).
 import math, os, random, sys
@@ -14,12 +15,16 @@ from h02_kit import WHITE, clamp01, disc, eo, flat_mat, mk, place, setp
 
 VAR, SHEET = sys.argv[1], sys.argv[2]
 kit.PREFIX = 'pfx_h03_'
+GAUNT = VAR in ('g1', 'g2', 'g3')
+NAME = VAR
+if GAUNT: VAR = 'hit' + VAR[1]
 CRIT, TRAIL = VAR == 'crit', VAR.startswith('trail')
 VIO, LAV, DEEP = (.17, .010, .95), (.60, .34, 1.0), (.030, .0, .13)
 GOLD, PINK = (1.0, .40, .03), (1.0, .22, .85)
 NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9)[VAR]
 W, H, OX, OZ = dict(hit1=(360, 340, 0, 0), hit2=(560, 380, -.35, 0), hit3=(620, 620, 0, -.20), crit=(720, 680, 0, 0),
                     trail1=(420, 300, -.3, -.55), trail2=(420, 300, -.3, -.55), trail3=(420, 360, -.3, -.70))[VAR]
+if GAUNT: W, H, NF = dict(g1=(480, 460, 12), g2=(700, 480, 14), g3=(720, 680, 17))[NAME]
 kit.stage(W, H, OX, OZ)
 SEED = dict(hit1=4, hit2=17, hit3=8, crit=23).get(VAR, 1)
 
@@ -99,7 +104,7 @@ def star(spikes, size, valley, r, heat=3, inner=0.0, layers=RIMS, stretch=1.0):
     n = len(ring)
     for j in HEAT[heat]:
         layer, g = layers[j]
-        b = 1 if heat < 3 else (1, 1, .84, .64)[j]
+        b = 1 if heat < 3 else (1, 1, .84, .50 if GAUNT else .64)[j]
         g = (.022 if j == 0 else 0) if heat > 1 else .012 * (j == 0)
         o = [(math.cos(a) * (q * b + g * (2.4 if i % 6 == 3 else 1)) * stretch, 0, math.sin(a) * (q * b + g * (2.4 if i % 6 == 3 else 1))) for i, (a, q) in enumerate(ring)]
         if not inner: poly(layer, [(0, 0, 0)] + o, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)])
@@ -126,21 +131,25 @@ def show():
 # ------------------------------------------------------------------ the hits
 glow = disc('glow', VIO, 1.5)
 rng = random.Random(SEED)
-S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1)
+S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1) * (1.24 if GAUNT else 1)
 FLOOR = -.775                                  # hit3: how far the floor is under the fist
 AIM = dict(hit1=0, hit2=0, hit3=1.25, crit=.1).get(VAR, 0)
 WIDE = dict(hit1=1.0, hit2=.40, hit3=.60, crit=1.7).get(VAR, 1)
 SPARK = []
-for i in range(dict(hit1=12, hit2=20, hit3=26, crit=36).get(VAR, 0)):
+for i in range(dict(hit1=12, hit2=20, hit3=26, crit=36).get(VAR, 0) * (3 if GAUNT else 2) // 2):
     a, v = AIM + rng.gauss(0, WIDE), rng.uniform(.07, .21) * (.7 + .5 * S)
     SPARK.append(dict(p=np.array([0.0, 0.0]), v=np.array([math.cos(a) * v, math.sin(a) * v + .012]), born=rng.choice((0, 1, 1, 2)), life=rng.randint(5, NF - 3),
-                      c=('white', 'lav', 'vio', 'gold' if CRIT or i % 8 == 3 else 'pink')[i % 4], s=rng.uniform(.6, 1.2)))
+                      c=('white', 'lav', 'vio', 'gold' if CRIT or GAUNT or i % 8 == 3 else 'pink')[i % 4], s=rng.uniform(.6, 1.2)))
 # where the bolts go: (angle, length, width, first frame, last frame)
 BOLTS = dict(
     hit1=[(.42, .50, .020, 0, 4), (-.50, .46, .020, 1, 5), (1.75, .34, .014, 1, 4), (2.9, .30, .012, 1, 3), (-1.9, .36, .014, 0, 3)],
     hit2=[(.03, 1.05, .040, 0, 5), (.26, .80, .022, 1, 6), (-.24, .86, .024, 1, 5), (2.75, .40, .016, 0, 3), (-2.6, .38, .014, 1, 4), (1.5, .36, .013, 1, 3)],
     hit3=[(1.95, .62, .022, 1, 6), (.75, .66, .024, 1, 6), (.12, .50, .016, 1, 4), (-.35, .40, .014, 1, 4), (2.9, .46, .015, 1, 4)],
     crit=[(.05, 1.25, .046, 0, 7), (.40, 1.05, .030, 1, 7), (-.62, .80, .026, 1, 5), (1.30, .95, .026, 1, 6), (1.72, .55, .016, 2, 4), (2.70, .85, .022, 1, 5), (-2.75, .60, .020, 2, 6), (-1.15, .90, .024, 2, 7), (-.30, .70, .018, 2, 4)]).get(VAR, [])
+if GAUNT: BOLTS = [(a, L * 1.15, w * 1.12, t0, t1 + 1) for a, L, w, t0, t1 in BOLTS]
+# the shock of a gauntlet: a few broken arcs that open from the hit (angle, how wide, first radius, speed)
+ARCS = dict(g1=[(.1, .9, .34, .075), (2.6, .5, .30, .05)], g2=[(.0, .8, .40, .13), (.05, .5, .62, .15), (-2.7, .5, .34, .05)],
+            g3=[(1.35, .8, .42, .12), (1.9, .4, .66, .10), (-.2, .5, .40, .06), (-2.9, .5, .40, .06)]).get(NAME, [])
 CRACKLE = [(rng.uniform(0, math.tau), rng.uniform(.18, .55) * S * 1.1, rng.randint(3, max(4, NF - 5)), rng.uniform(-1, 1)) for _ in range(dict(hit1=4, hit2=7, hit3=8, crit=12).get(VAR, 0))]
 
 
@@ -152,7 +161,7 @@ def hit(t):
         place(glow, s=S * 1.2, y=.6); setp(glow, op=.4)
         return
     if c <= 5: place(glow, s=S * (1.0 + .3 * eo(c / 3)), y=.6); setp(glow, op=(1 - c / 6) * .34)
-    rims = (('deep', .027), ('vio', .019), ('gold' if CRIT else 'lav', .009), ('white', 0.0))
+    rims = (('deep', .027), ('vio', .019), ('gold' if CRIT or GAUNT else 'lav', .009), ('white', 0.0))
     # the flash: full, then torn open from the middle, then only its points
     sr = random.Random(SEED + (c > 0))
     sq = 1.18 if VAR == 'hit2' else 1.0
@@ -179,6 +188,15 @@ def hit(t):
     if VAR == 'hit2' and 1 <= c <= 5:                            # air split by the punch: thin lines, no ring
         for z, L, x in ((.20, .62, .30), (-.17, .74, .20), (.31, .34, .62), (-.29, .40, .55)):
             needle('lav' if c < 4 else 'vio', (x + .10 * c, z * (1 + .05 * c)), z * .25, L * (1 - c / 7), .008 * (1 - c / 7), .6)
+    for a, span, r0, v in ARCS:
+        if not 1 <= c <= 6: continue
+        f, rr = (c - 1) / 6, r0 + v * (c - 1) * (1 - .05 * c)
+        u, n = [], 9
+        for i in range(n):
+            b = a + (i / (n - 1) - .5) * span * 2 * (1 - .3 * f)
+            q = rr * (1 + (.035 if i % 2 else -.035) * r.uniform(.5, 1.3))
+            u.append((math.cos(b) * q, math.sin(b) * q))
+        rimmed(u, [.017 * (1 - .75 * f) * math.sin(math.pi * (i + .3) / (n - .4)) for i in range(n)], 3 if c < 3 else 2 if c < 5 else 1, k=.7)
     for a, d, t0, bend in CRACKLE:                               # what is left in the air: small arcs that jump and go out
         q = c - t0
         if not 0 <= q <= 2: continue
@@ -230,4 +248,4 @@ def frame(t):
     show()
 
 
-kit.write_sheet(VAR, SHEET, NF, frame, W, H, OX, OZ)
+kit.write_sheet(NAME, SHEET, NF, frame, W, H, OX, OZ)
