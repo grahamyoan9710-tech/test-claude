@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "8d388c06-969e-4961-9b7a-d18bb8875bd7",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:b70b9fda-d912-4942-8295-8229f0a30103",
+  "last_frame_url": "upload:d0da848c-46c4-4e94-bc1f-14cbf8b7a603",
+  "seed": 3,
+  "description": "a cocky boxer waiting for his foe: he bounces softly on his bent knees, his hips and shoulders go down and up twice, his shoulders roll a little, both heavy armoured fists stay up in his boxing guard and dip a little with their weight, he keeps his grin and his eyes on the foe, his hair and the cloth tail of his jacket sway a little after his body, his boots stay in place",
+  "frame_count": 12,
+  "view": "side",
+  "direction": "east",
+  "initial_pose": "boxing stance turned three-quarter to the right, knees bent, a big armoured fist raised ahead, the other armoured fist held against his chest"
+ },
+ "reply": "id: 8d388c06-969e-4961-9b7a-d18bb8875bd7\njob_id: 8d388c06-969e-4961-9b7a-d18bb8875bd7\ndescription: a cocky boxer waiting for his foe: he bounces softly on his bent knees, his hips and shoulders go down and up twice, his shoulders roll a little, both heavy armoured fists stay up in his boxing guard and dip a little with their weight, he keeps his grin and his eyes on the foe, his hair and the cloth tail of his jacket sway a little after his body, his boots stay in place\nframes: 12\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 3\ncost: 2 generations\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"8d388c06-969e-4961-9b7a-d18bb8875bd7\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/8d388c06-969e-4961-9b7a-d18bb8875bd7/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: 4aea304c-3472-5bcc-a852-5c9b0cba5276\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "base/h03_w0two256.png",
+ "last": "base/h03_w0two256.png",
+ "frames": 13,
+ "charged": "2 generations"
+}
