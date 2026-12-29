@@ -13,7 +13,7 @@ for line in open(os.path.join(ART, 'sheets.txt')):
     t = line.split()
     if t and t[0] == 'sheet':
         SHEETS[t[1], t[2]] = int(t[3]), int(float(t[4])), int(float(t[5])), float(t[6]), float(t[7]), float(t[8])
-# Clips with a light painted in their drawings: the box stays centred on her there.
+# Clips with a light painted in their drawings: the box never leans forward there.
 LIT = {('h01', c) for c in ('jab', 'jab3', 'w1_jab', 'w1_jab2', 'w1_jab3')}
 
 
@@ -45,7 +45,7 @@ def box(who, clip, frame, width, height):
     ys, xs = np.nonzero(body)
     x = (np.median(xs) - ax) * u
     half = width * 0.55 if (who, clip) in LIT else width
-    x = max(-half, min(half, x))
+    x = max(-half, min(0 if (who, clip) in LIT else half, x))
     top = (ay - ys.min()) * u + 2
     near = np.abs((np.arange(fw) - ax) * u - x) < width * 0.5
     low = np.nonzero(legs[:, near].any(1))[0]

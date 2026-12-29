@@ -136,6 +136,38 @@ namespace ClashHorizon.Tests
 
         // A blow is critical on a fighter at the end of its own attack; never on a guard, a throw, an ultimate or a shot.
         [Test]
+        public void TestBoxesFollowTheDrawings()
+        {
+            var @in = new InputState[4];
+            // Katana down tilt: the blade is drawn up to 127 units in front of her.
+            float Dealt(int x)
+            {
+                var m = new Match(Duel(0, 0, 1, false, false));
+                SkipCountdown(m);
+                m.fighters[0].weapon = 0;
+                m.fighters[0].pos = new Vec2(0, 0); m.fighters[0].facing = 1;
+                m.fighters[1].pos = new Vec2(x, 0);
+                m.StartMove(m.fighters[0], DTilt);
+                for (int i = 0; i < 40; ++i) m.Step(@in);
+                return m.fighters[1].percent;
+            }
+            Assert.IsTrue(Dealt(145) > 0.0f, "the tip of the drawn blade hits");
+            Assert.AreEqual(0.0f, Dealt(185), "nothing beyond it");
+
+            var f = new Match(Duel(0, 0, 1, false, false)).fighters[0];
+            f.pos = new Vec2(0, 0); f.facing = 1; f.grounded = true;
+            f.state = FState.Idle; f.stateFrame = 0;
+            float stand = f.Hurtbox().Top();
+            f.state = FState.Knockdown; f.stateFrame = 30;
+            Assert.IsTrue(f.Hurtbox().Top() > stand + 30.0f, "lying down, a high blow misses her");
+            f.state = FState.Attack; f.move = NAir; f.moveFrame = 8;
+            Rect right = f.Hurtbox();
+            f.facing = -1;
+            Rect left = f.Hurtbox();
+            Assert.IsTrue(MathF.Abs(right.x + left.x + left.w) < 0.01f && right.y == left.y, "mirrored when she turns");
+        }
+
+        [Test]
         public void TestCriticalHits()
         {
             const int kIdle = -1, kWindUp = 0, kActive = 1, kRecovery = 2;
