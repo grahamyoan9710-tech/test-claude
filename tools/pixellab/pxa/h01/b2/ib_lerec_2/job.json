@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "1f321fc5-90e3-46e1-aa06-9b7b83f8a151",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:4a9262a4-796f-42da-82c3-5517a6c7044c",
+  "last_frame_url": "upload:e64b4a3e-b0e9-484c-9e27-29ed4e64d4b2",
+  "seed": 2,
+  "description": "rises smoothly until she stands tall and upright, front foot slides back so both feet come close together, near hand stays a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat fall back down",
+  "frame_count": 8,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "adult woman swordfighter, very long silver-white ponytail with red ribbons, long white coat with red-gold flames, black trousers, boots, both hands closed in one fist, empty hands"
+ },
+ "reply": "id: 1f321fc5-90e3-46e1-aa06-9b7b83f8a151\njob_id: 1f321fc5-90e3-46e1-aa06-9b7b83f8a151\ndescription: rises smoothly until she stands tall and upright, front foot slides back so both feet come close together, near hand stays a closed fist beside her front hip, far hand moves to the far side of her belt, hair and coat fall back down\nframes: 8\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 2\ncost: 1 generation\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"1f321fc5-90e3-46e1-aa06-9b7b83f8a151\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/1f321fc5-90e3-46e1-aa06-9b7b83f8a151/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: a460cb20-811a-5ff3-9200-98218f17db9f\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/ledgeattack2.png",
+ "last": "/home/yoyo/test-claude-hakuen/tools/pixellab/pxa/h01/b2/src/guard.png",
+ "frames": 9,
+ "charged": "1 generation"
+}
