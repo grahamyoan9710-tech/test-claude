@@ -232,7 +232,7 @@ namespace ClashHorizon.Game
             float t = Clampf(pose.sheetT, 0.0f, 1.0f);
             int m = Math.Min(S.nImpacts, pose.sheetHits);
             if (m == 0) return Math.Clamp((int)(float)(t * S.frames), 0, S.frames - 1);
-            int from = 0;
+            int from = pose.sheetFrom;
             float since = 0.0f;
             for (int i = 0; i < m; ++i)
             {
