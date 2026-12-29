@@ -226,7 +226,18 @@ fx pfx_sparkle 20 326 342 149.0 173.0 10 1
 fx pfx_stun_stars 30 132 52 66.0 29.5 30 1
 fx pfx_sword_rain 30 193 206 98.0 161.0 15 1 69
 fx pfx_trail 10 27 28 13.0 14.0 30 0 0 1
-fx pfx_ult_ready 42 114 113 57.0 87.7 15 0 0 1
+fx pfx_drop_comet 12 216 432 108.0 357.0 30 1 0 0 1
+fx pfx_drop_hold 32 354 326 180.0 266.0 30 0 0 0 1
+fx pfx_drop_hold_front 32 318 218 180.0 178.0 30 0 0 0 1
+fx pfx_drop_land 22 468 508 234.0 409.0 30 0 0 0 1
+fx pfx_drop_land_front 22 522 248 234.0 166.0 30 0 0 0 1
+fx pfx_drop_planted 30 206 352 104.0 314.5 30 1 0 0 1
+fx pfx_drop_take 18 492 440 221.0 210.0 30 0 0 0 1
+fx pfx_drop_tear 16 324 350 144.0 155.0 30 0 0 0 1
+fx pfx_ult_aura 24 306 324 154.0 264.0 30 1 0 0 1
+fx pfx_ult_aura_front 24 276 224 144.0 210.0 30 1 0 0 1
+fx pfx_ult_burst 34 716 544 360.0 412.0 30 0 0 0 1
+fx pfx_ult_burst_front 34 698 482 360.0 350.0 30 0 0 0 1
 fx px_impact_burst 7 44 46 22.0 25.0 15.873 0 20
 fx px_shockwave 8 112 46 56.0 23.0 14.0845 0
 fx smoke_puff 8 99 100 51.0 43.0 14.9254 0 40
@@ -243,7 +254,6 @@ fx sys_shield_break 14 220 212 110.0 102.0 14.9254 0
 fx sys_shield_hit 8 92 92 46.0 46.0 14.9254 0
 fx sys_tech 8 108 48 54.0 32.0 14.9254 0
 fx sys_ult_motes 16 89 125 44.0 114.0 14.9254 1
-fx sys_ult_ready 14 168 177 85.0 159.0 14.9254 0
 fx sys_weapon_beacon 12 102 126 51.0 111.0 14.9254 1
 fx sys_weapon_land 10 138 80 69.0 62.0 14.9254 0
 fx sys_weapon_pillar 12 70 293 35.0 289.0 14.9254 1

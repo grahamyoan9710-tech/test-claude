@@ -48,7 +48,7 @@ namespace ClashHorizon.Game
             return a;
         }
 
-        public static void DrawFighter(Fighter f, Match m, float time, bool debugBoxes = false)
+        public static void DrawFighter(Fighter f, Match m, float time, bool debugBoxes = false, float light = 0.0f)
         {
             if (!f.Active()) return;
             Anim anim = AnimFor(f, m);
@@ -117,15 +117,19 @@ namespace ClashHorizon.Game
             bool aura = fd != null && fd.aura != null && fd.aura.StartsWith("pfx_");
             if (aura) FxArt.Draw(fd.aura, FxArt.LoopTime(fd.aura, at), new Vector2(f.pos.x, f.pos.y), FxArt.Size(fd.aura, f.def), 0.0f, f.facing < 0, 0.95f);
             Vec2 Off(float ang, float r) => feet + new Vec2((float)(MathF.Cos(ang) * r), (float)(MathF.Sin(ang) * r));
-            if (f.finalSmash && !usingFs)  // the Clash Orb's prize: a white outline in a gold glow, everyone sees whom to flee
+            if (light > 0.0f)  // the ultimate is ready (UltAura): a line of light hugs the body, its shape swells away again and again
             {
-                float beat = (float)(0.75f + (float)(0.25f * MathF.Sin((float)((float)(at * 2.0f * MathF.PI) / 1.4f))));
-                for (int i = 0; i < 16; ++i)
+                var (main, pale) = Ui.FireColors(f.def);
+                float beat = 0.85f + 0.15f * MathF.Sin(at * 2.0f * MathF.PI / 0.8f);
+                for (int i = 0; i < 3; ++i)
                 {
-                    float r = i < 8 ? 5.0f : 2.0f, ang = (float)((float)(i * MathF.PI) / 4.0f + (i < 8 ? 0.0f : MathF.PI / 8.0f));
-                    FighterArt.DrawCharacter(f.def, pose, Off(ang, r), f.facing, 1.0f, i < 8 ? (float)(alpha * 0.45f * beat) : alpha,
-                                             i < 8 ? Ui.kCream : Rl.WHITE, 1.0f, at);
+                    float j = (at / 0.8f + i / 3.0f) % 1.0f;
+                    FighterArt.DrawCharacter(f.def, pose, feet, f.facing, 1.0f + 0.3f * j, alpha * light * 0.35f * (1.0f - j) * MathF.Min(1.0f, j * 8.0f), main, 1.0f, at);
                 }
+                foreach (var (r, al, crisp) in kLightPasses)
+                    for (int i = 0; i < 8; ++i)
+                        FighterArt.DrawCharacter(f.def, pose, Off(i * MathF.PI / 4.0f, r), f.facing, 1.0f, alpha * light * al * (crisp ? 1.0f : beat),
+                                                 crisp ? Common.MixColor(pale, Rl.WHITE, 0.8f) : main, 1.0f, at);
             }
             if (aura)  // the form's rim light: a crisp line hugging the body over a soft glow, in the aura's colours
             {
@@ -182,6 +186,8 @@ namespace ClashHorizon.Game
         };
         static readonly (float r, float al, bool crisp)[] kRimPasses = { (6.0f, 0.16f, false), (4.0f, 0.32f, false), (2.0f, 1.0f, true) };
 
+        static readonly (float r, float al, bool crisp)[] kLightPasses = { (10.0f, 0.05f, false), (7.0f, 0.08f, false), (4.5f, 0.14f, false), (2.8f, 0.9f, false), (1.3f, 1.0f, true) };
+
         // A soft shadow on the ground under the fighter: darkest under the feet, fading out 480 px above it.
         static void DrawGroundShadow(Fighter f, Match m, float alpha)
         {
@@ -204,9 +210,7 @@ namespace ClashHorizon.Game
 
         // Height of a fighter's name tag; tags of fighters standing close together stack up.
         static readonly float[] tagYs = new float[8];
-        // render_fighter.cpp ultStarPos / tagTop: the ultimate's spark sits over the name tag, which then rises.
-        public static Vec2 UltStarPos(Match m, int id) => new Vec2(m.fighters[id].pos.x, (float)(TagY(m, id) + 16.0f));
-        public static float TagTop(Match m, int id) => (float)(TagY(m, id) + (m.fighters[id].finalSmash ? -24.0f : 2.0f));
+        public static float TagTop(Match m, int id) => (float)(TagY(m, id) + 2.0f);
 
         static float TagY(Match m, int id)
         {
@@ -244,7 +248,7 @@ namespace ClashHorizon.Game
                 string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
                 float top = TagTop(m, f.id), w = Ui.CapsWidth(tag, 15, 0.08f);
                 Ui.Caps(tag, f.pos.x - w * 0.5f, top + 8, 15, 0.08f, pc);
-                if (!f.finalSmash) Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
+                Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
             }
         }
     }
