@@ -355,6 +355,7 @@ namespace ClashHorizon.Game
             var gs = Settings.Current;
             Rl.BeginWorld(gs.WorldScale, gs.antiAlias == 1, gs.sharpness);  // the fight at Graphismes' size, the overlay at the frame's
             Render.DrawBackground(m.Stage(), camPos);
+            VoxelSet.Draw(m.Stage().theme, cam);  // a block map's 3D set (its platforms are not pictures)
             Rl.BeginMode2D(cam);
             Render.LightBackdrop(m, cam);
             Render.DrawPlatforms(m);

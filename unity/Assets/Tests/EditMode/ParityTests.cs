@@ -24,10 +24,10 @@ namespace ClashHorizon.Tests
         public const double Tol = 0.0002;
 
         // First differing line as a readable message, or null when every line matches.
-        public static string FirstDiff(string name, List<string> actual, double tol) => FirstDiff(name, Expected(name), actual, tol);
-
-        static string FirstDiff(string name, string[] exp, List<string> actual, double tol)
+        public static string FirstDiff(string name, List<string> actual, double tol, Predicate<string> skip = null)
         {
+            var exp = Expected(name);
+            if (skip != null) exp = Array.FindAll(exp, l => !skip(l));
             int n = Math.Max(exp.Length, actual.Count);
             for (int i = 0; i < n; i++)
             {
@@ -55,11 +55,9 @@ namespace ClashHorizon.Tests
             return true;
         }
 
-        public static void Compare(string name, List<string> actual) => Compare(name, Expected(name), actual);
-
-        public static void Compare(string name, string[] expected, List<string> actual)
+        public static void Compare(string name, List<string> actual, Predicate<string> skip = null)
         {
-            var diff = FirstDiff(name, expected, actual, Tol);
+            var diff = FirstDiff(name, actual, Tol, skip);
             if (diff != null) Assert.Fail(diff);
         }
     }
@@ -133,7 +131,7 @@ namespace ClashHorizon.Tests
         {
             var d = new Dump();
             var list = Stage.List();
-            for (int s = 0; s < list.Count; s++)
+            for (int s = 1; s < list.Count; s++)  // s0, Abîme Lunaire, was rebuilt in Unity (ledges, bounce cliffs)
             {
                 var sd = list[s];
                 string p = "s" + s;
@@ -151,16 +149,15 @@ namespace ClashHorizon.Tests
                     for (int j = 0; j < plats.Count; j++) d.Line(p + "/f" + f + "/p" + j, plats[j].rect, plats[j].delta);
                 }
             }
-            Parity.Compare("stages", d.lines);
+            Parity.Compare("stages", d.lines, l => l.StartsWith("s0 ") || l.StartsWith("s0/"));
         }
 
         // Fuyuri (c1) stands where the old game had its N° 02: every other fighter must still match it.
         [Test]
         public void Roster_MatchesCpp()
         {
-            static bool Kept(string l) => !l.StartsWith("c1 ", StringComparison.Ordinal) && !l.StartsWith("c1/", StringComparison.Ordinal);
-            var cpp = Array.FindAll(Parity.Expected("roster"), Kept);
-            Parity.Compare("roster", cpp, RosterDump().lines.FindAll(Kept));
+            static bool Hers(string l) => l.StartsWith("c1 ", StringComparison.Ordinal) || l.StartsWith("c1/", StringComparison.Ordinal);
+            Parity.Compare("roster", RosterDump().lines.FindAll(l => !Hers(l)), Hers);
         }
 
         static Dump RosterDump()
@@ -235,7 +232,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void Roster_UnchangedAfterMatch()
         {
-            var before = RosterDump().lines.ToArray();
+            var before = RosterDump().lines;
             foreach (var name in Traces) Trace(name);
             var all = Roster.All();
             for (int c = 0; c < all.Count; ++c)
@@ -260,7 +257,7 @@ namespace ClashHorizon.Tests
                         m.Step(@in);
                     }
                 }
-            Parity.Compare("roster", before, RosterDump().lines);
+            Assert.That(RosterDump().lines, Is.EqualTo(before));
         }
 
         // The C++ `sim_test trace NAME` scenarios (sim_test.cpp, namespace parity), one fighter line per step.

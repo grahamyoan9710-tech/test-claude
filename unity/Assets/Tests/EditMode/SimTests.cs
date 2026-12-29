@@ -201,7 +201,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void TestSmashKills()
         {
-            var m = new Match(Duel(0, 2, 0, false, false));
+            var m = new Match(Duel(3, 2, 0, false, false));  // no side walls: Abîme Lunaire's cliffs bounce the victim back
             SkipCountdown(m);
             m.fighters[0].pos = new Vec2(200, 0); m.fighters[0].facing = 1;
             m.fighters[1].pos = new Vec2(270, 0); m.fighters[1].percent = 150;
@@ -298,12 +298,12 @@ namespace ClashHorizon.Tests
             }
             {
                 var m = FreshKeys(); var f = m.fighters[0];
-                f.pos = new Vec2(-470, -40); f.grounded = false; f.state = FState.Air;   // direct, as in C++
+                f.pos = new Vec2(-550, -40); f.grounded = false; f.state = FState.Air;   // direct, as in C++ (plateau edge -520)
                 var p = new Pad(m);
                 for (int i = 0; i < 60 && f.state != FState.LedgeHang; ++i) p.Idle(1);
                 Assert.AreEqual(FState.LedgeHang, f.state, $"ledge grabbed (pos {f.pos.x:F0},{f.pos.y:F0})");
                 p.Idle(10); p.Run(1, Key(1, 0)); p.Idle(40);
-                Assert.IsTrue(f.grounded && f.groundPlat == 0 && f.pos.x > -440.0f, $"climbed on stage ({f.pos.x:F0},{f.pos.y:F0})");
+                Assert.IsTrue(f.grounded && f.groundPlat == 0 && f.pos.x > -520.0f, $"climbed on stage ({f.pos.x:F0},{f.pos.y:F0})");
             }
             {
                 var m = new Match(Duel(1, 0, 2, false, false));
@@ -425,6 +425,18 @@ namespace ClashHorizon.Tests
             f.kbVel = new Vec2(8.0f, 0); f.vel = new Vec2(0, 0);
             m.MoveFighter(f);
             Assert.IsTrue(f.kbVel.x < -3.0f && f.hitstun >= 12, $"... and off a wall (kb.x {f.kbVel.x:F1})");
+            Platform ledge = ground;
+            foreach (var pl in m.platforms) if (!pl.solid) ledge = pl;
+            Assert.IsFalse(ledge.solid, "Abîme Lunaire has pass-through ledges");
+            f.pos = new Vec2(ledge.rect.Center().x, ledge.rect.Bottom() + f.Height() + 2.0f);  // launched up into a ledge
+            f.kbVel = new Vec2(0, -12.0f); f.vel = new Vec2(0, 0);
+            m.MoveFighter(f);
+            Assert.IsTrue(f.kbVel.y > 3.0f && f.pos.y - f.Height() >= ledge.rect.Bottom() - 0.5f, $"... and off a ledge's underside (kb.y {f.kbVel.y:F1})");
+            f.state = FState.Air; f.kbVel = new Vec2(0, 0);
+            f.pos = new Vec2(ledge.rect.Center().x, ledge.rect.Bottom() + f.Height() + 2.0f);
+            f.vel = new Vec2(0, -12.0f);
+            m.MoveFighter(f);
+            Assert.Less(f.pos.y - f.Height(), ledge.rect.Bottom() - 1.0f, "a jump still goes up through it");
         }
 
         [Test]
@@ -653,6 +665,7 @@ namespace ClashHorizon.Tests
             p.Idle(1);
             Assert.IsTrue(f.weapon == 0 && f.weapons == 1, $"with weapon A only, the button does not switch (weapon {f.weapon})");
             m.DropWeaponFor(0, 1);  // weapon B, its own item
+            m.items[m.items.Count - 1].pos = new Vec2(0, -300);  // over the plateau, clear of the ledges
             for (int i = 0; i < 120 && m.items.Count > 0 && !m.items[m.items.Count - 1].grounded; ++i) p.Idle(1);
             if (m.items.Count > 0) f.pos.x = m.items[m.items.Count - 1].pos.x;
             p.Idle(3);
@@ -737,6 +750,28 @@ namespace ClashHorizon.Tests
                 Assert.IsTrue(dropped[0] && dropped[1], $"weapons A and B both drop on the stage ({dropped[0]} {dropped[1]})");
             }
             Assert.IsTrue(both[0] || both[1], $"the CPUs switch between their two weapons ({both[0]} {both[1]})");
+        }
+
+        [Test]  // the game's own rules and map, not the old game's
+        public void TestCpusFetchWeaponsOnLunaire()
+        {
+            for (uint seed = 5; seed < 10; ++seed)
+            {
+                var c = Duel(0, CharIndex("Hakuen"), CharIndex("N° 08"), true, true);
+                c.items = false;
+                var m = new Match(c);
+                var brains = new[] { new CpuBrain(7, seed), new CpuBrain(7, seed + 11) };
+                var @in = new InputState[4];
+                bool both = false;
+                for (int t = 0; t < 60 * 90 && !m.finished; ++t)
+                {
+                    for (int k = 0; k < 2; ++k) @in[k] = brains[k].Think(m, k);
+                    m.Step(@in);
+                    both |= m.fighters[0].weapons == 3 || m.fighters[1].weapons == 3;
+                    foreach (var it in m.items) Assert.Less(MathF.Abs(it.pos.x), 805.0f, "no weapon drops on the cliffs");
+                }
+                Assert.IsTrue(both, $"a CPU gets both its weapons (seed {seed})");
+            }
         }
 
         [Test]
@@ -942,7 +977,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void TestTraining()
         {
-            var cfg = Duel(0, 2, 0, false, true);
+            var cfg = Duel(3, 2, 0, false, true);  // no side walls: Abîme Lunaire's cliffs bounce the dummy back
             cfg.training = true; cfg.items = false;
             var m = new Match(cfg);
             SkipCountdown(m);

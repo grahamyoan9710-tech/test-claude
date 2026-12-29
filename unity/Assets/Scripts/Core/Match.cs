@@ -190,6 +190,11 @@ namespace ClashHorizon.Core
             // C++ holds a const pointer; the clone keeps the shared stage list safe from a match.
             stageDef = stages[Math.Clamp(cfg.stage, 0, stages.Count - 1)].Clone();
             platforms = new List<Platform>(stageDef.platforms);
+            if (oldGame && c.stage == 0)  // the C++ Abîme Lunaire has one plateau and no cliffs
+            {
+                var r = new Rect(-440, 0, 880, 70);
+                platforms = new List<Platform> { new Platform { rect = r, @base = r, solid = true, ledges = true } };
+            }
             var chars = Roster.All();
             var used = new int[chars.Count];  // fighters picked twice alternate their colours
             for (int port = 0; port < 4; ++port)
