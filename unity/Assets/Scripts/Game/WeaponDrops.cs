@@ -203,8 +203,8 @@ namespace ClashHorizon.Game
             }
         }
 
-        // On the screen, above each planted weapon: its owner's face and its name; the button and the katana that lights up
-        // as it is held show once its owner stands on it. deviceOf: what a fighter plays with here, -1 for a CPU or online.
+        // On the screen, above each planted weapon: its owner's face and its name; the button and the slanted cuts that
+        // fill as it is held show once its owner stands on it. deviceOf: what a fighter plays with here, -1 for a CPU or online.
         public void DrawPrompts(Match m, Rl.Camera2D cam, Func<Fighter, int> deviceOf)
         {
             foreach (var (key, d) in drops)
@@ -228,8 +228,8 @@ namespace ClashHorizon.Game
                 }
                 if (BeginFaded(left * near))
                 {
-                    Ui.HoldBlade(def, new Vector2(-52.0f, -62.0f), taken ? 1.0f : d.hold / (float)Match.kPickupFrames, m.frame, taken ? d.gone / 9.0f : -1.0f);
-                    if (dev >= 0) Ui.HoldButton(def, dev, new Vector2(-65.0f, -66.0f), taken || d.held, 0.5f + 0.5f * MathF.Sin(m.frame * 0.35f));
+                    Ui.HoldCuts(def, new Vector2(-50.0f, -54.0f), taken ? 1.0f : d.hold / (float)Match.kPickupFrames, taken ? d.gone / 9.0f : -1.0f);
+                    if (dev >= 0) Ui.HoldButton(def, dev, new Vector2(-61.0f, -68.0f), taken || d.held, 0.5f + 0.5f * MathF.Sin(m.frame * 0.35f));
                     EndFaded();
                 }
                 Rl.PopMatrix();
@@ -334,54 +334,39 @@ namespace ClashHorizon.Game
             Big(label, c.x - 0.5f * tw, c.y - 0.5f * em, em, Face.Cond, Rl.WHITE, 1.0f, 0.0f, 0.0f, kNight);
         }
 
-        // yoyo's pick (28 Dec): a katana that lights up from its guard, at `at`, to its tip as p goes 0 .. 1; done 0 .. 1: a cut
-        // of light through it once it is full.
-        public static void HoldBlade(CharacterDef d, Vector2 at, float p, int t, float done = -1.0f)
+        // yoyo's pick (« B »): slanted cuts like the ultimate meter's, short to tall, the first one's foot at `at`; each fills from
+        // its foot in turn as p goes 0 .. 1 and flashes white once full. done 0 .. 1: a cut of light through them all at the end.
+        public static void HoldCuts(CharacterDef d, Vector2 at, float p, float done = -1.0f)
         {
-            const float kL = 150.0f, kW = 4.6f;
+            const int n = 8;
             var (main, pale) = FireColors(d);
-            p = Clampf(p, 0.0f, 1.0f);
-            (Vector2 top, Vector2 bot) Edge(float u)
-            {
-                float b = -9.0f * u * u, tip = Clampf((u - 0.86f) / 0.14f, 0.0f, 1.0f);
-                return (at + new Vector2(u * kL, b - kW * (1.0f - 0.96f * MathF.Pow(tip, 1.6f))), at + new Vector2(u * kL, b + kW - 1.6f * MathF.Pow(tip, 1.5f)));
-            }
-            void Body(float u0, float u1, float up, float down, Color32 c)  // the blade from u0 to u1, its edges moved out by up and down
-            {
-                const int n = 24;
-                var (a, b) = Edge(u0);
-                for (int i = 1; i <= n && u1 > u0; ++i)
-                {
-                    var (a1, b1) = Edge(Lerpf(u0, u1, i / (float)n));
-                    Vector2 U = new Vector2(0.0f, up), D = new Vector2(0.0f, down);
-                    Rl.Quad(a - U, a1 - U, b1 + D, b + D, c);
-                    (a, b) = (a1, b1);
-                }
-            }
-            Body(-0.01f, 1.02f, 2.4f, 2.4f, Rl.WithAlpha(kNight, 0.9f));
-            Body(0.0f, 1.0f, 0.0f, 0.0f, new Color32(54, 60, 86, 255));
-            Body(0.0f, 0.97f, 0.0f, -7.8f, Rl.WithAlpha(kSilver, 0.55f));
-            Rl.DrawRectangleRec(at.x - 4.6f, at.y - 11.5f, 9.0f, 22.5f, kNight);
-            Rl.DrawRectangleRec(at.x - 2.8f, at.y - 9.7f, 5.4f, 18.9f, new Color32(232, 176, 64, 255));
+            p = Clampf(p, 0.0f, 1.0f) * n;
             var was = Rl.CurrentBlend;
-            if (p > 0.0f)
+            for (int i = 0; i < n; ++i)
             {
+                float x = at.x + i * 14.5f, h = 17.0f + i * 1.3f, k = Clampf(p - i, 0.0f, 1.0f);
+                void Cut(float u, float g, Color32 c)  // filled up to u, its edges moved out by g
+                {
+                    float lean = h * u * 0.57735f, top = at.y - h * u - g, nick = u < 1.0f ? 0.0f : 1.5f;
+                    Rl.Quad(new Vector2(x + lean - g + nick, top), new Vector2(x + 9.0f + lean + g, top + nick), new Vector2(x + 9.0f + g, at.y + g), new Vector2(x - g, at.y + g), c);
+                }
+                Cut(1.0f, 1.8f, kNight);
+                Cut(1.0f, 0.0f, new Color32(40, 44, 58, 255));
+                if (k <= 0.0f) continue;
+                float fresh = k < 1.0f ? 0.0f : Maxf(0.0f, 2.0f + i - p);  // 1 as it fills, 0 once the next one is full
                 Rl.BeginBlendMode(Rl.Blend.Additive);
-                foreach (var (g, a) in kBladeGlow) Body(0.0f, p, g, g, Rl.WithAlpha(main, a));
+                foreach (var (g, a) in kCutGlow) Cut(k, g, Rl.WithAlpha(main, a * (1.0f + fresh)));
                 Rl.BeginBlendMode(was);
-                Body(0.0f, p, 0.0f, 0.0f, main);
-                Body(0.0f, p, -2.2f, -1.4f, pale);
-                Body(Maxf(0.0f, p - 0.22f), p, -3.0f, -2.2f, Rl.WHITE);
-                var head = at + new Vector2(p * kL, -9.0f * p * p);
-                float r = 12.0f + 2.5f * MathF.Sin(t * 1.3f);
-                Glow(head, 1.4f * r, Rl.WithAlpha(pale, 0.8f));
-                Spark(head, r, 0.1f, Rl.WHITE, 0.11f);
+                Cut(k, 0.0f, main);
+                Cut(k, -1.8f, Rl.WithAlpha(pale, 0.55f + 0.45f * fresh));
+                if (fresh > 0.05f) Cut(k, -0.5f, Rl.WithAlpha(Rl.WHITE, fresh));
+                if (k < 1.0f) Rl.DrawLineEx(new Vector2(x + h * k * 0.57735f, at.y - h * k), new Vector2(x + 10.0f + h * k * 0.57735f, at.y - h * k), 2.2f, Rl.WHITE);
             }
             if (done < 0.0f || done >= 1.0f) return;
             float len = 95.0f * WeaponDrops.Ease(done), thick = 5.0f * (1.0f - done);
-            Vector2 mid = at + new Vector2(62.0f, -6.0f), along = new Vector2(0.94f, -0.34f), across = new Vector2(0.34f, 0.94f);
+            Vector2 mid = at + new Vector2(60.0f, -12.0f), along = new Vector2(0.94f, -0.34f), across = new Vector2(0.34f, 0.94f);
             Rl.Quad(mid - along * len, mid + across * thick, mid + along * len, mid - across * thick, Rl.WithAlpha(Rl.WHITE, 1.0f - done * done));
         }
-        static readonly (float grow, float alpha)[] kBladeGlow = { (7.0f, 0.10f), (4.0f, 0.18f), (2.0f, 0.30f) };
+        static readonly (float grow, float alpha)[] kCutGlow = { (5.0f, 0.10f), (3.0f, 0.16f), (1.5f, 0.26f) };
     }
 }
