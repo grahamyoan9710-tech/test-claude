@@ -324,12 +324,12 @@ namespace ClashHorizon.Game
 
         // The key or the pad button a device plays an action with.
         public static float ActionPromptWidth(int dev, Controls.Action a, float h) => dev >= Controls.kPad1
-            ? PadGlyphWidth(Controls.PadButtonFor(a), h, Controls.DeviceFamily(dev)) : KeycapWidth(Controls.KeyName(Controls.KeyFor(dev, a)), h);
+            ? PadGlyphWidth(Controls.PadButtonFor(dev, a), h, Controls.DeviceFamily(dev)) : KeycapWidth(Controls.KeyName(Controls.KeyFor(dev, a)), h);
 
         public static float ActionPrompt(int dev, Controls.Action a, float x, float y, float h, bool lit = false)
         {
             if (dev < Controls.kPad1) return Keycap(Controls.KeyName(Controls.KeyFor(dev, a)), x, y, h, lit);
-            Controls.PadButton b = Controls.PadButtonFor(a);
+            Controls.PadButton b = Controls.PadButtonFor(dev, a);
             Controls.PadFamily f = Controls.DeviceFamily(dev);
             if (lit) Glow(new Vector2(x + PadGlyphWidth(b, h, f) * 0.5f, y + h * 0.5f), h * 1.2f, kCream);
             return PadGlyph(b, x, y, h, f);

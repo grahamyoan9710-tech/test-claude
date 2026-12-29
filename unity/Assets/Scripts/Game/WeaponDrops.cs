@@ -307,7 +307,7 @@ namespace ClashHorizon.Game
             if (pressed) c.y += 1.5f;
             if (dev >= Controls.kPad1)
             {
-                Controls.PadButton b = Controls.PadButtonFor(Controls.Action.Weapon);
+                Controls.PadButton b = Controls.PadButtonFor(dev, Controls.Action.Weapon);
                 Controls.PadFamily f = Controls.DeviceFamily(dev);
                 float w = PadGlyphWidth(b, 2.0f * r, f);
                 Glow(new Vector2(c.x - 0.5f * w, c.y), 1.7f * r, Rl.WithAlpha(main, pressed ? 0.9f : 0.3f + 0.4f * beat));

@@ -59,7 +59,7 @@ namespace ClashHorizon.Game
             if (d >= 0)
             {
                 if (d < kPad1) return ReadKeys(d);
-                return d - kPad1 < Gamepad.all.Count ? ReadPad(Gamepad.all[d - kPad1]) : new InputState();  // unplugged: still
+                return d - kPad1 < Gamepad.all.Count ? ReadPad(d - kPad1) : new InputState();  // unplugged: still
             }
             InputState s = ReadKeys(port);
             var pads = Gamepad.all;
@@ -69,7 +69,7 @@ namespace ClashHorizon.Game
                 return s;
             }
             if (port >= pads.Count) return s;
-            s = ReadPad(pads[port]);
+            s = ReadPad(port);
             if (Any(s)) lastDevice[port & 3] = kPad1 + port;
             return s;
         }
@@ -352,8 +352,9 @@ namespace ClashHorizon.Game
             }
         }
 
-        // the action's first button (its prompt)
-        public static PadButton PadButtonFor(Action a) => Settings.Current.pad[(int)a, 0];
+        // the action's first button on that pad (its prompt)
+        public static PadButton PadButtonFor(int dev, Action a) => Settings.Current.pads[dev - kPad1][(int)a, 0];
+        public static int LastPadDevice { get; private set; } = kPad1;  // the pad used last
 
         // controls.cpp pollPads: the prompts follow the last device used, a key back to the keyboard's, a pad's press or new pad to its own.
         // Call it once a frame.
@@ -383,6 +384,7 @@ namespace ClashHorizon.Game
                 {
                     padMode = true;
                     promptFamily = FamilyOf(g);
+                    LastPadDevice = kPad1 + Math.Min(i, Settings.kPads - 1);
                 }
             }
         }
@@ -493,10 +495,11 @@ namespace ClashHorizon.Game
 
         // An action is held when either of its two buttons is (a trigger past 0.12, XInput's own threshold); the right stick smashes too.
         // Raw stick values: the old deadzone replaces the Input System's.
-        static InputState ReadPad(Gamepad g)
+        static InputState ReadPad(int pad)
         {
+            Gamepad g = Gamepad.all[pad];
             Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
-            var p = Settings.Current.pad;
+            var p = Settings.Current.pads[pad & 3];
             bool Down(PadButton b) => PadControl(g, b)?.ReadValue() > 0.12f || WindowsTrigger(g, b) > 0.12f;
             bool Held(Action a) => Down(p[(int)a, 0]) || Down(p[(int)a, 1]);
             var s = new InputState

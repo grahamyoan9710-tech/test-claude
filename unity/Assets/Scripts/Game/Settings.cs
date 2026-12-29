@@ -45,9 +45,10 @@ namespace ClashHorizon.Game
             { Controls.PadButton.Back, 0 }, { Controls.PadButton.Y, 0 },
         };
         public Key[][] keys = { (Key[])kDefaultKeys[0].Clone(), (Key[])kDefaultKeys[1].Clone() };
-        public Controls.PadButton[,] pad = (Controls.PadButton[,])kDefaultPad.Clone();
+        public const int kPads = 4;
+        public readonly Controls.PadButton[][,] pads = Enumerable.Range(0, kPads).Select(_ => (Controls.PadButton[,])kDefaultPad.Clone()).ToArray();  // each pad's own
         public void ResetKeys(int kb) => keys[kb] = (Key[])kDefaultKeys[kb].Clone();
-        public void ResetPad() => pad = (Controls.PadButton[,])kDefaultPad.Clone();
+        public void ResetPad(int p) => pads[p] = (Controls.PadButton[,])kDefaultPad.Clone();
 
         public static Settings Current = new Settings();
         public static string FilePath => Path.Combine(Application.persistentDataPath, "clash_horizon.cfg");
@@ -79,7 +80,7 @@ namespace ClashHorizon.Game
             ("sharpness", 0, 100, s => s.sharpness, (s, v) => s.sharpness = v),
         }.Concat(Bindings()).ToArray();
 
-        // kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ...; a key Unity does not know is skipped
+        // kb1.left=15 ... kb2.weapon, then pad1.jump=3 and pad1.jump.2=0 ... pad4.weapon.2; a key Unity does not know is skipped
         static IEnumerable<(string key, int lo, int hi, Func<Settings, int> get, Action<Settings, int> set)> Bindings()
         {
             string[] ids = { "left", "right", "up", "down", "jump", "attack", "special", "shield", "grab", "smash", "ultimate", "weapon" };
@@ -90,13 +91,14 @@ namespace ClashHorizon.Game
                     yield return ($"kb{kb + 1}.{ids[a]}", 0, int.MaxValue, s => (int)s.keys[k][i],
                                   (s, v) => { if (v != 0 && Enum.IsDefined(typeof(Key), v)) s.keys[k][i] = (Key)v; });
                 }
-            for (int a = 4; a < ids.Length; ++a)
-                for (int slot = 0; slot < 2; ++slot)
-                {
-                    int i = a, sl = slot;
-                    yield return ($"pad.{ids[a]}" + (slot == 1 ? ".2" : ""), 0, (int)Controls.PadButton.Back, s => (int)s.pad[i, sl],
-                                  (s, v) => s.pad[i, sl] = (Controls.PadButton)v);
-                }
+            for (int pad = 0; pad < kPads; ++pad)
+                for (int a = 4; a < ids.Length; ++a)
+                    for (int slot = 0; slot < 2; ++slot)
+                    {
+                        int p = pad, i = a, sl = slot;
+                        yield return ($"pad{pad + 1}.{ids[a]}" + (slot == 1 ? ".2" : ""), 0, (int)Controls.PadButton.Back, s => (int)s.pads[p][i, sl],
+                                      (s, v) => s.pads[p][i, sl] = (Controls.PadButton)v);
+                    }
         }
 
         public string ToText()
@@ -115,8 +117,10 @@ namespace ClashHorizon.Game
                 int eq = line.IndexOf('=');
                 if (eq < 0 || !int.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) continue;
                 string key = line.Substring(0, eq).Trim();
+                // up to 16.9 all the pads shared one set (pad.jump=3): each starts from it
+                string[] keys = key.StartsWith("pad.", StringComparison.Ordinal) ? Enumerable.Range(1, kPads).Select(p => $"pad{p}{key.Substring(3)}").ToArray() : new[] { key };
                 foreach (var f in kFields)
-                    if (f.key == key) f.set(s, Math.Clamp(v, f.lo, f.hi));
+                    if (keys.Contains(f.key)) f.set(s, Math.Clamp(v, f.lo, f.hi));
             }
             return s;
         }
