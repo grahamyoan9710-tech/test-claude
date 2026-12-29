@@ -17,7 +17,8 @@ from edgeclean import clean  # noqa: E402
 INK, FLOOR = (4, 1, 12), 243
 STEP = (8, 9, 10, 11, 12, 13, 6, 7)
 CLIPS = {"idle": ("idle_a2", range(12)), "w0_idle": ("w0_idle_a3", range(12)), "w1_idle": ("w1_idle_a2", range(12)),
-         "walk": ("walk_a5", STEP), "w0_walk": ("w0_walk_a5", (0, 1, 2, 3, 4, 13, 6, 7)), "w1_walk": ("w1_walk_a5", STEP)}
+         "walk": ("walk_a5", STEP), "w0_walk": ("w0_walk_a5", (0, 1, 2, 3, 4, 13, 6, 7)), "w1_walk": ("w1_walk_a5", STEP),
+         "jab": ("jab_a5", range(7)), "jab2": ("jab2_a1", range(7)), "jab3": ("jab3_a5", (0, 1, 2, 3, 11, 12, 13))}
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
