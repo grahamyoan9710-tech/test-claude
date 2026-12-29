@@ -191,7 +191,7 @@ namespace ClashHorizon.Game
             {
                 if (!f.Active() || !Twin(f, m) || !GroundBelow(f, m, out float ground, out float k)) continue;
                 Color32 pc = Common.SlotColor(f);
-                float r = 74.0f * (0.7f + 0.3f * k);
+                float r = 56.0f * (0.7f + 0.3f * k);
                 Rl.PushMatrix(Matrix4x4.TRS(new Vector3(f.pos.x, ground + 2.0f, 0.0f), Quaternion.identity, new Vector3(1.0f, 0.2f, 1.0f)));
                 Rl.DrawRing(Vector2.zero, 0.0f, r, 0, 360, 48, Rl.WithAlpha(pc, 0.22f * k));
                 Rl.DrawRing(Vector2.zero, r * 0.81f, r, 0, 360, 48, Rl.WithAlpha(pc, k));
