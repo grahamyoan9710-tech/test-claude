@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "fcc69f72-7d81-4fea-ad99-381779eb15cd",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:8aba1f81-e5c4-41c1-bae8-0a4fc6a037a1",
+  "last_frame_url": "upload:ce296519-e453-4733-a517-92ce926c68dc",
+  "seed": 1,
+  "description": "in the air she spins one full turn around her vertical axis like a dancer: we see her back in the middle of the turn, then her front again; near arm stays stretched out at shoulder height, coat skirt spread in a circle",
+  "frame_count": 8,
+  "view": "side",
+  "direction": "east",
+  "subject_description": "adult woman swordfighter, very long silver-white ponytail with red ribbons, long white coat with red-gold flames, black trousers, boots, near hand is a closed fist, empty hands"
+ },
+ "reply": "id: fcc69f72-7d81-4fea-ad99-381779eb15cd\njob_id: fcc69f72-7d81-4fea-ad99-381779eb15cd\ndescription: in the air she spins one full turn around her vertical axis like a dancer: we see her back in the middle of the turn, then her front again; near arm stays stretched out at shoulder height, coat skirt spread in a circle\nframes: 8\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 1\ncost: 1 generation\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"fcc69f72-7d81-4fea-ad99-381779eb15cd\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/fcc69f72-7d81-4fea-ad99-381779eb15cd/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: c0a38902-9492-5708-9182-45b04b15b6ba\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "/home/yoyo/test-claude-hakuen3/tools/pixellab/pxa/h01/b3/src/uspecial2.png",
+ "last": "/home/yoyo/test-claude-hakuen3/tools/pixellab/pxa/h01/b3/src/uspecial2.png",
+ "frames": 9,
+ "charged": "1 generation"
+}
