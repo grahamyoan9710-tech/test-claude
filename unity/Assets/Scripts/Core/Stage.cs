@@ -19,7 +19,7 @@ namespace ClashHorizon.Core
         public static readonly Platform Default = new Platform { solid = true };
     }
 
-    public enum StageTheme : byte { Lunar, Frost, Crimson, Kurenai, Clouds }
+    public enum StageTheme : byte { Lunar, Frost, Crimson, Kurenai, Clouds, Volcano, Temple, Storm }
 
     public sealed class StageDef
     {
@@ -131,6 +131,24 @@ namespace ClashHorizon.Core
             return s;
         }
 
+        // The three new arenas (Dec 2026) share the Kurenai layout: a long floor and two beams above it.
+        static StageDef NewWorld(string name, string series, StageTheme theme, string blurb)
+        {
+            var s = World(name, series, theme);
+            s.blurb = blurb;
+            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60), Thin(-370, -205, -175), Thin(205, 370, -175) };
+            s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-120, 0), new Vec2(120, 0) };
+            s.blast = new Rect(-1200, -950, 2400, 1600);
+            return s;
+        }
+
+        static StageDef ForgeDuVolcan() => NewWorld("Forge du Volcan", "Brasier", StageTheme.Volcano,
+            "Une ville de forges au cœur d'un volcan : un sol de basalte au-dessus de la lave, deux grilles de fer.");
+        static StageDef TempleEngloutI() => NewWorld("Temple Englouti", "Abysses", StageTheme.Temple,
+            "Les ruines d'un temple au fond de la mer, sous les rayons de la surface : un dallage et deux corniches.");
+        static StageDef TrainDeLOrage() => NewWorld("Train de l'Orage", "Tempête", StageTheme.Storm,
+            "Le toit d'un train lancé dans l'orage, entre les éclairs : un long wagon et deux poutres de signaux.");
+
         static StageDef MonastereDesNuees()
         {
             var s = World("Monastère des Nuées", "Lumière", StageTheme.Clouds);
@@ -146,12 +164,14 @@ namespace ClashHorizon.Core
             return s;
         }
 
-        // Shared and read-only by contract: a match must Clone() a StageDef before changing it.
-        static readonly List<StageDef> all = Build();
+        // Shared and read-only by contract: a match must Clone() a StageDef before changing it. The old game's list
+        // (Givre, Écarlate, Nuées, replaced in Dec 2026) stays for the tests that compare with its dumps (Match.oldGame).
+        static readonly List<StageDef> all = Build(false), old = Build(true);
 
-        static List<StageDef> Build()
+        static List<StageDef> Build(bool oldGame)
         {
-            var v = new List<StageDef> { AbimeLunaire(), CitadelleDeGivre(), CanyonEcarlate(), ToitsKurenai(), MonastereDesNuees() };
+            var v = oldGame ? new List<StageDef> { AbimeLunaire(), CitadelleDeGivre(), CanyonEcarlate(), ToitsKurenai(), MonastereDesNuees() }
+                            : new List<StageDef> { AbimeLunaire(), ForgeDuVolcan(), TempleEngloutI(), ToitsKurenai(), TrainDeLOrage() };
             foreach (var s in v)
             {
                 // The sides and the top 20 % closer; the bottom stays.
@@ -164,7 +184,7 @@ namespace ClashHorizon.Core
             return v;
         }
 
-        public static IReadOnlyList<StageDef> List() => all;
+        public static IReadOnlyList<StageDef> List() => Match.oldGame ? old : all;
 
         public static void UpdatePlatforms(List<Platform> plats, int frame)
         {

@@ -24,6 +24,10 @@ namespace ClashHorizon.Game
             new Arena { key = "ecarlate", solidTop = 22, thinTop = 14, smallTop = 0, edge = 12, floorBack = 4, floorFront = 26, light = 1.0f },
             new Arena { key = "kurenai", solidTop = 54, thinTop = 10, smallTop = 0, edge = 125, floorBack = 30, floorFront = 77, insetBack = 142, insetFront = 108, light = 1.6f },
             new Arena { key = "nuees", solidTop = 72, thinTop = 18, smallTop = 10, edge = 10, floorBack = 58, floorFront = 115, insetBack = 72, insetFront = 4, light = 0.5f },
+            // the three new arenas (tools/pixellab/pxa/arenas, 2x): measured on their cropped platform pictures
+            new Arena { key = "volcano", solidTop = 48, thinTop = 16, smallTop = 0, edge = 44, floorBack = 8, floorFront = 92, insetBack = 90, insetFront = 4, light = 1.0f },
+            new Arena { key = "temple", solidTop = 114, thinTop = 8, smallTop = 0, edge = 50, floorBack = 84, floorFront = 144, insetBack = 80, insetFront = 16, light = 0.8f },
+            new Arena { key = "storm", solidTop = 52, thinTop = 4, smallTop = 0, edge = 60, floorBack = 16, floorFront = 76, insetBack = 80, insetFront = 44, light = 1.4f },
         };
         public static float LightGain(StageTheme t) => kArenas[(int)t].light;
         public static string Key(StageTheme t) => kArenas[(int)t].key;

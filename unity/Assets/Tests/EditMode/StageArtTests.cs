@@ -37,15 +37,23 @@ namespace ClashHorizon.Tests
 
         // The layered arenas (tools/maps2d) find their layers, and every layer has the sky's size or they would not line up.
         [Test]
+        public void NewArenas_PlaceTheirPlatforms()
+        {
+            foreach (var t in new[] { StageTheme.Volcano, StageTheme.Temple, StageTheme.Storm })
+                foreach (var p in Stage.List()[t == StageTheme.Volcano ? 1 : t == StageTheme.Temple ? 2 : 4].platforms)
+                    Assert.IsTrue(StageArt.Place(p, t, out _), t + " " + p.rect.x);
+        }
+
+        [Test]
         public void LayeredArenas_HaveTheirLayers()
         {
-            Assert.IsTrue(ArenaLayers.Has(StageTheme.Kurenai));
-            Assert.IsTrue(ArenaLayers.Has(StageTheme.Lunar));
+            foreach (var t in new[] { StageTheme.Kurenai, StageTheme.Lunar, StageTheme.Volcano, StageTheme.Temple, StageTheme.Storm })
+                Assert.IsTrue(ArenaLayers.Has(t), t.ToString());
             Assert.IsFalse(ArenaLayers.Has(StageTheme.Frost));
-            foreach (var key in new[] { "kurenai", "lunaire" })
+            foreach (var key in new[] { "kurenai", "lunaire", "volcano", "temple", "storm" })
             {
                 var sky = StageArt.Picture("arena_" + key + "_sky");
-                foreach (var part in key == "kurenai" ? new[] { "far", "near" } : new[] { "mid", "nearl", "nearr" })
+                foreach (var part in key == "kurenai" ? new[] { "far", "near" } : key == "lunaire" ? new[] { "mid", "nearl", "nearr" } : new[] { "mid", "near", "bg" })
                 {
                     var p = StageArt.Picture("arena_" + key + "_" + part);
                     Assert.IsNotNull(p, part);
