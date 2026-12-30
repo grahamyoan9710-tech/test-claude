@@ -19,6 +19,12 @@ namespace ClashHorizon.Core
             MoveDef dash = MoveOf(c, 0, SSpecial);
             dash.castFx = null;
             dash.turnAfterTeleport = false;                  // past the foe, facing on; its cut lies along the path (DrawnHits)
+            for (int i = 0; i < dash.hitboxes.Count; ++i)    // so it sends the foe back the way he came, not into him
+            {
+                HitboxDef h = dash.hitboxes[i];
+                h.reverse = true;
+                dash.hitboxes[i] = h;
+            }
             MoveOf(c, 0, USpecial).castFx = null;
             MoveOf(c, 0, DSpecial).sparkFx = null;
             MoveDef ult = MoveOf(c, 0, FinalSmash);

@@ -927,6 +927,33 @@ namespace ClashHorizon.Tests
                 }
         }
 
+        // Hakuen's katana ultimate cuts through: he lands past the foe with his back to it, holds it there, then sends it
+        // away from him (RosterH01.cs).
+        [Test]
+        public void TestHakuenUltPassesThrough()
+        {
+            var cfg = Duel(0, 0, 1, false, false);
+            cfg.items = false;
+            var m = new Match(cfg);
+            SkipCountdown(m);
+            var f = m.fighters[0]; var v = m.fighters[1];
+            f.pos = new Vec2(-120, 0); f.facing = 1;
+            v.pos = new Vec2(40, 0);
+            m.EquipWeapon(f, 0);
+            var p = new Pad(m);
+            p.Idle(10);
+            f.ult = kUltMax; f.finalSmash = true;
+            p.Run(1, new InputState { ultimate = true });
+            Assert.IsTrue(f.move == FinalSmash, "the ultimate starts");
+            for (int i = 0; i < 300 && f.move == FinalSmash && f.moveFrame < 45; ++i) p.Idle(1);
+            Assert.IsTrue(f.pos.x > v.pos.x + 150.0f, $"past the foe ({f.pos.x:F0}, foe at {v.pos.x:F0})");
+            Assert.AreEqual(1, f.facing, "his back to the foe");
+            Assert.AreEqual(FState.Captured, v.state, "the foe hangs behind him");
+            for (int i = 0; i < 300 && v.state == FState.Captured; ++i) p.Idle(1);
+            p.Idle(6);
+            Assert.IsTrue(v.vel.x + v.kbVel.x < 0.0f, "launched away from him");
+        }
+
         // Every ultimate (bare-handed and with each weapon) hits, lets its victim go, and can KO at high percent.
         [Test]
         public void TestAllUltimates()
