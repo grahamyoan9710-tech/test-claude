@@ -1089,13 +1089,10 @@ namespace ClashHorizon.Game
                 float a = Up(0.25f), dy = 12.0f * (1.0f - a);
                 Ui.Caps(random ? "TOUTES LES ARÈNES" : cur.series.ToUpperInvariant(), x, 92 + dy + 0.534f * 11, 11, 0.22f, Rl.WithAlpha(Ui.kBlue, a));
                 string name = random ? "AU HASARD" : cur.name.ToUpperInvariant();
-                float y = 112 + dy;
-                foreach (string l in Ui.BigWidth(name, 72, Ui.Face.Cond) <= 470 ? new[] { name } : name.Split(' '))
-                {
-                    Ui.Big(l, x, y, 72, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
-                    y += 0.84f * 72;
-                }
-                y += 12;
+                float fs = 72.0f;
+                while (Ui.BigWidth(name, fs, Ui.Face.Cond) > 470.0f) fs -= 1.0f;  // on one line: the plan needs the rest of the height
+                Ui.Big(name, x, 112 + dy, fs, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
+                float y = 112 + dy + 0.84f * fs + 12;
                 foreach (string l in MatchScreen.Wrap(random ? "Une des arènes, tirée au sort au début du combat." : cur.blurb, w, 18))
                 {
                     DrawTextOutlined(l, x, y, 18, Rl.WithAlpha(Ui.kSilver, a), Rl.WithAlpha(Ui.kInk, a), 2.0f);
@@ -1149,13 +1146,15 @@ namespace ClashHorizon.Game
             }
         }
 
-        // The arena seen from far: x -700..700, y -320..140 (feet on the ground at 0); grounds cyan, thin platforms a white
-        // line, a moving one swinging over its dashed course; the legend under it.
+        // The arena seen from far: x -700..700 (wider when a cliff stands further out), y -320..140 (feet on the ground at 0);
+        // grounds cyan, thin platforms a white line, a moving one swinging over its dashed course; the legend under it.
         static void DrawMap(StageDef s, URect map, float t, float a, bool random)
         {
             Rl.DrawRectangleRec(map.x, map.y, map.width, map.height, Rl.WithAlpha(Ui.kNightUp, a));
             Rl.DrawRectangleLinesEx(map.x, map.y, map.width, map.height, 1.0f, Rl.WithAlpha(Ui.kSilver, 0.12f * a));
-            float Sx(float wx) => map.x + 10 + (wx + 700.0f) * 400.0f / 1400.0f;
+            float half = 700.0f;
+            foreach (Platform p in s.platforms) half = MathF.Max(half, MathF.Max(-p.@base.x, p.@base.x + p.@base.w) + 20.0f);
+            float Sx(float wx) => map.x + 10 + (wx + half) * 200.0f / half;
             float Sy(float wy) => map.y + 10 + (wy + 320.0f) * 130.0f / 460.0f;
             if (random)
                 Ui.Big("?", map.x + (map.width - Ui.BigWidth("?", 100, Ui.Face.Cond)) * 0.5f, map.y + 33, 100, Ui.Face.Cond, Rl.WithAlpha(Ui.kDim, a), 0.84f, 0.0f, 0.0f, Ui.kNight);
@@ -1168,7 +1167,7 @@ namespace ClashHorizon.Game
                     if (p.solid)
                     {
                         float gx = Sx(b.x), gy = Sy(b.y), gw = Sx(b.x + b.w) - gx;
-                        Rl.DrawRectangleRec(gx, gy, gw, b.h * 130.0f / 460.0f, Rl.WithAlpha(Ui.kBlue, 0.3f * a));
+                        Rl.DrawRectangleRec(gx, gy, gw, MathF.Min(b.h * 130.0f / 460.0f, map.yMax - gy), Rl.WithAlpha(Ui.kBlue, 0.3f * a));
                         Rl.DrawRectangleRec(gx, gy, gw, 2, Rl.WithAlpha(Ui.kSilver, a));
                         continue;
                     }
