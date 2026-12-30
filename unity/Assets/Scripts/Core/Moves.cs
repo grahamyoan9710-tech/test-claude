@@ -174,6 +174,7 @@ namespace ClashHorizon.Core
         public Vec2 holdAt;
         public bool holdInPlace = false;
         public bool teleportToTarget = false;
+        public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
         public int formIndex = -1;
         public int formFrame = -1;
         public bool isGrab = false;

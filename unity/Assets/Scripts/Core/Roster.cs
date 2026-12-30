@@ -521,6 +521,7 @@ namespace ClashHorizon.Core
             if (!rawHitboxes) ApplyHitFit(v);
             ApplyTempo(v);
             if (Match.oldGame) return v;
+            KatanaKit(v[0]);
             DrawnHits.Apply(v);
             foreach (CharacterDef c in v) c.body = BodyBoxes.Of(c.id);
             return v;
