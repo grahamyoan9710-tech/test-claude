@@ -35,7 +35,7 @@ namespace ClashHorizon.Tests
         [Test]
         public void Fuyuri_HerEffectsAreThere()
         {
-            foreach (string n in "cut cut_crit star star_crit pop palm charm slide slam spiral spiral_front ward lift lift_front trap seal mark storm storm_front final".Split(' '))
+            foreach (string n in "cut cut_crit star star_crit pop palm charm slide slam spiral spiral_front ward lift lift_front trap seal mark storm storm_front final guard catch riposte".Split(' '))
                 Assert.IsNotNull(FxArt.InfoOf("pfx_h02_" + n), n);
         }
 

@@ -33,7 +33,7 @@ namespace ClashHorizon.Game
             new Cue { slot = -1, move = SSpecial, from = 5, name = "slide", x = 130, up = 2, stays = true },
             new Cue { slot = -1, move = USpecial, from = 4, name = "spiral", size = 1.05f, rise = 0.55f, behind = true },
             new Cue { slot = -1, move = USpecial, from = 4, name = "spiral_front", size = 1.05f, rise = 0.55f },
-            new Cue { slot = -1, move = DSpecial, from = 2, until = 26, name = "ward", up = 2, size = 0.78f },
+            new Cue { slot = -1, move = DSpecial, from = 1, name = "guard", up = 2 },  // it burns away from frame 25 on: her counter jumps there
             new Cue { slot = 1, move = USpecial, from = 6, until = 56, name = "lift", up = 14, grow0 = 0.4f, grow = 0.06f, behind = true },
             new Cue { slot = 1, move = USpecial, from = 6, until = 56, name = "lift_front", up = 14, grow0 = 0.4f, grow = 0.06f },
             new Cue { slot = 1, move = USpecial, from = 55, name = "pop", size = 0.6f, stays = true },
@@ -138,7 +138,7 @@ namespace ClashHorizon.Game
             else if (e.fx == HitFx.Nature && f.weapon == 1)
                 H02Fx("pop", pos, mv == Jab3 ? 0.75f : 0.55f, 0.0f, side);
             else if (mv == DSpecial)
-                H02Fx("star_crit", pos, 0.70f, 0.0f, side);
+                H02Fx("riposte", pos, 0.80f, 0.0f, side);
             else
             {
                 var (angle, size) = kH02Stars.TryGetValue(mv, out var c) ? c : (0.0f, 0.70f);
@@ -166,7 +166,7 @@ namespace ClashHorizon.Game
             switch (e.type)
             {
                 case EvType.Projectile: h02Shot[e.a & 3] = F[e.a].move; break;
-                case EvType.Counter: H02Fx("pop", F[e.a].pos + H02At(62, 100, side), 0.5f, 0.0f, side); break;
+                case EvType.Counter: H02Fx("catch", F[e.a].pos + H02At(70, 96, side), 0.92f, 0.0f, side); break;
                 case EvType.TrapLit: H02Fx("seal", e.pos + H02At(0, 4, 1), 1.0f, 0.0f, side); Audio.Play(Sfx.Counter, 0.5f, 1.3f); break;
                 case EvType.Capture:  // the storm of papers round the foe, on her move's clock
                     if (F[e.a].move != FinalSmash || e.b < 0) break;

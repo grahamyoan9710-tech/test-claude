@@ -30,24 +30,44 @@ namespace ClashHorizon.Game
         public float WorldScale => kUpscale[Math.Clamp(upscale, 0, 3)] * (antiAlias == 2 ? 2.0f : 1.0f);  // the fight's size, the frame's × this
         public int padStyle;  // the pad buttons shown: 0 the pad's own, 1 Xbox, 2 PS4, 3 PS5 (Steam Input may hide a pad's kind)
 
-        // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon (above Current: it uses them)
-        public static readonly Key[][] kDefaultKeys =
+        // The button presets: three ready-made ones nobody can change, then those people make and name, tied to no player and no
+        // pad. Each player picks one (choice: an index in both lists, one after the other).
+        // shortcut: two players on one keyboard with two different presets may share a key, warn on the select screen if it happens
+        public const int kMaxMine = 8, kPlayers = 4;
+        public static readonly KeyPreset[] kReady =
         {
-            new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.K, Key.L, Key.I, Key.O, Key.U, Key.E },
-            new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.Slash, Key.RightShift,
-                    Key.RightCtrl, Key.Semicolon, Key.Quote, Key.M },
+            // Left, Right, Up, Down, Jump, Attack, Special, Shield, Grab, Smash, Ultimate, Weapon; the pad: Jump to Weapon, up to two buttons each (Xbox names)
+            new KeyPreset("CLASSIQUE",
+                new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.K, Key.L, Key.I, Key.O, Key.U, Key.E },
+                new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.Slash, Key.RightShift,
+                        Key.RightCtrl, Key.Semicolon, Key.Quote, Key.M },
+                "X", "B", "A", "LT RT", "LB RB", "", "Back", "Y"),
+            new KeyPreset("ACTION",  // jump under the thumb, the smash beside the attack
+                new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.L, Key.I, Key.U, Key.K, Key.E, Key.O },
+                new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.RightShift, Key.Semicolon,
+                        Key.RightCtrl, Key.Slash, Key.Quote, Key.M },
+                "A", "X", "B", "LT RT", "LB", "Y", "Back", "RB"),
+            new KeyPreset("GÂCHETTES",  // smash and shield on the triggers; on keyboard 1, shield, grab and weapon under the left hand
+                new[] { Key.A, Key.D, Key.W, Key.S, Key.Space, Key.J, Key.K, Key.Q, Key.E, Key.L, Key.I, Key.R },
+                new[] { Key.LeftArrow, Key.RightArrow, Key.UpArrow, Key.DownArrow, Key.Comma, Key.Period, Key.Slash, Key.M,
+                        Key.Semicolon, Key.RightShift, Key.RightCtrl, Key.Quote },
+                "A", "X", "B", "LT", "LB", "RT", "Y", "RB"),
         };
-        // two buttons an action (Xbox names): X jumps, B attacks, A specials, a trigger shields, a bumper grabs, Back the ultimate, Y the weapon
-        static readonly Controls.PadButton[,] kDefaultPad =
+        public readonly List<KeyPreset> mine = new List<KeyPreset>();
+        public readonly int[] choice = new int[kPlayers];
+        public int PresetCount => kReady.Length + mine.Count;
+        public KeyPreset PresetAt(int i) => i < 0 || i >= PresetCount ? kReady[0] : i < kReady.Length ? kReady[i] : mine[i - kReady.Length];
+        public KeyPreset PresetOf(int player) => PresetAt(choice[player & 3]);
+        public int AddPreset(string name, KeyPreset from)  // its index
         {
-            { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { Controls.PadButton.X, 0 }, { Controls.PadButton.B, 0 }, { Controls.PadButton.A, 0 },
-            { Controls.PadButton.LT, Controls.PadButton.RT }, { Controls.PadButton.LB, Controls.PadButton.RB }, { 0, 0 },
-            { Controls.PadButton.Back, 0 }, { Controls.PadButton.Y, 0 },
-        };
-        public Key[][] keys = { (Key[])kDefaultKeys[0].Clone(), (Key[])kDefaultKeys[1].Clone() };
-        public Controls.PadButton[,] pad = (Controls.PadButton[,])kDefaultPad.Clone();
-        public void ResetKeys(int kb) => keys[kb] = (Key[])kDefaultKeys[kb].Clone();
-        public void ResetPad() => pad = (Controls.PadButton[,])kDefaultPad.Clone();
+            mine.Add(from.Copy(name));
+            return PresetCount - 1;
+        }
+        public void RemovePreset(int i)  // its players go back to the first one
+        {
+            mine.RemoveAt(i - kReady.Length);
+            for (int p = 0; p < kPlayers; ++p) choice[p] = choice[p] == i ? 0 : choice[p] > i ? choice[p] - 1 : choice[p];
+        }
 
         public static Settings Current = new Settings();
         public static string FilePath => Path.Combine(Application.persistentDataPath, "clash_horizon.cfg");
@@ -77,25 +97,27 @@ namespace ClashHorizon.Game
             ("upscale", 0, 3, s => s.upscale, (s, v) => s.upscale = v),
             ("anti_alias", 0, 2, s => s.antiAlias, (s, v) => s.antiAlias = v),
             ("sharpness", 0, 100, s => s.sharpness, (s, v) => s.sharpness = v),
-        }.Concat(Bindings()).ToArray();
+        }.Concat(Enumerable.Range(0, kPlayers).Select(p => ($"player{p + 1}.preset", 0, kReady.Length + kMaxMine - 1,
+            (Func<Settings, int>)(s => s.choice[p]), (Action<Settings, int>)((s, v) => s.choice[p] = v)))).ToArray();
 
-        // kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ...; a key Unity does not know is skipped
-        static IEnumerable<(string key, int lo, int hi, Func<Settings, int> get, Action<Settings, int> set)> Bindings()
+        // One preset's lines: kb1.left=15 ... kb2.weapon, then pad.jump=3 and pad.jump.2=0 ... pad.weapon.2
+        static readonly string[] kIds = { "left", "right", "up", "down", "jump", "attack", "special", "shield", "grab", "smash", "ultimate", "weapon" };
+        static readonly (string key, Func<KeyPreset, int> get, Action<KeyPreset, int> set)[] kBindings = Bindings().ToArray();
+        static IEnumerable<(string key, Func<KeyPreset, int> get, Action<KeyPreset, int> set)> Bindings()
         {
-            string[] ids = { "left", "right", "up", "down", "jump", "attack", "special", "shield", "grab", "smash", "ultimate", "weapon" };
             for (int kb = 0; kb < 2; ++kb)
-                for (int a = 0; a < ids.Length; ++a)
+                for (int a = 0; a < kIds.Length; ++a)
                 {
                     int k = kb, i = a;
-                    yield return ($"kb{kb + 1}.{ids[a]}", 0, int.MaxValue, s => (int)s.keys[k][i],
-                                  (s, v) => { if (v != 0 && Enum.IsDefined(typeof(Key), v)) s.keys[k][i] = (Key)v; });
+                    yield return ($"kb{kb + 1}.{kIds[a]}", s => (int)s.keys[k][i],
+                                  (s, v) => { if (v != 0 && Enum.IsDefined(typeof(Key), v)) s.keys[k][i] = (Key)v; });  // a key Unity does not know is skipped
                 }
-            for (int a = 4; a < ids.Length; ++a)
+            for (int a = 4; a < kIds.Length; ++a)
                 for (int slot = 0; slot < 2; ++slot)
                 {
                     int i = a, sl = slot;
-                    yield return ($"pad.{ids[a]}" + (slot == 1 ? ".2" : ""), 0, (int)Controls.PadButton.Back, s => (int)s.pad[i, sl],
-                                  (s, v) => s.pad[i, sl] = (Controls.PadButton)v);
+                    yield return ($"pad.{kIds[a]}" + (slot == 1 ? ".2" : ""), s => (int)s.pad[i, sl],
+                                  (s, v) => s.pad[i, sl] = (Controls.PadButton)Math.Clamp(v, 0, (int)Controls.PadButton.Back));
                 }
         }
 
@@ -103,6 +125,11 @@ namespace ClashHorizon.Game
         {
             var sb = new StringBuilder("# Clash Horizon - parametres\n");
             foreach (var f in kFields) sb.Append(f.key).Append('=').Append(f.get(this)).Append('\n');
+            for (int i = 0; i < mine.Count; ++i)
+            {
+                sb.Append($"preset{i + 1}.name=").Append(mine[i].name).Append('\n');
+                foreach (var b in kBindings) sb.Append($"preset{i + 1}.").Append(b.key).Append('=').Append(b.get(mine[i])).Append('\n');
+            }
             return sb.ToString();
         }
 
@@ -110,14 +137,39 @@ namespace ClashHorizon.Game
         public static Settings FromText(string text)
         {
             var s = new Settings();
+            var old = kReady[0].Copy("PERSO");  // up to 16.9: one set for everyone, outside any preset
             foreach (string line in text.Split('\n'))
             {
                 int eq = line.IndexOf('=');
-                if (eq < 0 || !int.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) continue;
-                string key = line.Substring(0, eq).Trim();
+                if (eq < 0) continue;
+                string key = line.Substring(0, eq).Trim(), value = line.Substring(eq + 1).Trim();
+                var to = old;
+                int dot = key.IndexOf('.');
+                if (dot > 0 && key.StartsWith("preset", StringComparison.Ordinal))
+                {
+                    if (!int.TryParse(key.Substring(6, dot - 6), NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n < 1 || n > kMaxMine) continue;
+                    while (s.mine.Count < n) s.AddPreset("PERSO " + (s.mine.Count + 1), kReady[0]);
+                    to = s.mine[n - 1];
+                    key = key.Substring(dot + 1);
+                    if (key == "name")
+                    {
+                        if (KeyPreset.Clean(value) is { Length: > 0 } name) to.name = name;
+                        continue;
+                    }
+                }
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) continue;
+                foreach (var b in kBindings) if (b.key == key) b.set(to, v);
+                if (to != old) continue;
                 foreach (var f in kFields)
                     if (f.key == key) f.set(s, Math.Clamp(v, f.lo, f.hi));
             }
+            if (s.mine.Count < kMaxMine && !old.SameAs(kReady[0]))  // the old set becomes a preset: player 1's, and player 2's if keyboard 2 changed
+            {
+                int i = s.AddPreset(old.name, old);
+                s.choice[0] = i;
+                if (!old.keys[1].SequenceEqual(kReady[0].keys[1])) s.choice[1] = i;
+            }
+            for (int p = 0; p < kPlayers; ++p) if (s.choice[p] >= s.PresetCount) s.choice[p] = 0;
             return s;
         }
 
@@ -129,6 +181,7 @@ namespace ClashHorizon.Game
 
         public static void Save()
         {
+            if (!Application.isPlaying) return;  // the EditMode tests must not write the player's own file
             try { File.WriteAllText(FilePath, Current.ToText()); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("settings not saved: " + e.Message); }
         }
@@ -139,6 +192,34 @@ namespace ClashHorizon.Game
             Audio.SetVolumes(masterVolume, musicVolume, sfxVolume);
             QualitySettings.vSyncCount = vsync && Math.Abs((float)Screen.currentResolution.refreshRateRatio.value - 60.0f) < 1.5f ? 1 : 0;
             Application.targetFrameRate = 60;
+        }
+    }
+
+    // One set of buttons: both sides of the keyboard and the pad.
+    public sealed class KeyPreset
+    {
+        public const int kMaxName = 10;
+        public string name;
+        public readonly Key[][] keys;                 // [keyboard][Controls.Action]
+        public readonly Controls.PadButton[,] pad;    // [Controls.Action, first or second button]
+
+        KeyPreset(string name, Key[][] keys, Controls.PadButton[,] pad) => (this.name, this.keys, this.pad) = (name, keys, pad);
+        public KeyPreset(string name, Key[] kb1, Key[] kb2, params string[] buttons) : this(name, new[] { kb1, kb2 }, new Controls.PadButton[kb1.Length, 2])
+        {
+            for (int a = 0; a < buttons.Length; ++a)
+            {
+                string[] b = buttons[a].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int sl = 0; sl < b.Length; ++sl) pad[a + 4, sl] = (Controls.PadButton)Enum.Parse(typeof(Controls.PadButton), b[sl]);
+            }
+        }
+        public KeyPreset Copy(string name) => new KeyPreset(name, new[] { (Key[])keys[0].Clone(), (Key[])keys[1].Clone() }, (Controls.PadButton[,])pad.Clone());
+        public bool SameAs(KeyPreset o) => keys[0].SequenceEqual(o.keys[0]) && keys[1].SequenceEqual(o.keys[1]) && pad.Cast<Controls.PadButton>().SequenceEqual(o.pad.Cast<Controls.PadButton>());
+
+        // What a name may hold: capitals, digits, a few signs, 10 at most
+        public static string Clean(string s)
+        {
+            s = new string(s.ToUpperInvariant().Where(c => c <= 0xff && char.IsLetterOrDigit(c) || " -_.!".IndexOf(c) >= 0).ToArray()).TrimStart();
+            return s.Length > kMaxName ? s.Substring(0, kMaxName) : s;
         }
     }
 }
