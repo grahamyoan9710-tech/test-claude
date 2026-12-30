@@ -176,6 +176,7 @@ namespace ClashHorizon.Core
         public bool teleportToTarget = false;
         public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
         public float teleportRange = 0.0f; // with teleportToTarget: only a foe this close (0: any); farther, a blink forward
+        public float teleportDrop = 0.0f;  // with teleportToTarget: lands this far below the foe's feet (an air clip drawn high)
         public int formIndex = -1;
         public int formFrame = -1;
         public bool isGrab = false;

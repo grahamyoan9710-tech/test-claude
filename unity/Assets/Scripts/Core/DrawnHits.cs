@@ -69,6 +69,18 @@ namespace ClashHorizon.Core
             ("h01", 0, GetupAttack, 0, 0, 95, 68, 109, 29, 12), ("h01", 0, GetupAttack, 1, 0, -105, 8, 0, 6, 6),
             ("h01", 0, Extra2, -1, 0, -25, 50, 76, 64, 26),
             ("h01", 0, Extra3, -1, 0, 20, 57, 76, 67, 13),
+            // batch 4, the air combos (RosterH01.AirCombos): Lune montante, the blade and its rise from low in front
+            ("h01", 0, USmash, -1, 0, 49, 91, 84, 131, 10), ("h01", 0, USmash, -1, 0, 86, 74, 84, 131, 12),
+            ("h01", 0, USmash, -1, 0, 64, 27, 86, 74, 12), ("h01", 0, USmash, -1, 1, 18, 72, 49, 91, 10),
+            ("h01", 0, UAir, -1, 0, 57, 90, 117, 88, 11), ("h01", 0, UAir, -1, 1, 26, 95, 57, 90, 10),  // Pas-éclair
+            // Chute écarlate: the cleave that catches (its arc over the front), then the spike at the end of the dive
+            ("h01", 0, DAir, 0, 0, 53, 58, 83, 21, 11), ("h01", 0, DAir, 0, 0, 83, 21, 113, 64, 12),
+            ("h01", 0, DAir, 0, 0, 113, 64, 106, 122, 12), ("h01", 0, DAir, 0, 1, 28, 80, 53, 58, 10),
+            ("h01", 0, DAir, 1, 0, 34, 69, 67, 30, 12), ("h01", 0, DAir, 1, 1, 16, 77, 34, 69, 10),
+            ("h01", 0, BAir, -1, 0, 40, 16, 101, 5, 11), ("h01", 0, BAir, -1, 1, 16, 45, 40, 16, 10),  // its landing blow
+            // Serre: the reaching hand, the pull to her chest, the throw down
+            ("h01", 0, FSmash, 0, 0, 16, 99, 53, 106, 16), ("h01", 0, FSmash, 1, 0, -5, 110, 25, 105, 14),
+            ("h01", 0, FSmash, 2, 0, 26, 78, 34, 42, 14),
             ("h01", 1, Jab, -1, 0, 18, 77, 72, 131, 10), ("h01", 1, Jab, -1, 0, 62, 104, 65, 43, 13),
             ("h01", 1, Jab, -1, 0, 65, 43, 43, 9, 10), ("h01", 1, Jab, -1, 1, 43, 7, 4, 5, 8),
             ("h01", 1, Jab2, -1, 0, 3, 63, 77, 67, 9), ("h01", 1, Jab2, -1, 1, -66, 61, 3, 63, 7),

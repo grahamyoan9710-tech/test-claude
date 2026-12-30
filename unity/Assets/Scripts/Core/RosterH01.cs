@@ -58,16 +58,16 @@ namespace ClashHorizon.Core
             // Pas-éclair: a blink to a foe in range (in front of it, facing it), then the cut; out of range a short blink on.
             MoveDef chase = Mv("Pas-éclair", 30, new List<HitboxDef> { Hb(6, 10, 34, -4, 24, 6.0f, 88, 42, 10, Limb.Weapon, 0, sl) }, 8);
             chase.teleportFrame = 5; chase.teleportToTarget = true; chase.teleportRange = 260.0f; chase.teleportDist = 70.0f;
+            chase.teleportDrop = 45.0f;  // her air drawings float about 50 above her feet: the cut lines up with the foe
             chase.intangibleStart = 3; chase.intangibleEnd = 7;
             chase.gravityMul = 0.3f; chase.allowDrift = false; chase.cooldown = 90;
             // Chute écarlate: the cleave catches, he dives with the foe; the landing blow bounces it off the floor. Still in
             // the air at the end: it throws the foe down.
-            MoveDef slam = Mv("Chute écarlate", 48, new List<HitboxDef>
+            MoveDef slam = Mv("Chute écarlate", 44, new List<HitboxDef>
             {
                 Cap(Hb(8, 12, 40, 14, 30, 4.0f, 270, 0, 0, Limb.Weapon, 0, sl)),
                 Lau(Hb(36, 39, 40, 10, 30, 5.0f, 270, 50, 60, Limb.Weapon, 1, sl))
             }, 14);
-            slam.duration = 44;
             slam.vel.Add(Ve(1, VelMode.Set, 0.0f, -1.5f));
             slam.vel.Add(Ve(16, VelMode.Set, 0.0f, 12.0f));  // once the catch's hitlag is over
             slam.vel.Add(Ve(36, VelMode.Set, 0.0f, 2.0f));   // no floor in reach: the dive stops (it never drags him off)
@@ -75,7 +75,7 @@ namespace ClashHorizon.Core
             slam.landMove = BAir;
             MoveDef land = Mv("Chute écarlate", 24, new List<HitboxDef> { Lau(Hb(1, 4, 36, 34, 32, 7.0f, 80, 55, 70, Limb.Weapon, 0, sl)) });
             land.holdAt = new Vec2(40.0f, -4.0f);
-            // Serre: the free hand catches, the knee, then the throw down.
+            // Serre: the free hand catches, pulls the foe in, then throws it down.
             MoveDef grab = Mv("Serre", 34, new List<HitboxDef>
             {
                 Cap(Hb(5, 9, 30, -6, 20, 3.0f, 270, 0, 0, Limb.ArmBack, 0)),

@@ -862,7 +862,7 @@ namespace ClashHorizon.Core
                         float far = o.pos.x - side * (o.Width() * 0.5f + f.Width() * 0.5f + gap);
                         if (!o.grounded || GroundBelow(new Vec2(far, o.pos.y), 4.0f)) side = -side;
                     }
-                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + gap), o.pos.y);
+                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + gap), o.pos.y + m.teleportDrop);
                     f.facing = -side;
                 }
                 else

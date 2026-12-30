@@ -1020,7 +1020,7 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(NAir, f.move, "attack + down in the air: the air string");
             p.Idle(80);
 
-            f.pos = new Vec2(-40, -300); v.pos = new Vec2(0, -300);
+            f.pos = new Vec2(-40, -300); v.pos = new Vec2(0, -345);  // level with her on screen: her air drawings float about 50 up
             f.grounded = v.grounded = false; f.vel = v.vel = new Vec2(0, 0);
             f.facing = 1;
             p.Idle(1);
