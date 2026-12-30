@@ -385,12 +385,12 @@ namespace ClashHorizon.Game
             var cam = Camera();
             var gs = Settings.Current;
             Rl.BeginWorld(gs.WorldScale, gs.antiAlias == 1, gs.sharpness);  // the fight at Graphismes' size, the overlay at the frame's
-            Render.DrawBackground(m.Stage(), camPos);
-            VoxelSet.Draw(m.Stage().theme, cam);  // a block map's 3D set (its platforms are not pictures)
+            Render.DrawBackground(m.Stage(), camPos, false, time);
             Rl.BeginMode2D(cam);
             Render.LightBackdrop(m, cam);
             Render.DrawPlatforms(m);
             Render.LightArena(m, cam);  // the effects' light on the platforms, the shadows
+            ArenaLayers.DrawWorld(m, time);
             Render.DrawOrb(m, time);
             aura.DrawDim();
             fx.DrawBack();
@@ -426,6 +426,7 @@ namespace ClashHorizon.Game
                     if (m.LedgeValid(l)) Rl.DrawCircleV(new Vector2(m.LedgePoint(l).x, m.LedgePoint(l).y), 6, Rl.ORANGE);
             }
             Rl.EndMode2D();
+            ArenaLayers.DrawFront(m.Stage().theme, camPos, time);
             fx.DrawScreen(cam);
             Rl.EndWorld();
             Rl.BeginMode2D(cam);
