@@ -124,30 +124,53 @@ namespace ClashHorizon.Core
         static StageDef ToitsKurenai()
         {
             var s = World("Toits Kurenai", "Foudre rouge", StageTheme.Kurenai);
-            s.blurb = "Les toits d'une vieille ville sous la pluie : un long faîte et deux poutres.";
-            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60), Thin(-370, -205, -175), Thin(205, 370, -175) };
+            s.blurb = "Les toits d'une vieille ville sous la pluie : un long faîte, rien au-dessus.";
+            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60) };
             s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-120, 0), new Vec2(120, 0) };
             s.blast = new Rect(-1200, -950, 2400, 1600);
             return s;
         }
 
-        // The three new arenas (Dec 2026) share the Kurenai layout: a long floor and two beams above it.
-        static StageDef NewWorld(string name, string series, StageTheme theme, string blurb)
+        // The old game's Kurenai roof (two beams), kept for the parity tests.
+        static StageDef ToitsKurenaiOld()
+        {
+            var s = ToitsKurenai();
+            s.blurb = "Les toits d'une vieille ville sous la pluie : un long faîte et deux poutres.";
+            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60), Thin(-370, -205, -175), Thin(205, 370, -175) };
+            return s;
+        }
+
+        // The three new arenas (Dec 2026) have the Kurenai roof's floor and blast zone, each with its own platforms.
+        static StageDef NewWorld(string name, string series, StageTheme theme, string blurb, params Platform[] above)
         {
             var s = World(name, series, theme);
             s.blurb = blurb;
-            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60), Thin(-370, -205, -175), Thin(205, 370, -175) };
+            s.platforms = new List<Platform> { Solid(-374, 374, 0, 60) };
+            s.platforms.AddRange(above);
             s.spawns = new List<Vec2> { new Vec2(-300, 0), new Vec2(300, 0), new Vec2(-120, 0), new Vec2(120, 0) };
             s.blast = new Rect(-1200, -950, 2400, 1600);
             return s;
         }
 
-        static StageDef ForgeDuVolcan() => NewWorld("Forge du Volcan", "Brasier", StageTheme.Volcano,
-            "Une ville de forges au cœur d'un volcan : un sol de basalte au-dessus de la lave, deux grilles de fer.");
+        // Three grates in a triangle.
+        static StageDef ForgeDuVolcan()
+        {
+            var s = NewWorld("Forge du Volcan", "Brasier", StageTheme.Volcano,
+                "Une ville de forges au cœur d'un volcan : un sol de basalte au-dessus de la lave, trois grilles en triangle.",
+                Thin(-280, -110, -140), Thin(110, 280, -140), Thin(-85, 85, -270));
+            s.respawn = new Vec2(0, -400);
+            return s;
+        }
+
+        // One wide cornice over the middle, rising and sinking every 12 s.
         static StageDef TempleEngloutI() => NewWorld("Temple Englouti", "Abysses", StageTheme.Temple,
-            "Les ruines d'un temple au fond de la mer, sous les rayons de la surface : un dallage et deux corniches.");
+            "Les ruines d'un temple au fond de la mer, sous les rayons de la surface : une corniche qui monte et descend.",
+            Moving(Thin(-130, 130, -185), new Vec2(0, 55), 720));
+
+        // Two signal beams at different heights sliding along the roof, out of step (never past its ends).
         static StageDef TrainDeLOrage() => NewWorld("Train de l'Orage", "Tempête", StageTheme.Storm,
-            "Le toit d'un train lancé dans l'orage, entre les éclairs : un long wagon et deux poutres de signaux.");
+            "Le toit d'un train lancé dans l'orage, entre les éclairs : deux poutres de signaux qui glissent au-dessus.",
+            Moving(Thin(-85, 85, -150), new Vec2(240, 0), 540), Moving(Thin(-80, 80, -285), new Vec2(-200, 0), 720));
 
         static StageDef MonastereDesNuees()
         {
@@ -170,7 +193,7 @@ namespace ClashHorizon.Core
 
         static List<StageDef> Build(bool oldGame)
         {
-            var v = oldGame ? new List<StageDef> { AbimeLunaire(), CitadelleDeGivre(), CanyonEcarlate(), ToitsKurenai(), MonastereDesNuees() }
+            var v = oldGame ? new List<StageDef> { AbimeLunaire(), CitadelleDeGivre(), CanyonEcarlate(), ToitsKurenaiOld(), MonastereDesNuees() }
                             : new List<StageDef> { AbimeLunaire(), ForgeDuVolcan(), TempleEngloutI(), ToitsKurenai(), TrainDeLOrage() };
             foreach (var s in v)
             {
