@@ -71,7 +71,9 @@ mid, near = mid & front, front & (1 - mid)
 mid = cv2.dilate(mid, np.ones((5, 5), np.uint8)) & front & (1 - near0)  # rims only: never a near island's own pixels
 near = front & (1 - mid)
 sky = cv2.inpaint(rgb, front, 9, cv2.INPAINT_TELEA)
-# the clouds run in horizontal bands: refill each hidden run by mirroring the sky beside it along its row
+# the clouds run in horizontal bands: refill each hidden run by mirroring the sky beside it along its row (not in
+# PLAIN: a pale block of cloud with a straight edge showed there, between the torii island and the right one)
+PLAIN = zone([(1060, 425), (1130, 425), (1130, 452), (1060, 452)])
 for y in range(H):
     row = front[y]
     x = 0
@@ -85,7 +87,7 @@ for y in range(H):
         b = x - 1  # hidden run [a, b]
         for xi in range(a, b + 1):
             src = 2 * a - xi - 1 if (b == W - 1 or (a > 0 and xi - a < b - xi)) else 2 * b - xi + 1
-            if 0 <= src < W and not row[src]:
+            if 0 <= src < W and not row[src] and not PLAIN[y, xi]:
                 sky[y, xi] = rgb[y, src]
 sky = np.where(front[..., None] == 1, cv2.GaussianBlur(sky, (1, 3), 0), sky)  # soften the seams between rows
 
@@ -105,5 +107,7 @@ for y, x in zip(*np.nonzero(mid[:, :-1] & near[:, 1:])):
         n += 1
     mid_rgb[y, x + 1:x + 1 + n] = rgb[y, x - n + 1:x + 1][::-1]
     pad[y, x + 1:x + 1 + n] = 1
+tip = (zone([(1034, 450), (1064, 450), (1064, 462), (1034, 462)]) == 1) & (mid_rgb.mean(axis=2) > 120)
+mid_rgb[tip] = mid_rgb[452, 1050]  # the right island's lit tip, drawn over this one: it stays near
 save("lunaire_mid", mid_rgb, mid | pad)
 save("lunaire_near", rgb, near)
