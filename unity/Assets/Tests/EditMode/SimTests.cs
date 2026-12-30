@@ -1042,6 +1042,52 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(FState.AirDodge, f.state, "on its cooldown the grab key dodges");
         }
 
+        // Hakuen's two other ultimates have their own rules. Forge de l'aube (bare hands): cuts on a foe anywhere, then the
+        // lightning. Sentence pourpre (fans): the thrown fans catch a foe in their line, cut it 9 times, and launch it;
+        // past their reach (315), nothing.
+        [Test]
+        public void TestHakuenOtherUltimates()
+        {
+            foreach (var (slot, foe, hits) in new[] { (-1, new Vec2(420, 0), true), (1, new Vec2(180, 0), true), (1, new Vec2(420, 0), false) })
+            {
+                var cfg = Duel(0, 0, 1, false, false);
+                cfg.items = false;
+                var m = new Match(cfg);
+                SkipCountdown(m);
+                var f = m.fighters[0]; var v = m.fighters[1];
+                f.pos = new Vec2(-200, 0); f.facing = 1;
+                v.pos = new Vec2(-200 + foe.x, foe.y); v.grounded = foe.y == 0;
+                v.percent = 30.0f;
+                if (slot >= 0) m.EquipWeapon(f, slot);
+                var p = new Pad(m);
+                p.Idle(10);
+                f.ult = kUltMax; f.finalSmash = true;
+                p.Run(1, new InputState { ultimate = true });
+                string name = f.MoveDef(FinalSmash).name;
+                int struck = 0, held = 0;
+                float last = v.percent;
+                for (int i = 0; i < 140; ++i)
+                {
+                    p.Idle(1);
+                    if (v.percent > last) ++struck;
+                    last = v.percent;
+                    if (v.state == FState.Captured) ++held;
+                }
+                if (slot < 0)
+                {
+                    Assert.AreEqual(5, struck, $"{name}: 4 rounds of cuts and the lightning, 420 away");
+                    Assert.AreEqual(0, held, $"{name}: holds nobody");
+                }
+                else if (hits)
+                {
+                    Assert.IsTrue(held > 40, $"{name}: the fans hold the foe ({held} frames)");
+                    Assert.AreEqual(11, struck, $"{name}: the catch, 9 cuts and the snap");
+                    Assert.IsTrue(v.state == FState.Hitstun && v.kbVel.Len() > 5.0f, $"{name}: launched (state {(int)v.state}, kb {v.kbVel.Len():F1})");
+                }
+                else Assert.AreEqual(0, struck, $"{name}: a foe past the fans' reach is not touched");
+            }
+        }
+
         // Every ultimate (bare-handed and with each weapon) hits, lets its victim go, and can KO at high percent.
         [Test]
         public void TestAllUltimates()
