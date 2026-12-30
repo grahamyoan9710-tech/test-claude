@@ -233,7 +233,8 @@ namespace ClashHorizon.Tests
         public void Roster_UnchangedAfterMatch()
         {
             var before = RosterDump().lines;
-            foreach (var name in Traces) Trace(name);
+            foreach (var name in Traces)
+                if (name != "moving_platform") Trace(name);  // its arena is only in the old game's list
             var all = Roster.All();
             for (int c = 0; c < all.Count; ++c)
                 for (int slot = -1; slot <= 1; ++slot)
