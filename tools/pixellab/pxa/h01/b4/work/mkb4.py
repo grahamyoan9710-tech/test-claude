@@ -3,10 +3,10 @@ import sys;from lib import *
 import mkb3;from mkb3 import *
 from chk3 import fix
 O=R+'tools/pixellab/pxa/h01/b4/' if 'hakuen4' in R else '/home/yoyo/test-claude-hakuen4/tools/pixellab/pxa/h01/b4/'
-P=dict(usmash='bhk',uair='a-h',dair='aik',dsmash='kk',fsmash='bca')      # '-' = blank drawing (vanished)
+P=dict(usmash='bhk',uair='a-h',dair='kik',dsmash='kk',fsmash='bca')      # '-' = blank drawing (vanished)
 KEYS=[(m,i) for m in P for i,c in enumerate(P[m]) if c!='-']
 AIR={k for k in KEYS if k[0] in('uair','dair','fsmash')}|{('usmash',2)}
-SCALE={('usmash',0):.80,('usmash',1):.92,('uair',0):.80,('uair',2):.94,('dair',0):.90,('dair',1):.94,('dsmash',0):1,('dsmash',1):.92,('fsmash',0):.88,('fsmash',2):.89}
+SCALE={('usmash',0):.80,('usmash',1):.92,('uair',0):.80,('uair',2):.94,('dair',0):1,('dair',1):.94,('dsmash',0):1,('dsmash',1):.92,('fsmash',0):.88,('fsmash',2):.89}
 LIFT={}
 T={
  ('usmash',0):('cut',(96,171),203,(88,161,105,180),(144,177),2,0),
@@ -14,7 +14,7 @@ T={
  ('usmash',2):('cut',(150,39),90,(141,30,160,49),(146,125),14,1),
  ('uair',0):('cut',(126,130),196,(110,121,133,138),(141,135),-4,0),
  ('uair',2):('cut',(219,134),0,(209,125,228,143),(143,156),4,0),
- ('dair',0):('cut',(117,49),165,(106,40,126,58),(137,129),6,0),
+ ('dair',0):('cut',(140,63),84,(130,53,148,71),(132,133),6,0),
  ('dair',1):('cut',(200,174),-42,(189,164,209,183),(143,156),4,0),
  ('dair',2):('cut',(188,133),-45,(175,125,198,143),(140,145),-12,0),
  ('dsmash',0):('cut',(191,215),-11,(181,204,201,225),(133,178),10,0),
