@@ -29,13 +29,27 @@ MOVES = {
     "fsmash": SAME,
     "usmash": "5/7 5/8 5/2 5/3 5/11 5/12 5/13",
     "dsmash": SAME,
-    **{n: SAME for n in ("nair", "fair", "bair", "uair", "dair", "glide")},
-    "ward": "5/7 5/8 5/9 5/3 5/11 5/12 5/13",
+    **{n: SAME for n in ("nair", "fair", "bair", "uair", "dair")},
+    "run": "5/8 5/9 5/10 5/11 5/12 5/13 5/6 5/7",
+    "jumpsquat": "ward:5/7", "crouch": "dtilt:5/7", "jump": "air:5/8 air:5/9 air:5/10", "fall": "air:5/11 air:5/12", "land": "usmash:5/8 ward:5/7",
+    "shield": "ward:5/8 ward:5/9", "spotdodge": "ward:5/3 ward:5/11 ward:5/12", "airdodge": "ward:5/13 air:5/10",
+    "roll": "glide:5/7 glide:5/8 glide:5/9 glide:5/10 glide:5/11 glide:5/12",
+    "hurt": "pain:5/7 pain:5/8 pain:5/9", "airhurt": "pain:5/10", "dizzy": "pain:5/4 pain:5/12 " * 3, "grabbed": "pain:5/13",
+    "tumble": "down:1/7 down:1/8 " * 4, "knockdown": "down:1/8 down:5/9 down:5/9 down:5/9",
+    "getup": "down:5/9 down:1/11 down:1/12 down:1/13 ward:5/7",
+    "ledge": "hang:5/7 " * 4, "climb": "hang:5/7 hang:5/9 hang:1/10 hang:1/11 ward:5/7",
+    "ledgeattack": "hang:1/10 hang:1/11 dtilt:5/9 dtilt:5/10 dtilt:5/11 dtilt:5/7",
+    "grab": "throwb:5/7 throwa:5/7 throwa:5/8 throwb:5/13", "hold": "throwa:5/8 throwa:5/1", "pummel": "throwa:5/8 throwa:5/10 throwa:5/11 throwa:5/8",
+    "fthrow": "throwa:5/10 throwa:5/3 throwa:5/11 throwa:5/4 throwa:5/8 throwb:5/13",
+    "bthrow": "throwb:5/7 throwb:5/8 throwb:5/1 throwb:5/1 throwa:5/10 throwb:5/13",
+    "uthrow": "throwa:5/8 throwa:5/12 throwa:5/6 throwa:5/13 throwb:5/13",
+    "dthrow": "throwb:5/3 throwb:5/10 throwb:5/11 throwb:5/12 throwb:5/12 down:5/13",
     "w0_jab": SAME,
     "w0_jab2": SAME,
     "w0_jab3": "5/7 5/8 5/2 5/3 5/4 1/12 5/13",
 }
-AIR = {"nair", "fair", "bair", "uair", "dair", ("ward", 6), ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
+AIR = {"run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
+       "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
@@ -68,6 +82,60 @@ def picked(clip):
     return out
 
 
+# PixelLab keeps his grin whatever the prompt: his face when he is hit is painted, k ink, s skin, p shade, w teeth, d mouth,
+# v iris, . as drawn. FACE: the grid and where its corner goes, in the finished clip.
+INKS = {"k": (20, 4, 26), "s": (252, 210, 179), "p": (247, 181, 148), "w": (250, 250, 250), "d": (98, 22, 50), "v": (156, 49, 214)}
+FACES = {
+    "hurt": """kksssss........k
+sskkss.......kk.
+ssskkks.....kks.
+sskkssssssss.kks
+kkssssssssss.sk.
+..ssssssssssss..
+....ssskkkkkss..
+.....skwwwwwk...
+.....skdddddk...
+.....skwwwwwk...
+.....sskkkkks...""",
+    "dazed": """ssssssss........
+kkkkkkks....ssss
+.skvvkss....kkkk
+.sssssss....svks
+.ssssssssss.sss.
+...ssssssssssss.
+....sssssssss...
+.....skkssskk...
+.....kssksskss..
+.....sssskkss...""",
+    "up": """...........ss
+..ss.........
+sss..........
+.............
+.............
+......kkkkk..
+.....kwwwwwk.
+.....kdddddk.
+......kkkkk..""",
+    "back": """........kk.
+.......kwwk
+ss....kwdwk
+sss..kwdwk.
+sss..kwwk..
+s.....kk...""",
+    "flat": """....skks.
+kk..kddk.
+ks..kddk.
+ks..kddk.
+ks..skks.
+ks.......
+ks.......""",
+}
+FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt", 2): ("hurt", 105, 131), ("airhurt", 0): ("hurt", 96, 123),
+        ("grabbed", 0): ("hurt", 110, 119), **{("dizzy", k): ("dazed", 128 - (k + 1) % 2 * 5, 141) for k in range(6)},
+        **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("knockdown", 0): ("back", 74, 181),
+        **{k: ("flat", 74, 211) for k in [("knockdown", 1), ("knockdown", 2), ("knockdown", 3), ("getup", 0)]}}
+
+
 def finished(path, air=False, must=True):
     a = np.asarray(Image.open(path).convert("RGBA")).copy()
     take, i = os.path.basename(os.path.dirname(path)), int(path[-6:-4])
@@ -93,7 +161,7 @@ def finished(path, air=False, must=True):
     rim = op & nd.binary_dilation(out == out[0, 0]) & (a[:, :, :3].astype(int).sum(2) > 180)
     a[rim, :3] = INK
     drop = 0 if air else FLOOR - np.nonzero(op.any(1))[0].max()
-    assert abs(drop) <= 3 and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
+    assert abs(drop) <= (6 if "down" in take else 3) and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
     return np.roll(a, drop, 0), int(rim.sum()), int(drop)
 
 
@@ -103,6 +171,12 @@ if __name__ == "__main__":
         notes = []
         for k, (take, i) in enumerate(picked(clip)):
             a, rim, drop = finished(os.path.join(HERE, take, f"f_{i:02d}.png"), clip in AIR or (clip, k) in AIR, clip in CLIPS)
+            if (clip, k) in FACE:
+                kind, x, y = FACE[clip, k]
+                for j, row in enumerate(FACES[kind].split()):
+                    for c, ink in enumerate(row):
+                        if ink != ".":
+                            a[y + j, x + c] = (*INKS[ink], 255)
             Image.fromarray(a).save(os.path.join(HERE, clip, f"f_{k:02d}.png"))
             notes.append((rim, drop))
         print(clip, "outline pixels closed, drop:", notes)
