@@ -67,20 +67,23 @@ MOVES = {
     "w0_fthrow": "w0_throwa:5/10 w0_throwa:5/3 w0_throwa:5/11 w0_throwa:1/4 w0_throwa:5/8 w0_throwb:5/13",
     "w0_bthrow": "w0_throwb:5/7 w0_throwb:5/8 w0_throwb:5/2 w0_throwb:5/2 w0_throwa:5/3 w0_throwb:5/13",
     "w0_uthrow": "w0_throwa:5/8 w0_throwa:5/12 w0_throwa:5/6 w0_throwa:5/13 w0_throwb:5/13",
+    "w0_skilla": "1/7 1/8 5/10 1/10 1/11 1/12 1/13", "w0_skillb": "5/7 5/8 1/9 5/3 5/11 5/12 5/13", "w0_skillc": "1/7 1/8 1/2 1/3 1/11 1/12 1/13",
+    "w0_skilld": "1/7 w0_skillc:1/2 5/2 5/10 5/11 5/12 5/13", "w0_ult": "1/7 1/8 1/9 1/10 1/11 1/12 1/13", "w0_win": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
     "w0_dthrow": "w0_throwb:5/3 w0_throwb:5/3 w0_throwb:5/11 w0_throwb:5/12 w0_throwb:5/12 w0_down:1/13",
     "w0_nair": SAME, "w0_bair": "1/7 1/8 1/2 1/3 1/4 1/12 1/13",
     "w0_jumpsquat": "w0_glide:5/7", "w0_crouch": "w0_dtilt:1/7", "w0_land": "w0_usmash:1/8 w0_glide:5/7", "w0_shield": "w0_ward:5/8 w0_ward:5/9",
     "w0_spotdodge": "w0_ward:5/3 w0_ward:1/11 w0_ward:5/12", "w0_roll": "w0_glide:5/7 w0_glide:5/8 w0_glide:5/9 w0_glide:5/10 w0_glide:5/11 w0_glide:5/12",
     "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
-AIR = {*(("skilld", k) for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
+AIR = {*((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
        "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair",
        "w0_run", "w0_jump", "w0_fall", "w0_airdodge", "w0_airhurt", "w0_tumble", ("w0_knockdown", 0), "w0_ledge", ("w0_climb", 0), ("w0_climb", 1), ("w0_climb", 2), ("w0_ledgeattack", 0)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
 # a gold mark that PixelLab invents on his plain violet top: where it is
-MARK = {("w0_jab2_a5", 9): (147, 168), ("w0_jab2_a5", 10): (147, 168), ("w0_jab2_a5", 11): (138, 162), ("w0_jab2_a5", 12): (129, 155)}
+MARK = {("w0_jab2_a5", 9): (147, 168), ("w0_jab2_a5", 10): (147, 168), ("w0_jab2_a5", 11): (138, 162), ("w0_jab2_a5", 12): (129, 155),
+        ("w0_skilla_a1", 7): (115, 154), ("w0_skilla_a1", 8): (111, 154), ("w0_skilla_a1", 12): (114, 149), ("w0_skilla_a1", 13): (115, 150)}
 
 
 def dressed(a, must=True):
@@ -163,7 +166,7 @@ ks.......""",
 }
 FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt", 2): ("hurt", 105, 131), ("airhurt", 0): ("hurt", 96, 123),
         ("grabbed", 0): ("hurt", 110, 119), **{("dizzy", k): ("dazed", 128 - (k + 1) % 2 * 5, 141) for k in range(6)},
-        **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("win", 4): ("wink", 114, 118), ("win", 5): ("wink", 114, 118),
+        **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("win", 4): ("wink", 114, 118), ("win", 5): ("wink", 114, 118), ("w0_win", 4): ("wink", 115, 121), ("w0_win", 5): ("wink", 115, 121),
         ("knockdown", 0): ("back", 74, 181),
         ("w0_hurt", 0): ("hurt", 105, 130), ("w0_hurt", 1): ("hurt", 95, 136), ("w0_hurt", 2): ("hurt", 107, 130), ("w0_airhurt", 0): ("hurt", 97, 123),
         ("w0_grabbed", 0): ("hurt", 110, 119), **{("w0_dizzy", k): ("dazed", 131, 141) if k % 2 else ("dazed", 125, 140) for k in range(6)},
@@ -182,11 +185,12 @@ def finished(path, air=False, must=True):
         a = dressed(a, must)
     if (take, i) in MARK:
         x, y = MARK[take, i]
-        part = a[y - 9:y + 9, x - 11:x + 11]
+        w, h = (6, 6) if "skill" in take else (11, 9)
+        part = a[y - h:y + h, x - w:x + w]
         r, g, b = (part[:, :, k].astype(int) for k in range(3))
         gold = (part[:, :, 3] > 0) & (r > g) & (g >= b - 12) & (r > 70)
         assert 4 <= gold.sum() <= 90, (path, gold.sum())
-        part[gold, :3] = TOP[1]
+        part[gold, :3] = TOP[2 if "skill" in take else 1]
     a = clean(a)[0]
     op = a[:, :, 3] > 0
     lab, n = nd.label(op, np.ones((3, 3)))
