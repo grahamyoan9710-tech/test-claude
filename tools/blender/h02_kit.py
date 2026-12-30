@@ -269,6 +269,47 @@ def sliver(name, back=0.25):
     return mk(name, vs, [(0, 1, 2, 3)], None, flat_mat(name))
 
 
+def wisp(name, phase, seed, stops):
+    """A foxfire along +x: a round head at 0 and three tongues that lick back from it, the long one 1 long. A dark jade skin
+    behind, a mint heart in front, a small white core; now and then the long tongue drops its tip."""
+    vs, uvs, fs = [], [], []
+
+    def leaf(L, w, lean, lag, x0, depth, b0, b1, head=.24, cut=1.0):
+        n, first = 26, len(vs)
+        for i in range(n + 1):
+            u = i / n * cut
+            hw = w * (math.sqrt(max(0, 1 - (1 - u / head) ** 2)) if u < head else (1 - (u - head) / (1 - head)) ** 1.25)
+            sway = .20 * L * u ** 1.6 * math.sin(phase + lag - u * 3.6)
+            x, z = x0 - L * u, lean * L * u ** .8 + sway
+            for v in (-1, -.5, 0, .5, 1):
+                vs.append((x, depth, z + v * hw)); uvs.append((b0 + (b1 - b0) * max(abs(v), 1 - u / .12 if u < .12 else 0, (u - .35) / .65), u))
+            if i:
+                for q in range(4): k = first + 5 * (i - 1) + q; fs.append((k, k + 5, k + 6, k + 1))
+    beat = .5 + .5 * math.sin(phase + seed)
+    for L, w, lean, lag, x0 in ((1.0, .165, 0, 0, .16), (.62 + .10 * beat, .110, .30, 1.7, .13), (.50 + .12 * (1 - beat), .105, -.34, 3.4, .13)):
+        leaf(L, w, lean, lag, x0, 0, .70, 1.0)
+        leaf(L * .66, w * .60, lean, lag, x0 - .045, -.02, .28, .62)
+    leaf(.24, .055, 0, 0, .085, -.04, 0, .2)
+    if beat > .55:                                                     # a tip that lets go
+        f = (beat - .55) / .45
+        z = .20 * math.sin(phase - 3.6)
+        k = len(vs)
+        for x, y in ((.10, 0), (0, .032), (-.16, 0), (0, -.032)): vs.append((-.88 - .16 * f + x * (1 - .4 * f), 0, z + y * (1 - .4 * f))); uvs.append((.74, 0))
+        fs.append((k, k + 1, k + 2, k + 3))
+    return mk(name, vs, fs, uvs, cel_mat(name, stops, seed))
+
+
+def arc(name, r, a0, a1, w, seed):
+    """A brush stroke round the origin, from a0 to a1: thin at both ends, its hot edge outside."""
+    vs, uvs, fs, n = [], [], [], 40
+    for i in range(n + 1):
+        u = i / n
+        a, hw = a0 + (a1 - a0) * u, w * math.sin(math.pi * min(1, .04 + u * .96)) ** .8
+        for rr, v in ((r - hw, 0.0), (r, 1.0)): vs.append((rr * math.cos(a), 0, rr * math.sin(a))); uvs.append((u, v))
+        if i: k = 2 * (i - 1); fs.append((k, k + 2, k + 3, k + 1))
+    return mk(name, vs, fs, uvs, ribbon_mat(name, seed))
+
+
 def paper_picture(ink=(.80, .012, .012), res=1, light=None):
     """A paper talisman: cream, a border, brush marks (invented, no real writing). 48 x 112, times res. light: its colour once lit."""
     w, h = 48, 112
