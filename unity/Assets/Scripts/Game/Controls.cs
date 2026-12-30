@@ -5,7 +5,6 @@ using ClashHorizon.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.XInput;
 
 namespace ClashHorizon.Game
 {
@@ -103,7 +102,8 @@ namespace ClashHorizon.Game
             PadButton.LB => g.leftShoulder, PadButton.RB => g.rightShoulder, PadButton.LT => g.leftTrigger, PadButton.RT => g.rightTrigger,
             PadButton.Back => g.selectButton, PadButton.Start => g.startButton, _ => null,
         };
-        public static bool PadPressed(int pad, PadButton b) => PadAt(pad) is Gamepad g && PadControl(g, b) is ButtonControl c && c.wasPressedThisFrame;
+        public static bool PadPressed(int pad, PadButton b) => PadAt(pad) is Gamepad g && PadControl(g, b) is ButtonControl c
+            && (c.wasPressedThisFrame || WindowsTrigger(pad, b) > 0.5f && xBefore[pad, b - PadButton.LT] <= 0.5f);
 
         // Is someone taking this device this frame? A pad: any button or the stick. Keyboard 1: its keys, Entrée, and the arrows
         // when nobody plays on keyboard 2. Keyboard 2 only joins (pavé 1 or its attack key, on the select screen).
@@ -389,6 +389,7 @@ namespace ClashHorizon.Game
                 while (at < kPlaces && PadAt(at) != null) ++at;
                 if (at < kPlaces) places[at] = p;
             }
+            ReadWindowsTriggers();
             if (forced) return;
             var kb = Keyboard.current;
             if (kb != null && kb.anyKey.wasPressedThisFrame) padMode = false;
@@ -407,7 +408,7 @@ namespace ClashHorizon.Game
                 bool used = len > 0.5f && stickLen[i] <= 0.5f;
                 stickLen[i] = len;
                 used |= g.dpad.up.wasPressedThisFrame || g.dpad.down.wasPressedThisFrame || g.dpad.left.wasPressedThisFrame || g.dpad.right.wasPressedThisFrame;
-                for (var b = PadButton.A; b <= PadButton.Start && !used; ++b) used = PadControl(g, b).wasPressedThisFrame;
+                for (var b = PadButton.A; b <= PadButton.Start && !used; ++b) used = PadPressed(i, b);
                 if (padUsed[i] = used)
                 {
                     padMode = true;
@@ -479,46 +480,61 @@ namespace ClashHorizon.Game
             return s;
         }
 
-        // Windows' own reading of an Xbox pad's triggers: a player's Xbox pad (29/12) had every button in the game but LT and RT.
-        // shortcut: only with one Xbox pad plugged in (Unity does not say which Windows slot is whose), and not when binding a button.
+        // Windows' own reading of the triggers: a player's Xbox pad (29/12) had every button in the game but LT and RT.
         [StructLayout(LayoutKind.Sequential)]
         struct XState { public uint packet; public ushort buttons; public byte lt, rt; public short lx, ly, rx, ry; }
         [DllImport("xinput1_4.dll")] static extern uint XInputGetState(uint slot, out XState state);
         static readonly float[] xRetry = new float[4];  // an empty slot is slow to ask: every 2 s only
-        static int xFrame = -1;
-        static float xLt, xRt;
+        static readonly PadSlots slots = new PadSlots(kPlaces, 4);
+        static readonly float[,] xTrigger = new float[kPlaces, 2], xBefore = new float[kPlaces, 2];
         static bool xOff, xLogged;
 
-        static float WindowsTrigger(Gamepad g, PadButton b)
+        static void ReadWindowsTriggers()
         {
-            if (b != PadButton.LT && b != PadButton.RT || xOff || Application.platform != RuntimePlatform.WindowsPlayer || !Application.isFocused
-                || !(g is XInputController)) return 0.0f;
-            if (xFrame != Time.frameCount)
+            if (xOff || Application.platform != RuntimePlatform.WindowsPlayer) return;
+            Array.Copy(xTrigger, xBefore, xTrigger.Length);
+            Array.Clear(xTrigger, 0, xTrigger.Length);
+            if (!Application.isFocused) return;
+            try
             {
-                xFrame = Time.frameCount;
-                xLt = xRt = 0.0f;
-                int xbox = 0;
-                foreach (var p in Gamepad.all) if (p is XInputController) ++xbox;
-                try
+                for (uint k = 0; k < 4; ++k)
                 {
-                    for (uint i = 0; xbox == 1 && i < 4; ++i)
-                    {
-                        if (Time.unscaledTime < xRetry[i]) continue;
-                        if (XInputGetState(i, out var x) != 0) { xRetry[i] = Time.unscaledTime + 2.0f; continue; }
-                        xLt = MathF.Max(xLt, x.lt / 255.0f);
-                        xRt = MathF.Max(xRt, x.rt / 255.0f);
-                    }
+                    slots.slots[k] = default;
+                    if (Time.unscaledTime < xRetry[k]) continue;
+                    if (XInputGetState(k, out var x) != 0) { xRetry[k] = Time.unscaledTime + 2.0f; continue; }
+                    slots.slots[k] = new PadSlots.Pad { on = true, buttons = x.buttons & 0xF3FF, x = x.lx / 32767.0f, y = x.ly / 32767.0f, lt = x.lt / 255.0f, rt = x.rt / 255.0f };
                 }
-                catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException) { xOff = true; }
             }
-            float v = b == PadButton.LT ? xLt : xRt;
-            if (!xLogged && v > 0.5f && PadControl(g, b).ReadValue() < 0.1f)
+            catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException) { xOff = true; return; }
+            for (int i = 0; i < kPlaces; ++i) slots.pads[i] = PadAt(i) is Gamepad g ? Seen(g) : default;
+            slots.Step();
+            for (int i = 0; i < kPlaces; ++i)
             {
+                if (slots.SlotOf(i) < 0) continue;
+                var w = slots.slots[slots.SlotOf(i)];
+                (xTrigger[i, 0], xTrigger[i, 1]) = (w.lt, w.rt);
+                if (xLogged || MathF.Max(w.lt - slots.pads[i].lt, w.rt - slots.pads[i].rt) < 0.5f) continue;
                 xLogged = true;
-                Debug.Log($"pad: {b} at {v:F2} for Windows, {PadControl(g, b).ReadValue():F2} for Unity");
+                Debug.Log($"pad {i + 1}: LT {w.lt:F2} RT {w.rt:F2} for Windows, LT {slots.pads[i].lt:F2} RT {slots.pads[i].rt:F2} for Unity");
             }
-            return v;
         }
+
+        // the pad as Unity sees it, its buttons in XInput's bits
+        static PadSlots.Pad Seen(Gamepad g)
+        {
+            int n = 0;
+            void Bit(ButtonControl c, int bit) { if (c.isPressed) n |= bit; }
+            Bit(g.dpad.up, 0x1); Bit(g.dpad.down, 0x2); Bit(g.dpad.left, 0x4); Bit(g.dpad.right, 0x8);
+            Bit(g.startButton, 0x10); Bit(g.selectButton, 0x20); Bit(g.leftStickButton, 0x40); Bit(g.rightStickButton, 0x80);
+            Bit(g.leftShoulder, 0x100); Bit(g.rightShoulder, 0x200);
+            Bit(g.buttonSouth, 0x1000); Bit(g.buttonEast, 0x2000); Bit(g.buttonWest, 0x4000); Bit(g.buttonNorth, 0x8000);
+            Vector2 l = g.leftStick.ReadUnprocessedValue();
+            return new PadSlots.Pad { on = true, buttons = n, x = l.x, y = l.y, lt = g.leftTrigger.ReadValue(), rt = g.rightTrigger.ReadValue() };
+        }
+
+        static float WindowsTrigger(int pad, PadButton b) => pad >= 0 && (b == PadButton.LT || b == PadButton.RT) ? xTrigger[pad, b - PadButton.LT] : 0.0f;
+        // A trigger as the game reads it, 0 to 1 (the live line of Paramètres > Commandes).
+        public static float Trigger(int pad, PadButton b) => PadAt(pad) is Gamepad g ? Mathf.Max(PadControl(g, b)?.ReadValue() ?? 0.0f, WindowsTrigger(pad, b)) : 0.0f;
 
         // An action is held when either of its two buttons is (a trigger past 0.12, XInput's own threshold); the right stick smashes too.
         // Raw stick values: the old deadzone replaces the Input System's.
@@ -526,7 +542,8 @@ namespace ClashHorizon.Game
         {
             Vector2 l = g.leftStick.ReadUnprocessedValue(), r = g.rightStick.ReadUnprocessedValue();
             var p = Settings.Current.PresetOf(player).pad;
-            bool Down(PadButton b) => PadControl(g, b)?.ReadValue() > 0.12f || WindowsTrigger(g, b) > 0.12f;
+            int at = Array.IndexOf(places, g);
+            bool Down(PadButton b) => PadControl(g, b)?.ReadValue() > 0.12f || WindowsTrigger(at, b) > 0.12f;
             bool Held(Action a) => Down(p[(int)a, 0]) || Down(p[(int)a, 1]);
             var s = new InputState
             {
