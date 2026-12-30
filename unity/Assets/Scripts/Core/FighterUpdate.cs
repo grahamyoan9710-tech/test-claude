@@ -815,6 +815,15 @@ namespace ClashHorizon.Core
                         f.vel = dir * e.v.x;
                         break;
                     }
+                    case VelMode.Past:
+                        foreach (Fighter o in fighters)
+                        {
+                            if (o.state != FState.Captured || o.captor != f.id) continue;
+                            f.facing = o.pos.x > f.pos.x ? 1 : -1;
+                            f.vel = new Vec2(o.pos.x + e.v.x * f.facing - f.pos.x, o.capturePos.y - f.pos.y) * (1.0f / e.v.y);
+                            break;
+                        }
+                        break;
                 }
                 if (f.vel.y < -0.5f) f.grounded = false;
             }
@@ -1074,9 +1083,13 @@ namespace ClashHorizon.Core
             }
             else
             {
-                Vec2 hold = c.Center() + new Vec2(m.holdAt.x * c.facing, m.holdAt.y);
+                Vec2 at = m.holdAt;
+                if (m.holdPath != null)
+                    foreach (var (from, there) in m.holdPath)
+                        if (c.moveFrame >= from) at = there;
+                Vec2 hold = c.Center() + new Vec2(at.x * c.facing, at.y);
                 Vec2 feet = hold + new Vec2(0.0f, f.Height() * 0.5f);
-                f.pos += (feet - f.pos) * 0.35f;
+                f.pos += (feet - f.pos) * (m.holdPath != null ? 0.5f : 0.35f);
                 f.facing = c.pos.x > f.pos.x ? 1 : -1;
             }
             f.grounded = false;

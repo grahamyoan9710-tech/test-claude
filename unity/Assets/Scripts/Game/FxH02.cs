@@ -7,7 +7,7 @@ using static ClashHorizon.Core.MoveId;
 
 namespace ClashHorizon.Game
 {
-    // Fuyuri's effects (Blender: tools/blender/h02_vfx.py, h02_spirits.py, h02_kit.py), where and when the approved previews
+    // Fuyuri's effects (Blender: tools/blender/h02_vfx.py, h02_spirits.py, h02_ults.py, h02_kit.py), where and when the approved previews
     // show them. Places are pixels from her feet, 150 to her height; angles are degrees upwards.
     public sealed partial class Fx
     {
@@ -37,7 +37,10 @@ namespace ClashHorizon.Game
             new Cue { slot = 1, move = USpecial, from = 6, until = 56, name = "lift", up = 14, grow0 = 0.4f, grow = 0.06f, behind = true },
             new Cue { slot = 1, move = USpecial, from = 6, until = 56, name = "lift_front", up = 14, grow0 = 0.4f, grow = 0.06f },
             new Cue { slot = 1, move = USpecial, from = 55, name = "pop", size = 0.6f, stays = true },
-            new Cue { slot = -1, move = FinalSmash, from = 4, until = 34, name = "ward", x = 10, up = 2, size = 0.8f },
+            new Cue { slot = 1, move = FinalSmash, from = 4, until = 34, name = "ward", x = 10, up = 2, size = 0.8f },
+            new Cue { slot = -1, move = FinalSmash, from = 30, name = "great", behind = true },
+            new Cue { slot = -1, move = FinalSmash, from = 85, name = "quake", x = 150, stays = true },
+            new Cue { slot = -1, move = FinalSmash, from = 116, name = "hand", x = 195, up = 165, stays = true },
         };
 
         // Angle and size of a blow's star (bare hands) and of its cut (the glaive).
@@ -80,7 +83,7 @@ namespace ClashHorizon.Game
             bool Now(int frame) => f.moveFrame >= frame && (fresh || was.frame < frame);
             foreach (var c in kH02Cues)
             {
-                if (c.move != f.move || (c.slot != f.weapon && c.move != FinalSmash) || !Now(c.from)) continue;
+                if (c.move != f.move || c.slot != f.weapon || !Now(c.from)) continue;
                 var s = H02Fx(c.name, f.pos + H02At(c.x, c.up, f.facing), c.size, 0.0f, f.facing, c.behind);
                 s.grow0 = c.grow0; s.grow = c.grow;
                 if (c.stays) continue;
@@ -90,10 +93,13 @@ namespace ClashHorizon.Game
                 s.owner = i; s.move = c.move; s.from = c.from;
                 if (c.until > 0) s.end = c.until - c.from;
             }
-            if (f.move == FinalSmash && Now(128))  // the last seal, under every foe she holds
+            if (f.move == FinalSmash && f.weapon >= 0 && Now(f.weapon == 1 ? 128 : 109))  // under every foe she holds: the last seal, or the floor splits
                 foreach (var v in m.fighters)
                     if (v.state == FState.Captured && v.captor == f.id)
-                        H02Fx("final", v.pos + new Vec2(0.0f, kH02Lift) + H02At(0, 12, 1), 1.0f, 0.0f, f.facing);
+                    {
+                        if (f.weapon == 1) H02Fx("final", v.pos + new Vec2(0.0f, kH02Lift) + H02At(0, 12, 1), 1.0f, 0.0f, f.facing);
+                        else H02Fx("fall", v.capturePos, 1.0f, 0.0f, f.facing);
+                    }
         }
 
         // The clock of a move's effect; false: the move was cut, or it is over.
@@ -122,7 +128,7 @@ namespace ClashHorizon.Game
             else if (mv == FinalSmash)
             {
                 int n = (f.moveFrame - 98) / 4;
-                if (f.moveFrame >= 98 && n < kH02Pops.Length && e.b >= 0)
+                if (f.weapon == 1 && f.moveFrame >= 98 && n < kH02Pops.Length && e.b >= 0)
                     H02Fx("pop", F[e.b].pos + new Vec2(0.0f, kH02Lift) + H02At(kH02Pops[n].x, kH02Pops[n].up, side), 0.62f + 0.05f * n, 0.0f, side);
             }
             else if (e.fx == HitFx.Slash)
@@ -164,12 +170,13 @@ namespace ClashHorizon.Game
                 case EvType.Projectile: h02Shot[e.a & 3] = F[e.a].move; break;
                 case EvType.Counter: H02Fx("catch", F[e.a].pos + H02At(70, 96, side), 0.92f, 0.0f, side); break;
                 case EvType.TrapLit: H02Fx("seal", e.pos + H02At(0, 4, 1), 1.0f, 0.0f, side); Audio.Play(Sfx.Counter, 0.5f, 1.3f); break;
-                case EvType.Capture:  // the storm of papers round the foe, on her move's clock
-                    if (F[e.a].move != FinalSmash || e.b < 0) break;
-                    foreach (string part in new[] { "storm", "storm_front" })
+                case EvType.Capture:  // the storm of papers round the foe, or the cuts of the glaive through it, on her move's clock
+                    if (F[e.a].move != FinalSmash || F[e.a].weapon < 0 || e.b < 0) break;
+                    bool papers = F[e.a].weapon == 1;
+                    foreach (string part in papers ? new[] { "storm", "storm_front" } : new[] { "cuts" })
                     {
-                        var s = H02Fx(part, F[e.b].pos, 1.0f, 0.0f, 1, part == "storm");
-                        s.owner = e.a; s.move = FinalSmash; s.from = 32;
+                        var s = H02Fx(part, F[e.b].pos, 1.0f, 0.0f, papers ? 1 : side, part == "storm");
+                        s.owner = e.a; s.move = FinalSmash; s.from = papers ? 32 : 34;
                     }
                     break;
             }
@@ -183,7 +190,7 @@ namespace ClashHorizon.Game
             return f.pos + H02At(62.0f * MathF.Cos(a), 84.0f + 14.0f * s, 1);
         }
 
-        // The stage goes dark under her ultimate, so the papers and the spirits stand out; the fighters stay lit.
+        // The stage goes dark under her ultimate, so the papers, the spirits and the cuts stand out; the fighters stay lit.
         void H02Dusk()
         {
             float k = 0.0f;

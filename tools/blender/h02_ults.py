@@ -21,8 +21,8 @@ MINT, CREAM, JADE, DEEP, INK = (.42, 1.0, .60), (1.0, .70, .32), (.006, .62, .22
 RED = VAR in ('cuts', 'fall')
 if not RED:
     kit.CRIM, kit.PINK, kit.DEEP, kit.PLUM, kit.VIOLET, kit.STREAK, kit.EMBER = JADE, MINT, DEEP, INK, (0, .06, .11), MINT, (.70, 1.0, .50)
-NF, W, H, OX, OZ = {'great': (44, 5.0, 3.5, -.2, -1.55), 'quake': (15, 5.4, 3.0, 0, -1.2), 'hand': (17, 6.4, 3.8, -.4, .1),
-                    'cuts': (40, 6.0, 4.4, 0, -.9), 'fall': (26, 6.4, 4.6, 0, -1.7)}[VAR]
+NF, W, H, OX, OZ = {'great': (44, 5.0, 3.5, -.2, -1.55), 'quake': (15, 5.4, 3.4, 0, -1.15), 'hand': (17, 6.4, 4.2, -.4, .25),
+                    'cuts': (40, 6.0, 4.4, 0, -.9), 'fall': (25, 6.4, 4.6, 0, -1.33)}[VAR]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, OX, OZ)
 rng = random.Random(5)
@@ -185,7 +185,7 @@ elif VAR == 'hand':
         side = -(u + .10) * .36 + (v + .33) * .93                      # its lower edge hangs further than its upper one
         long = 1.45 * min(1, .5 + .35 * t)
         wing = (.15 + np.where(side < 0, .23, .30) * np.clip(along, 0, 2) ** .8) * (1 + .7 * (s3 - .5) + .3 * (s1 - .5))
-        sleeve = (along > -.02) & (along < long * (.50 + .85 * s3) * (1 - .55 * gone)) & (abs(side) < wing) & (s1 * .55 + s3 * .45 + .25 > 1.1 * gone)
+        sleeve = (along > -.02) & (along < long * (.50 + .85 * s3) * (1 - .55 * gone)) & (abs(side) < wing) & (s1 * .55 + s3 * .45 + .25 > 1.1 * gone) & (Z > -2.05 + .55 * s3)
         heat = 1.18 - along / long * .60 - abs(side) / wing * .40 + 1.5 * (s3 - .5)
         heated(col, sleeve, np.maximum(heat, .33)); body |= sleeve
         col[sleeve & (abs(along - .07 - .10 * (side / .2) ** 2) < .022)] = np.multiply(DEEP, 1.5)                      # its hem
@@ -244,9 +244,9 @@ elif VAR == 'quake':
     def frame(t):
         s1, s3 = N1[t * 16 % H:][:H], N3[t * 34 % H:][:H]
         x = X + (s1 - .5) * .22
-        run = .25 + 1.75 * eo(t / 9)                                   # two waves of fire run out along the floor, a column stands between
+        run = .25 + 1.35 * eo(t / 9)                                   # two waves of fire run out along the floor, a column stands between
         wave = sum(np.exp(-((x - k * run) / (.34 + .03 * t)) ** 2) for k in (-1, 1)) * (.95 if t else .4) * (1 - ei(t / 13))
-        mid = np.exp(-(x / (.30 + .02 * t)) ** 2) * (.9, 1.85, 2.1, 2.0, 1.8, 1.5, 1.2, .9, .6, .35, .2, .1, 0, 0, 0)[t]
+        mid = np.exp(-(x / (.30 + .02 * t)) ** 2) * (.9, 1.75, 1.95, 1.9, 1.75, 1.5, 1.2, .9, .6, .35, .2, .1, 0, 0, 0)[t]
         tall = np.maximum(wave, mid) + 1e-3
         heat = 1.22 - Z / tall * .85 + 1.5 * (s3 - .5)
         fire = (heat > .32) & (Z > -.03) & (tall > .06)
@@ -381,7 +381,7 @@ elif RED:
                     place(ob, pos=((-.06, -.22, .12)[i], (1.75, 1.6, 1.5)[i]), ang=math.pi / 2 + .05, s=(.8, 1.0, 1.0, 1.0, .9, .7)[j], sy=(.5, 1.0, 1.6, .9, .45, .15)[j], y=-.5); setp(ob, gash=float(i == 0 and j >= 3), cool=clamp01((j - 3) / 3))
             for i, (_, ang, z, _, _) in enumerate(CUTS):               # the four scars swell and burst
                 q = t - T0 - i
-                if q <= 5: place(SCAR[i][q >= 0], pos=(0, z), ang=ang, s=.80 if q < 0 else 1.0, sy=1.9 if q < 0 else (6, 9, 7, 5, 3, 1.2)[q], y=-.3 - .02 * i); setp(SCAR[i][q >= 0], cool=0 if q < 2 else (q - 1) / 5, gash=0.0)
+                if q <= 5: place(SCAR[i][q >= 0], pos=(0, z), ang=ang, s=.80, sy=1.9 if q < 0 else (6, 9, 7, 5, 3, 1.2)[q], y=-.3 - .02 * i); setp(SCAR[i][q >= 0], cool=0 if q < 2 else (q - 1) / 5, gash=0.0)
                 if q < 0: SCAR[i][0].hide_render = True; place(SCAR[i][1], pos=(0, z), ang=ang, s=.80, sy=2.2, y=-.3)
             q = t - T0
             if q < 0: return
@@ -428,3 +428,6 @@ if os.environ.get('ONLY'):                                             # a quick
     kit.write_sheet(VAR, SHEET, len(pick), lambda n: draw(pick[n]), W, H, OX, OZ)
 else:
     kit.write_sheet(VAR, SHEET, NF, draw, W, H, OX, OZ)
+    if VAR == 'great':                                                 # as slow as her drawings
+        with open(SHEET + '.line') as f: line = f.read().split()
+        with open(SHEET + '.line', 'w') as f: f.write(' '.join(line[:7] + ['20'] + line[8:]) + '\n')
