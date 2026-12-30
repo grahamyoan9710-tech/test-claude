@@ -48,12 +48,18 @@ front[warm & ~(low & cloudish)] = 1
 front |= zone([(0, 300), (330, 380), (340, 420), (262, 500), (130, 522), (0, 534)])
 front |= zone([(1042, 440), (W, 380), (W, 600), (1290, 590), (1200, 545), (1110, 520), (1046, 472)])
 front[440:540, 225:330] |= (dark | warm)[440:540, 225:330].astype(np.uint8)
-MID = zone([(385, 330), (535, 330), (565, 480), (385, 480)]) | zone([(830, 300), (1047, 300), (1052, 470), (800, 480)])
-RIGHT = zone([(975, 0), (W, 0), (W, 700), (1040, 700), (1040, 480), (1056, 300), (975, 200)])
+# the torii island whole, its right tip included, up to the right island's lit rim (which stays near)
+MID = zone([(385, 330), (535, 330), (565, 480), (385, 480)]) | zone([(830, 300), (1038, 300), (1044, 328), (1062, 360), (1072, 398),
+                                                                    (1070, 433), (1060, 441), (1049, 449), (1036, 453), (1035, 485), (800, 480)])
+RIGHT = zone([(975, 0), (W, 0), (W, 700), (1040, 700), (1040, 480), (1034, 470), (1034, 455), (1056, 300), (975, 200)])
+# the thin crack hanging from the tower's side: all of it rides with the tower
+ROPE = zone([(1038, 200), (1052, 200), (1058, 330), (1044, 330)])
+front[(ROPE == 1) & (L < 110)] = 1
 LEFT = zone([(0, 0), (460, 0), (460, 330), (380, 330), (380, 600), (0, 600)])
 mid = front & MID
-near = front & (LEFT | RIGHT) & (1 - MID)
+near = front & (LEFT | RIGHT | ROPE) & (1 - MID)
 front = mid | near
+near0 = near.copy()
 np.save(f"{OUT}/front.npy", front)
 ov = rgb.copy()
 ov[front == 0] = (ov[front == 0] * 0.35 + np.array([0, 255, 0]) * 0.65).astype(np.uint8)
@@ -62,7 +68,7 @@ Image.fromarray(ov).save(f"{OUT}/front_check.png")
 # --- layers -------------------------------------------------------------------------------------------------------
 front = cv2.dilate(front, np.ones((5, 5), np.uint8))  # lit rims ride with their island
 mid, near = mid & front, front & (1 - mid)
-mid = cv2.dilate(mid, np.ones((5, 5), np.uint8)) & front
+mid = cv2.dilate(mid, np.ones((5, 5), np.uint8)) & front & (1 - near0)  # rims only: never a near island's own pixels
 near = front & (1 - mid)
 sky = cv2.inpaint(rgb, front, 9, cv2.INPAINT_TELEA)
 # the clouds run in horizontal bands: refill each hidden run by mirroring the sky beside it along its row
@@ -87,5 +93,17 @@ def save(name, img, a):
     Image.fromarray(np.dstack([img, (a * 255).astype(np.uint8)])).save(f"{OUT}/{name}.png")
 
 save("lunaire_sky", sky, np.ones((H, W), np.uint8))
-save("lunaire_mid", rgb, mid)
+# the torii island goes on behind the right island: mirror its last pixels under the near layer, so the two layers
+# sliding apart (about 24 px at most) show more island, not a straight edge
+mid_rgb, pad = rgb.copy(), np.zeros_like(mid)
+under = np.zeros_like(mid)  # columns the island spans just above: past them, above the rim, is sky
+for k in range(1, 25):
+    under[k:] |= mid[:-k]
+for y, x in zip(*np.nonzero(mid[:, :-1] & near[:, 1:])):
+    n = 0
+    while n < 28 and x + 1 + n < W and near[y, x + 1 + n] and under[y, x + 1 + n] and x - n >= 0:
+        n += 1
+    mid_rgb[y, x + 1:x + 1 + n] = rgb[y, x - n + 1:x + 1][::-1]
+    pad[y, x + 1:x + 1 + n] = 1
+save("lunaire_mid", mid_rgb, mid | pad)
 save("lunaire_near", rgb, near)
