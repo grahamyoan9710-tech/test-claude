@@ -39,9 +39,13 @@ ONCE = {
     "shield": [1, 5], "roll": [3, 4, 5, 5, 5, 6], "spotdodge": [4, 14, 6], "airdodge": [25, 9],
     "w0_jab": [3, 2, 4, 3, 2, 3, 5], "w0_jab2": [2, 3, 4, 3, 2, 3, 5], "w0_jab3": [3, 4, 1, 3, 9, 6, 10],
 }
+for n, v in list(ONCE.items()):    # the gauntlets: the same moves, drawn with them on
+    if n[:3] != "w0_" and "w0_" + n not in ONCE and n != "victory":
+        ONCE["w0_" + n] = v if isinstance(v, list) else ("w0_" + v[0], *v[1:])
 LOOPS = {  # drawings, frames a second (the walk and the run follow the ground covered instead)
     "idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67),
-    "w0_idle": (12, 10), "w0_walk": (8, 15), "w1_idle": (12, 10), "w1_walk": (8, 15)}
+    **{"w0_" + n: v for n, v in {"idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67)}.items()},
+    "w1_idle": (12, 10), "w1_walk": (8, 15)}
 
 # The ledge: where his feet are, from the edge, on the approved preview; the game holds his body at HANG.
 W, H = 42 / .64, HEIGHT
@@ -65,9 +69,9 @@ def sheet(name, clip, order, ticks, fps, loop):
     pics = [drawing(clip, i) for i in order]
     soles = pics[0].shape[0] - 13
     moved = [(0, 0)] * len(pics)
-    if name == "ledge":
+    if name.endswith("ledge"):
         moved = [np.subtract(LEDGE, HANG)] * len(pics)
-    if name == "climb":
+    if name.endswith("climb"):
         starts = np.cumsum([0, *ticks[:-1]])
         moved = [np.subtract(at, climbing(t + d / 2)) for at, t, d in zip(CLIMB, starts, ticks)]
     moved = [(round(x), -round(y)) for x, y in moved]
@@ -117,9 +121,12 @@ def effects(src):
 
 
 def main():
-    lines = [sheet(n, n, range(d), None, fps, True) for n, (d, fps) in LOOPS.items()]
+    drawn = lambda clip: (PXA / clip).is_dir() or print("not drawn yet:", clip)
+    lines = [sheet(n, n, range(d), None, fps, True) for n, (d, fps) in LOOPS.items() if drawn(n)]
     for n, v in ONCE.items():
         clip, order, ticks = (n, range(len(v)), v) if isinstance(v, list) else (n, *v) if len(v) == 2 else v
+        if not drawn(clip):
+            continue
         assert len(order) == len(ticks), n
         lines.append(sheet(n, clip, order, ticks, 15, False))
     portraits()

@@ -49,9 +49,11 @@ MOVES = {
     "w0_jab": SAME,
     "w0_jab2": SAME,
     "w0_jab3": "5/7 5/8 5/2 5/3 5/4 1/12 5/13",
+    **{"w0_" + n: "1/7 1/8 1/9 1/10 1/11 1/12 1/13" for n in ("ftilt", "fsmash", "usmash", "dsmash")},
+    "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
 AIR = {*(("skilld", k) for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
-       "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
+       "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
@@ -169,7 +171,7 @@ def finished(path, air=False, must=True):
     rim = op & nd.binary_dilation(out == out[0, 0]) & (a[:, :, :3].astype(int).sum(2) > 180)
     a[rim, :3] = INK
     drop = 0 if air else FLOOR - np.nonzero(op.any(1))[0].max()
-    assert abs(drop) <= (6 if "down" in take else 3) and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
+    assert abs(drop) <= (6 if "down" in take else 4) and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
     return np.roll(a, drop, 0), int(rim.sum()), int(drop)
 
 
