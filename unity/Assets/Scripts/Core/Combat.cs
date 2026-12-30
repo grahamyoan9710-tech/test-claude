@@ -516,7 +516,7 @@ namespace ClashHorizon.Core
                 bool wasShielding = !pr.ult && (v.state == FState.Shield || v.state == FState.ShieldStun);
                 HitboxDef h = pr.explode;
                 Marks(ref h, v, pr.owner);
-                ApplyHit(null, v, h, pr.pos, v.Center().x >= pr.pos.x ? 1 : -1, 1.0f, false, pr.ult);
+                ApplyHit(null, v, h, pr.pos, (pr.carries ? pr.vel.x : v.Center().x - pr.pos.x) >= 0.0f ? 1 : -1, 1.0f, false, pr.ult);
                 CreditProjectile(pr.owner, v, h.damage, wasShielding, pr.ult);
             }
         }
