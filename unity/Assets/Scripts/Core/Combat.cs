@@ -600,6 +600,7 @@ namespace ClashHorizon.Core
                     pr.visual = p.visual;
                     pr.fx = p.fx;
                     pr.rehit = p.rehit;
+                    pr.carries = p.carries;
                     pr.pull = p.pull;
                     pr.pullRadius = p.pullRadius;
                     pr.boomerang = p.boomerang;
@@ -735,6 +736,15 @@ namespace ClashHorizon.Core
                         if (!v.grounded) v.vel.y += a.y;
                     }
                 }
+                if (pr.carries)
+                    foreach (var (id, _) in pr.lastHit)
+                    {
+                        Fighter v = fighters[id];
+                        if (v.state != FState.Hitstun || !v.Active()) continue;
+                        v.vel = v.kbVel = new Vec2(0, 0);
+                        v.pos += (pr.pos + new Vec2(0.0f, v.Height() * 0.5f) - v.pos) * 0.3f + pr.vel * 0.7f;
+                        v.grounded = false; v.groundPlat = -1;
+                    }
                 if (pr.lit) continue;
                 if (orb.active && pr.fuse == 0 && (pr.pos - orb.pos).Len() < pr.radius + orb.radius && !pr.hitList.Contains(63))
                 {

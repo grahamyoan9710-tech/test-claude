@@ -84,7 +84,7 @@ namespace ClashHorizon.Game
             bool Now(int frame) => f.moveFrame >= frame && (fresh || was.frame < frame);
             foreach (var c in cues)
             {
-                if (c.move != f.move || (c.slot != f.weapon && c.move != FinalSmash) || !Now(c.from)) continue;
+                if (c.move != f.move || (c.slot != f.weapon && !(c.move == FinalSmash && f.def.hero == Hero.H02)) || !Now(c.from)) continue;
                 var s = HeroFx(f.def.id, c.name, f.pos + H02At(c.x, c.up, f.facing), c.size, 0.0f, f.facing, c.behind);
                 s.grow0 = c.grow0; s.grow = c.grow;
                 if (c.stays) continue;

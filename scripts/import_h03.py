@@ -37,6 +37,8 @@ ONCE = {
     "climb": [2, 4, 4, 4, 4], "getup": [4, 8, 7, 7, 5], "knockdown": [14, 3, 3, 1],   # the game starts it halfway: he is already falling
     "hurt": [3, 6, 5], "airhurt": [14], "fall": [1, 1], "jumpsquat": [1], "crouch": [1], "jump": [7, 7, 6], "land": [5, 6],
     "shield": [1, 5], "roll": [3, 4, 5, 5, 5, 6], "spotdodge": [4, 14, 6], "airdodge": [25, 9],
+    # the gauntlets' ultimate: he loads, dashes and rises, holds the foe up, both fists overhead, the dive, the floor
+    "w0_ultimate": ("w0_slam", range(7), [42, 5, 12, 12, 7, 26, 20]),
     "w0_jab": [3, 2, 4, 3, 2, 3, 5], "w0_jab2": [2, 3, 4, 3, 2, 3, 5], "w0_jab3": [3, 4, 1, 3, 9, 6, 10],
 }
 for n, v in list(ONCE.items()):    # the gauntlets: the same moves, drawn with them on
@@ -49,7 +51,7 @@ ONCE.update({   # the cannon: its own moves, the shot leaves at MakeCannon's pro
     "w1_utilt": [5, 8, 8, 7, 6], "w1_dtilt": [4, 8, 9, 7], "w1_nair": [4, 16, 14], "w1_fair": [4, 18, 14], "w1_bair": [4, 16, 14],
     "w1_uair": [4, 16, 12], "w1_dair": [6, 18, 14], "w1_nspecial": ("w1_shot", range(7), [4, 5, 8, 5, 8, 8, 6]),
     "w1_sspecial": ("w1_side", range(7), [5, 6, 5, 5, 6, 5, 4]), "w1_uspecial": ("w1_skilld", range(4), [3, 5, 12, 18]),
-    "w1_dspecial": ("w1_skillc", range(4), [4, 8, 12, 20]), "w1_ultimate": ("w1_ult", *ONCE["ultimate"][1:]),
+    "w1_dspecial": ("w1_skillc", range(4), [4, 8, 12, 20]), "w1_ultimate": ("w1_storm", range(7), [32, 9, 17, 14, 12, 18, 30]),
 })
 LOOPS = {  # drawings, frames a second (the walk and the run follow the ground covered instead)
     "idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67),
@@ -116,7 +118,7 @@ def portraits():
 
 
 def effects(src):
-    out, loops = [], {"stake": 0, "aura": 0, "storm": 0, "shot": 26, "dart": 19, "charge": 0}   # and what a hitbox's radius is on the shots, in pixels
+    out, loops = [], {"sun": 93, "stake": 0, "aura": 0, "storm": 0, "shot": 26, "dart": 19, "charge": 0}   # and what a hitbox's radius is on the shots, in pixels
     for f in sorted(src.glob("*.png.line")):
         t = f.read_text().split()[:12]
         name = t[1].removeprefix("pfx_h03_")

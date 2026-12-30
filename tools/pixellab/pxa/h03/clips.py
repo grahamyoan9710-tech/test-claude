@@ -68,14 +68,14 @@ MOVES = {
     "w0_bthrow": "w0_throwb:5/7 w0_throwb:5/8 w0_throwb:5/2 w0_throwb:5/2 w0_throwa:5/3 w0_throwb:5/13",
     "w0_uthrow": "w0_throwa:5/8 w0_throwa:5/12 w0_throwa:5/6 w0_throwa:5/13 w0_throwb:5/13",
     "w0_skilla": "1/7 1/8 5/10 1/10 1/11 1/12 1/13", "w0_skillb": "5/7 5/8 1/9 5/3 5/11 5/12 5/13", "w0_skillc": "1/7 1/8 1/2 1/3 1/11 1/12 1/13",
-    "w0_skilld": "1/7 w0_skillc:1/2 5/2 5/10 5/11 5/12 5/13", "w0_ult": "1/7 1/8 1/9 1/10 1/11 1/12 1/13", "w0_win": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
+    "w0_skilld": "1/7 w0_skillc:1/2 5/2 5/10 5/11 5/12 5/13", "w0_win": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
     "w1_jab": SAME, "w1_jab2": "1/7 1/8 w1_jab3:1/4 w1_aim:5/1 w1_jab3:1/11 1/12 1/13", "w1_jab3": "1/0 1/1 1/2 1/3 1/4 1/12 1/13",
     "w1_shot": "1/7 1/8 5/2 1/3 1/4 1/12 5/13", "w1_side": "1/7 1/1 5/2 5/3 5/11 1/12 1/13",
     "w1_utilt": "w1_aim:5/7 w1_aim:5/8 w1_aim:5/9 w1_jab3:1/11 w1_jab:5/13", "w1_dtilt": "w1_aim:5/3 w1_aim:5/4 w1_aim:5/11 w1_jab:5/13",
     "w1_nair": "w1_airaim:5/7 w1_airaim:1/0 w1_airaim:5/7", "w1_fair": "w1_airaim:5/7 w1_airaim:5/2 w1_airaim:5/13",
     "w1_bair": "w1_airaim:5/7< w1_airaim:1/0< w1_airaim:5/7<",   # < turned the other way: he looks back and fires
     "w1_uair": "w1_airaim:5/7 w1_airaim:1/11 w1_airaim:5/7", "w1_dair": "w1_airaim:5/13 w1_airaim:5/12 w1_airaim:5/13",
-    "w1_ult": "w1_shot:1/7 w1_shot:1/8 w1_shot:5/2 w1_jab:5/9 w1_jab:5/11 w1_jab3:1/4 w1_jab:5/12",
+    "w0_slam": "1/7 1/8 5/9 1/3 1/11 1/12 w0_usmash:1/8", "w1_storm": "5/7 5/8 5/9 5/3 5/11 5/12 5/13",
     "w1_run": "1/8 1/9 1/10 1/11 1/12 1/13 1/6 1/7", "w1_jump": "w1_air:1/8 w1_air:1/9 w1_air:1/10", "w1_fall": "w1_air:1/11 w1_air:1/12",
     "w1_jumpsquat": "w1_ward:5/7", "w1_crouch": "w1_air:1/13", "w1_land": "w1_air:1/7 w1_ward:5/7", "w1_shield": "w1_ward:5/8 w1_ward:5/9",
     "w1_spotdodge": "w1_ward:5/3 w1_ward:5/11 w1_ward:5/12", "w1_airdodge": "w1_ward:5/13 w1_air:1/10",
@@ -97,7 +97,7 @@ MOVES = {
     "w0_spotdodge": "w0_ward:5/3 w0_ward:1/11 w0_ward:5/12", "w0_roll": "w0_glide:5/7 w0_glide:5/8 w0_glide:5/9 w0_glide:5/10 w0_glide:5/11 w0_glide:5/12",
     "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
-AIR = {"w1_run", "w1_jump", "w1_fall", "w1_airdodge", "w1_airhurt", "w1_tumble", ("w1_knockdown", 0), "w1_ledge", ("w1_climb", 0), ("w1_climb", 1), ("w1_climb", 2), ("w1_ledgeattack", 0),
+AIR = {*(("w0_slam", k) for k in (1, 2, 3, 4)), "w1_run", "w1_jump", "w1_fall", "w1_airdodge", "w1_airhurt", "w1_tumble", ("w1_knockdown", 0), "w1_ledge", ("w1_climb", 0), ("w1_climb", 1), ("w1_climb", 2), ("w1_ledgeattack", 0),
        "w1_nair", "w1_fair", "w1_bair", "w1_uair", "w1_dair", ("w1_side", 2), ("w1_side", 3), ("w1_skillc", 3), ("w1_skilld", 2), ("w1_skilld", 3), *((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
        "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair",
        "w0_run", "w0_jump", "w0_fall", "w0_airdodge", "w0_airhurt", "w0_tumble", ("w0_knockdown", 0), "w0_ledge", ("w0_climb", 0), ("w0_climb", 1), ("w0_climb", 2), ("w0_ledgeattack", 0)}  # clips whose drawings keep their height: "clip" or ("clip", k)

@@ -59,10 +59,10 @@ namespace ClashHorizon.Game
                     ultName = "Surtension", ultDesc = "Une tempête de poings, puis la foudre traverse l'écran." },
                 new KitText { combo = "Gantelets : direct à piston, crochet lourd, uppercut-fusée. Jauge pleine : le prochain gros coup paralyse.",
                     skills = new[] { "Un pieu de foudre : près de lui, chaque coup appelle un éclair.", "Il esquive en avançant, puis frappe d'un crochet.", "Il frappe le sol et bondit.", "Un uppercut qui fait jaillir la foudre du sol." },
-                    ultName = "Surtension", ultDesc = "Une tempête de poings, puis la foudre traverse l'écran." },
+                    ultName = "Marteau-foudre", ultDesc = "Un uppercut-fusée emporte l'ennemi au ciel, puis les deux poings le plantent au sol, qui explose." },
                 new KitText { combo = "Canon : deux coups de canon, puis un tir à bout portant. En l'air, il tire dans toutes les directions.",
                     skills = new[] { "Maintenu : un tir chargé, qui fait exploser le pieu.", "Le recul le lance en avant, le poing devant.", "Un tir vers le sol qui le propulse.", "Un tir au plancher qui le fait rebondir en arrière." },
-                    ultName = "Surtension", ultDesc = "Une tempête de poings, puis la foudre traverse l'écran." },
+                    ultName = "Soleil d'orage", ultDesc = "Un orage plus grand que lui grossit au bout du canon, traverse l'écran et explose." },
             },
         };
 

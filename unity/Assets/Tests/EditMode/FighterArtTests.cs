@@ -55,7 +55,7 @@ namespace ClashHorizon.Tests
         {
             foreach (string n in ("hit1 hit2 hit3 hit3a g1 g2 g3 g3a crit stake_in stake stake_out bolt boom over geyser quake wrap beam aura storm shot dart muzzle charge " +
                                   "trail1 trail2 trail3 trail_g1 trail_g2 trail_g3 t_ftilt t_utilt t_dtilt t_dashattack t_fsmash t_usmash t_dsmash t_nair t_fair t_bair t_uair t_dair t_skillb t_skillc t_skilld t_w0_ftilt t_w0_utilt t_w0_dtilt t_w0_dashattack t_w0_fsmash t_w0_usmash t_w0_dsmash " +
-                                  "t_w0_nair t_w0_fair t_w0_bair t_w0_uair t_w0_dair t_w0_skillb t_w0_skillc t_w0_skilld t_w1_side").Split(' '))
+                                  "t_w0_nair t_w0_fair t_w0_bair t_w0_uair t_w0_dair t_w0_skillb t_w0_skillc t_w0_skilld t_w1_side tower meteor cataclysm sun nova").Split(' '))
                 Assert.IsNotNull(FxArt.InfoOf("pfx_h03_" + n), n);
         }
 

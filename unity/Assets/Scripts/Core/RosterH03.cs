@@ -52,7 +52,9 @@ namespace ClashHorizon.Core
             HandSkills(k, -1, 1.0f);
             Surtension(k);
             MakeGauntlets(k);
+            MarteauFoudre(k);
             MakeCannon(k);
+            SoleilDOrage(k);
             return c;
         }
 
@@ -92,6 +94,7 @@ namespace ClashHorizon.Core
 
         // The ultimate, the same with every weapon: he appears in front of the foe, a storm of punches, then the lightning
         // leaves his fist across the whole screen.
+        // Bare hands: he appears on the foe, a storm of punches, then the lightning leaves his fist.
         static void Surtension(Builder k)
         {
             HitFx e = k.e;
@@ -102,6 +105,44 @@ namespace ClashHorizon.Core
             MoveDef u = Cine("SURTENSION", 158, v, PoseHint.Rush, UltFx.Cinematic);
             u.teleportFrame = 40; u.teleportToTarget = true; u.holdAt = new Vec2(62, -4);
             UltimateOf(k, -1, u);
+        }
+
+        // Gauntlets: a dash, a rocket uppercut that carries every foe it catches to the sky, then both fists drive them into
+        // the floor, which erupts further and further on both sides. He comes down as far as he went up, wherever he started.
+        static void MarteauFoudre(Builder k)
+        {
+            HitFx e = k.e;
+            var v = new List<HitboxDef> { Cap(Hb(34, 44, 40, -8, 60, 8, 0, 0, 0, Limb.None, 0, e)) };
+            Multi(v, 47, 4, 5, 40, -50, 60, 3.0f, Limb.None, e, 1, 0);
+            v.Add(Lau(Hb(79, 86, 20, -10, 105, 24, 62, 94, 108, Limb.None, 9, e)));
+            for (int i = 0; i < 3; ++i)
+                foreach (int side in new[] { 1, -1 })
+                    v.Add(Lau(Hb(83 + 4 * i, 90 + 4 * i, side * (150.0f + 110.0f * i), -20, 64, 20, 66, 90, 104, Limb.None, 9, e)));
+            MoveDef u = Cine("MARTEAU-FOUDRE", 124, v, PoseHint.Uppercut, UltFx.Cinematic);
+            u.vel = new List<VelEvent>
+            {
+                Ve(1, VelMode.Set, 0, 0), Ve(34, VelMode.Set, 22, 0), Ve(43, VelMode.Set, 3, -24), Ve(47, VelMode.Set, 2, -18), Ve(51, VelMode.Set, 1, -10),
+                Ve(55, VelMode.Set, 0, -4), Ve(60, VelMode.Set, 0, 0), Ve(72, VelMode.Set, 3, 38), Ve(78, VelMode.Set, 0, 0)
+            };
+            u.holdAt = new Vec2(44, -62); u.holdFrom = 64; u.holdThen = new Vec2(48, -2); u.holdPull = 0.8f;
+            UltimateOf(k, 0, u);
+        }
+
+        // Cannon: the barrel to the sky, a storm bigger than him grows on it, he swings it down and fires. It drags the foes
+        // it meets along, then falls in on itself and blows up.
+        static void SoleilDOrage(Builder k)
+        {
+            HitFx e = k.e;
+            MoveDef u = Cine("SOLEIL D'ORAGE", 132, new List<HitboxDef>(), PoseHint.Cast, UltFx.Cinematic);
+            u.projectileFrame = 62;
+            u.projectile = Proj(OnDrawing(180, 94), new Vec2(6, 0), 0, 58, 60, 3, 30, 0, e, ProjVisual.Orb);
+            u.projectile.fx = k.Pfx("sun"); u.projectile.piercing = true; u.projectile.ignoreGround = true;
+            u.projectile.rehit = 7; u.projectile.carries = true; u.projectile.hit.angle = 10;
+            u.projectile.pull = 2.4f; u.projectile.pullRadius = 170;
+            u.projectile.explodeRadius = 150;
+            u.projectile.explode = Imp(Hb(0, 0, 0, 0, 150, 24, 48, 94, 108, Limb.None, 0, e));
+            u.vel = new List<VelEvent> { Ve(1, VelMode.Set, 0, 0), Ve(62, VelMode.Set, -7, 0), Ve(74, VelMode.Set, 0, 0) };
+            UltimateOf(k, 1, u);
         }
 
         // Weapon A, two gauntlets with pistons: the same boxing, heavier.

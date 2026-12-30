@@ -64,6 +64,7 @@ namespace ClashHorizon.Core
         public bool ignoreGround, column;
         public Vec2 jitter;
         public bool stake;     // Shiden's lightning stake: stands on the floor, and each blow of its owner near it calls a bolt
+        public bool carries;   // takes the foes it hits along, in its middle (with rehit)
         public bool detonates; // blows up its owner's stake on the way
         public int fuse;  // a trap: the first foe on it lights it; it pulls from then on and explodes this many frames later
 
@@ -176,6 +177,9 @@ namespace ClashHorizon.Core
         public UltFx ultFx = UltFx.None;
         public Vec2 holdAt;
         public bool holdInPlace = false;
+        public int holdFrom = -1;  // from this frame on the foe is held at holdThen
+        public Vec2 holdThen;
+        public float holdPull = 0.35f;  // how fast it gets there
         public bool teleportToTarget = false;
         public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
         public int formIndex = -1;

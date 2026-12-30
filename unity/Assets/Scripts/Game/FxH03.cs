@@ -41,6 +41,14 @@ namespace ClashHorizon.Game
             new Cue { slot = -1, move = FinalSmash, from = 15, name = "wrap" },
             new Cue { slot = -1, move = FinalSmash, from = 118, name = "beam", x = 88, up = 96, stays = true },
             new Cue { slot = -1, move = FinalSmash, from = 118, name = "muzzle", x = 92, up = 96, stays = true },
+            // the gauntlets' ultimate: the climb starts on the floor, the fists lead the dive, the floor erupts
+            Swing(0, FinalSmash, 34, "t_w0_dashattack"),
+            new Cue { slot = 0, move = FinalSmash, from = 43, name = "tower", x = 20, stays = true },
+            new Cue { slot = 0, move = FinalSmash, from = 71, until = 79, name = "meteor" },
+            new Cue { slot = 0, move = FinalSmash, from = 78, name = "cataclysm", x = 40, stays = true },
+            // the cannon's: what it fires is drawn by H03Lasting until it leaves
+            new Cue { slot = 1, move = FinalSmash, from = 61, name = "muzzle", x = 96, up = 84, stays = true },
+            new Cue { slot = 1, move = FinalSmash, from = 62, name = "quake", x = -10, stays = true, size = 0.8f },
         };
 
         // A blow's star. Upward ones stand on the floor (g3, hit3) or not (the same with an "a").
@@ -63,7 +71,13 @@ namespace ClashHorizon.Game
             int mv = e.a >= 0 && f.CurrentMove() != null ? f.move : -1, side = mv is BAir or BThrow ? -f.facing : f.facing;
             string name = mv < 0 ? "hit1" : kH03Stars.TryGetValue(mv, out var s) ? s : "hit1";
             float size = 1.0f;
-            if (mv == FinalSmash)
+            if (mv == FinalSmash && f.weapon == 0)
+            {
+                name = f.moveFrame >= 78 ? "g3a" : f.moveFrame >= 46 ? "hit1" : "g3a";
+                if (e.b >= 0) pos = F[e.b].pos + H02At(0, 80, side);
+                crit = false;
+            }
+            else if (mv == FinalSmash && f.weapon < 0)
             {
                 int n = (f.moveFrame - 49) / 4;
                 bool last = f.moveFrame >= 118;
@@ -94,7 +108,12 @@ namespace ClashHorizon.Game
                     shake = Maxf(shake, 9.0f);
                     Audio.Play(Sfx.HitElectric, 0.9f, 0.8f);
                     break;
-                case EvType.Explosion: HeroFx("h03", "boom", e.pos); break;  // the cannon's shot on the stake
+                case EvType.Explosion:  // the cannon's shot on the stake, or the end of its ultimate
+                    if (e.strength < 140.0f) { HeroFx("h03", "boom", e.pos); break; }
+                    HeroFx("h03", "nova", e.pos);
+                    shake = Maxf(shake, 22.0f);
+                    Audio.Play(Sfx.HitElectric, 1.0f, 0.6f);
+                    break;
             }
         }
 
@@ -118,6 +137,16 @@ namespace ClashHorizon.Game
                 if (f.CurrentMove() == null) continue;
                 (int from, int until, float x, float up) c = kH03Charge.TryGetValue(f.move, out var k) ? k : default;
                 if (f.weapon == 1 && f.move == NSpecial) c = (4, 17, 60, 104);   // at the muzzle
+                if (f.weapon == 0 && f.move == FinalSmash) c = (12, 34, -48, 50);
+                if (f.weapon == 1 && f.move == FinalSmash && f.moveFrame >= 33 && f.moveFrame < 62)
+                {   // the storm grows on the raised barrel (33 to 58), then comes down in front of it, where the shot starts
+                    float grow = Minf(1.0f, (f.moveFrame - 32) / 26.0f), down = Clampf((f.moveFrame - 57) / 5.0f, 0.0f, 1.0f);
+                    float s = 0.12f + 0.88f * MathF.Sqrt(grow);
+                    Vec2 up = H02At(9, 168 + 88 * s, f.facing), front = H02At(180, 94, f.facing), corner = H02At(130, 230, f.facing);
+                    Vec2 at = up * ((1 - down) * (1 - down)) + corner * (2 * down * (1 - down)) + front * (down * down);
+                    FxArt.Draw("pfx_h03_sun", t, V(f.pos + at), kH02Px * s, 0.0f, f.facing < 0);
+                    if (down <= 0.0f) c = (33, 58, 9, 168 + 88 * s);
+                }
                 if (c.until > 0 && f.moveFrame >= c.from && f.moveFrame < c.until)
                     FxArt.Draw("pfx_h03_charge", t, V(f.pos + H02At(c.x, c.up, f.facing)), kH02Px * (1.0f + 0.3f * Minf(1.0f, f.charge / 50.0f)), 0.0f, f.facing < 0);
             }

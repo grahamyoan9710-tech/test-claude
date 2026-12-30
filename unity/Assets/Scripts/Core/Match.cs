@@ -116,6 +116,7 @@ namespace ClashHorizon.Core
         public List<int> hitList = new List<int>();
         // Behaviours (see ProjectileDef)
         public int rehit = 0;
+        public bool carries = false;
         public List<(int id, int frame)> lastHit = new List<(int id, int frame)>();  // fighter id -> frame (rehit)
         public float pull = 0.0f, pullRadius = 0.0f;
         public bool boomerang = false, returning = false;
