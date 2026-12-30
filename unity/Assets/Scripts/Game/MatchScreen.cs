@@ -189,6 +189,7 @@ namespace ClashHorizon.Game
                     if (m.frame > 260 && m.frame % 150 == 0) (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
                     inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
                 }
+                else if (skillShow == 'm') ShowMoves(f, m.fighters[1]);
                 else if (m.frame > 260 && m.frame % 150 == 0 && f.grounded && f.state != FState.Attack)
                 {
                     (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
@@ -197,6 +198,39 @@ namespace ClashHorizon.Game
                 }
                 if (f.CurrentMove()?.counterStart >= 0 && f.moveFrame == 6) inputs[m.fighters[1].port].attack = true;  // a counter needs a blow
             }
+        }
+
+        // --skill m: the awakened combo (ids FTilt, UTilt, DTilt), neutral air, awakened air cut (FAir), ledge attack, get-up
+        // attack, each landing on the foe: one show every 150 frames from 300, the combo first at 750.
+        void ShowMoves(Fighter f, Fighter v)
+        {
+            if (m.frame < 300) return;
+            int k = m.frame / 150 % 5, t = m.frame % 150, edge = 0;
+            ref var i = ref inputs[f.port];
+            if (t == 0)
+            {
+                foreach (var g in m.fighters)
+                {
+                    (g.vel, g.kbVel, g.grounded, g.percent) = (new Vec2(), new Vec2(), true, 30.0f);
+                    m.SetState(g, FState.Idle);
+                }
+                while (!m.LedgeValid(edge)) edge += 2;
+                Vec2 L = m.LedgePoint(edge);
+                float[] gaps = { 150, 85, 130, 75, 70 };
+                float x = k == 3 ? L.x + f.Width() * 0.7f : -100.0f;
+                (f.pos, f.facing, v.pos, v.facing) = (new Vec2(x, L.y), 1, new Vec2(x + gaps[k], L.y), -1);
+                f.form = -1;
+                if (k == 0 || k == 2) m.StartForm(f, f.def.willForm);
+                if (k == 3)
+                {
+                    (f.pos, f.grounded, f.groundPlat, f.ledgeCooldown) = (new Vec2(L.x - 30.0f, L.y + f.Height() * 0.7f), false, -1, 0);
+                    m.SetState(f, FState.Air);
+                }
+                if (k == 4) m.SetState(f, FState.Knockdown);
+            }
+            bool air = k == 1 || k == 2;
+            if (air) i.jump = t == 40;
+            i.attack = k == 0 ? t >= 40 && t < 90 && t % 6 == 0 : t == (k == 1 ? 58 : k == 2 ? 62 : 40);
         }
 
         // The results screen's stats (app.hpp): orbs each fighter broke, its biggest blow in %, the fight's length from « GO ».

@@ -472,7 +472,14 @@ namespace ClashHorizon.Game
                 var md = f.CurrentMove();
                 var now = (md != null ? (int)f.move : -1, md != null ? f.moveFrame : -1);
                 string cf = md?.castFx;
-                if (cf != null && f.moveFrame == md.castFxFrame && now != castSeen[i] && cf.StartsWith("pfx_", StringComparison.Ordinal) &&
+                int cfFrame = md?.castFxFrame ?? -1;
+                // Hakuen's katana ledge and get-up attacks are shared moves, so Roster hangs no effect on them: their trail starts here.
+                if (md != null && cf == null && f.def.id == "h01" && f.weapon == 0 && (f.move == MoveId.LedgeAttack || f.move == MoveId.GetupAttack))
+                {
+                    cf = f.move == MoveId.LedgeAttack ? "pfx_h01_a_ledgeattack" : "pfx_h01_a_getupattack";
+                    cfFrame = md.hitboxes[0].start;
+                }
+                if (cf != null && f.moveFrame == cfFrame && now != castSeen[i] && cf.StartsWith("pfx_", StringComparison.Ordinal) &&
                     FxArt.InfoOf(cf) != null)
                 {
                     var at = f.pos + new Vec2(md.castFxAt.x * f.facing, md.castFxAt.y);

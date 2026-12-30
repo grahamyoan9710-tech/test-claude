@@ -138,8 +138,15 @@ namespace ClashHorizon.Core
         public float Height() => def.height;
         public Vec2 Center() => new Vec2(pos.x, pos.y - def.height * 0.5f);
 
+        // The part of the body that can be hit, as drawn: it rises, crouches and lies down with the picture.
         public Rect Hurtbox()
         {
+            Rect[] drawn = def.body?[(weapon + 1) * BodyBoxes.kKeys + BodyBoxes.Key(this)];
+            if (drawn != null)
+            {
+                Rect d = drawn[Math.Clamp(state == FState.Attack ? moveFrame : stateFrame, 0, drawn.Length - 1)];
+                return new Rect(pos.x + (facing > 0 ? d.x : -d.x - d.w), pos.y + d.y, d.w, d.h);
+            }
             float h = def.height;
             if (state == FState.Crouch) h *= 0.7f;
             if (state == FState.Knockdown) h *= 0.4f;

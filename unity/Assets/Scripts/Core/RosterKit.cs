@@ -12,7 +12,7 @@ namespace ClashHorizon.Core
             for (int i = 0; i < m.hitboxes.Count; i++)
             {
                 var h = m.hitboxes[i];
-                h.offset = h.offset * S; h.radius *= S; h.damage *= P;
+                h.offset = h.offset * S; h.span = h.span * S; h.radius *= S; h.damage *= P;
                 m.hitboxes[i] = h;
             }
             m.projectile.spawnOffset = m.projectile.spawnOffset * S;

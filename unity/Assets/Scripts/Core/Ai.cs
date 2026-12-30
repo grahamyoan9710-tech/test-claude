@@ -60,7 +60,7 @@ namespace ClashHorizon.Core
             {
                 if (!h.swing)
                 {
-                    r = Maxf(r, MathF.Abs(h.offset.x) + h.radius);
+                    r = Maxf(r, Maxf(MathF.Abs(h.offset.x), MathF.Abs(h.offset.x + h.span.x)) + h.radius);
                     continue;
                 }
                 for (int k = 0; k <= 8; ++k)

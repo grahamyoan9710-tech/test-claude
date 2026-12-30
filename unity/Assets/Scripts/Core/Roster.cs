@@ -12,8 +12,9 @@ namespace ClashHorizon.Core
     public static partial class Roster
     {
         public static bool rawHitboxes = false;
-        static List<CharacterDef> all;
-        public static IReadOnlyList<CharacterDef> All() => all ??= Build();
+        static List<CharacterDef> all, old;
+        // The old game keeps its own hitboxes: its dumps are compared line by line (ParityTests).
+        public static IReadOnlyList<CharacterDef> All() => Match.oldGame ? old ??= Build() : all ??= Build();
 
         sealed class Builder  // `Fighter` in C++
         {
@@ -404,8 +405,8 @@ namespace ClashHorizon.Core
             var fits = new (int slot, int move, int startAt, float a0, float a1, float tip)[]
             {
                 (0, Jab, 0, 120, -45, 0.95f), (0, Jab2, 0, -45, 50, 0.85f), (0, Jab3, 0, 115, -30, 0.9f),
-                (0, NAir, 0, 40, 25, 0.6f), (0, FTilt, 0, -30, -46, 0.8f), (0, UTilt, 0, 112, 130, 0.95f),
-                (0, DTilt, 0, -8, -20, 0.72f), (0, FAir, 0, -95, -112, 0.6f),
+                (0, NAir, 0, 39, 26, 1.13f), (0, NAir, 2, 26, 3, 1.06f), (0, FTilt, 0, -2, -28, 1.16f), (0, UTilt, 0, 21, 104, 0.99f),
+                (0, DTilt, 0, -25, -23, 1.31f), (0, FAir, 0, -19, -81, 0.72f),
                 (1, Jab, 0, -60, 45, 1.0f), (1, Jab2, 0, 15, -5, 0.8f), (1, Jab3, 0, -100, -37, 0.95f),
                 (1, NAir, 0, -95, -108, 0.62f), (1, FTilt, 0, 45, 60, 0.95f), (1, UTilt, 0, 12, 2, 0.68f),
                 (1, DTilt, 0, -14, -28, 0.78f), (1, FAir, 0, -90, -115, 0.62f)
@@ -467,7 +468,7 @@ namespace ClashHorizon.Core
             return c;
         }
 
-        static MoveDef MoveOf(CharacterDef c, int slot, int move)
+        internal static MoveDef MoveOf(CharacterDef c, int slot, int move)
         {
             if (slot < 0) return move >= 0 && move < MOVE_COUNT ? c.moves[move] : null;
             if (slot >= c.weapons.Length) return null;
@@ -519,6 +520,9 @@ namespace ClashHorizon.Core
             var v = new List<CharacterDef> { MakeH01(), MakeH02(), Make03(), Make07(), Make08() };  // the real roster takes the old one's places
             if (!rawHitboxes) ApplyHitFit(v);
             ApplyTempo(v);
+            if (Match.oldGame) return v;
+            DrawnHits.Apply(v);
+            foreach (CharacterDef c in v) c.body = BodyBoxes.Of(c.id);
             return v;
         }
     }
