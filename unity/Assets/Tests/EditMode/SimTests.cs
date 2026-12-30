@@ -854,6 +854,7 @@ namespace ClashHorizon.Tests
                 {
                     if (slot >= 0 && !r[c].weapons[slot].kit) continue;
                     if (slot < 0 && !r[c].weapons[0].kit && !r[c].weapons[1].kit) continue;
+                    bool Own(int id) => r[c].weapons[slot].tilts && r[c].weapons[slot].moves.Exists(x => x.first == id);
                     var cfg = Duel(0, c, c == 0 ? 1 : 0, false, false);
                     cfg.items = false;
                     var m = new Match(cfg);
@@ -883,15 +884,15 @@ namespace ClashHorizon.Tests
                     Assert.IsTrue(seen == 3 && hits >= 3, $"{r[c].name} weapon {slot}: the M1 chains its 3 hits ({seen} moves, {hits} hits)");
                     for (int i = 0; i < 120 && f.state != FState.Idle; ++i) p.Idle(1);
                     p.Run(1, Key(1, 0, true));  // a flick forward + attack
-                    Assert.IsTrue(f.state == FState.Attack && f.move == Jab3, $"{r[c].name} weapon {slot}: the flick is the heavy attack, the finisher (move {f.move})");
+                    Assert.IsTrue(f.state == FState.Attack && f.move == (Own(FSmash) ? FSmash : Jab3), $"{r[c].name} weapon {slot}: the flick is the heavy attack, the finisher or the kit's own smash (move {f.move})");
                     f.pos = new Vec2(-60, -200);
                     f.grounded = false;
                     m.SetState(f, FState.Air);
                     p.Idle(1);  // the attack button let go
                     p.Run(1, Key(0, -1, true));  // up + attack in the air
-                    Assert.IsTrue(f.state == FState.Attack && f.move == NAir, $"{r[c].name} weapon {slot}: every aerial is the air M1 (move {f.move})");
+                    Assert.IsTrue(f.state == FState.Attack && f.move == (Own(UAir) ? UAir : NAir), $"{r[c].name} weapon {slot}: every aerial is the air M1 or the kit's own (move {f.move})");
                     foreach (int id in new[] { NSpecial, SSpecial, USpecial, DSpecial })
-                        Assert.IsTrue(f.MoveDef(id).Exists() && f.MoveDef(id).name != r[c].moves[id].name, $"{r[c].name} weapon {slot}: skill {id} is its own");
+                        Assert.IsTrue(f.MoveDef(id).Exists() && (f.MoveDef(id).name != r[c].moves[id].name || (r[c].name == "Shiden" && slot == 0)), $"{r[c].name} weapon {slot}: skill {id} is its own");  // his fists keep their skills in the gauntlets
                 }
         }
 
@@ -1219,12 +1220,14 @@ namespace ClashHorizon.Tests
             var wins = new int[n]; var games = new int[n];
             var koAt = new List<float>[n];  // per fighter: the victim's percent at each of its KOs
             for (int c = 0; c < n; ++c) koAt[c] = new List<float>();
-            int timeouts = 0, earlyUlt = 0, duels01 = 0, wins01 = 0;
+            int timeouts = 0, earlyUlt = 0;
+            const int kIn = 3;  // the first fighters of the roster are the ones the game ships
+            var pair = new int[kIn, kIn];  // how many duels each won against each
             for (int a = 0; a < n; ++a)
                 for (int b = 0; b < n; ++b)
                 {
                     if (a == b) continue;
-                    bool shipped = a + b == 1;  // the two fighters the game ships: five times the duels
+                    bool shipped = a < kIn && b < kIn;  // five times the duels
                     for (uint seed = 0; seed < (shipped ? 200 : 40); ++seed)  // 3 duels on one stage were noise (a fighter at 33 or 67 %)
                     {
                         var cfg = Duel((int)(seed % (uint)Stage.List().Count), a, b, true, true);
@@ -1251,7 +1254,7 @@ namespace ClashHorizon.Tests
                         }
                         if (!m.finished) ++timeouts;
                         int won = !m.finished ? -1 : m.winner == 0 ? a : m.winner == 1 ? b : -1;
-                        if (shipped) { ++duels01; wins01 += won == 1 ? 1 : 0; }
+                        if (shipped && won >= 0) ++pair[won, a + b - won];
                         if (seed >= 40) continue;
                         games[a]++; games[b]++;
                         if (won >= 0) wins[won]++;
@@ -1264,8 +1267,8 @@ namespace ClashHorizon.Tests
                 rate[c] = 100.0f * wins[c] / Math.Max(1, games[c]);
                 lines.Add($"  {Name6(roster[c].name)} win rate {Pct(rate[c], 3)}%");
             }
-            float rate01 = 100.0f * wins01 / Math.Max(1, duels01);
-            lines.Add($"  {roster[1].name} beats {roster[0].name} in {Pct(rate01, 3)}% of {duels01} duels");
+            for (int b = 1; b < kIn; ++b)
+                for (int a = 0; a < b; ++a) lines.Add($"  {roster[b].name} beats {roster[a].name} in {Pct(pair[b, a] / 4.0f, 3)}% of 400 duels");
             int early = 0, all = 0;
             for (int c = 0; c < n; ++c)
             {
@@ -1281,8 +1284,10 @@ namespace ClashHorizon.Tests
             lines.Add($"  {all} KOs, {Pct((float)(100.0f * early / Math.Max(1, all)), 0)}% of them under 70% ({earlyUlt} of those by an ultimate)");
             foreach (var l in lines) TestContext.WriteLine(l);
             // N° 08, not in the game yet, really wins 71 to 73% over 1200 duels (29/12): 75 for the fighters not shipped.
-            for (int c = 0; c < n; ++c) Assert.IsTrue(rate[c] >= 25.0f && rate[c] <= (c <= 1 ? 70.0f : 75.0f), $"{roster[c].name} wins {rate[c]:F0}% of its duels");
-            Assert.IsTrue(rate01 >= 35.0f && rate01 <= 65.0f, $"{roster[1].name} wins {rate01:F0}% against {roster[0].name}");
+            for (int c = 0; c < n; ++c) Assert.IsTrue(rate[c] >= 25.0f && rate[c] <= (c < kIn ? 70.0f : 75.0f), $"{roster[c].name} wins {rate[c]:F0}% of its duels");
+            for (int b = 1; b < kIn; ++b)
+                for (int a = 0; a < b; ++a)
+                    Assert.IsTrue(pair[b, a] >= 140 && pair[b, a] <= 260, $"{roster[b].name} wins {pair[b, a] / 4.0f:F0}% against {roster[a].name}");
             Assert.IsTrue(timeouts <= 8, $"{timeouts} duels timed out");
         }
 
@@ -1557,6 +1562,90 @@ namespace ClashHorizon.Tests
                 m.StartMove(m.fighters[1], Jab);
                 for (int i = 0; i < 40; ++i) m.Step(@in);
                 Assert.IsTrue(m.fighters[1].percent > 0.0f && m.fighters[0].percent == 0.0f, "she turns the blow against its author");
+            }
+        }
+
+        [Test]
+        public void TestShiden()
+        {
+            int sh = CharIndex("Shiden");
+            Assert.AreEqual("Shiden", Roster.All()[sh].name, "Shiden is in the roster");
+            var @in = new InputState[4];
+            Match Fresh(float gap, int slot)
+            {
+                var cfg = Duel(0, sh, CharIndex("N° 08"), false, false);
+                cfg.items = cfg.weapons = false;
+                var m = new Match(cfg);
+                SkipCountdown(m);
+                (m.fighters[0].pos, m.fighters[0].facing) = (new Vec2(0, 0), 1);
+                (m.fighters[1].pos, m.fighters[1].facing) = (new Vec2(gap, 0), -1);
+                if (slot >= 0) m.EquipWeapon(m.fighters[0], slot);
+                for (int i = 0; i < 20; ++i) m.Step(@in);
+                return m;
+            }
+            // Plays a move to its end: how many blows, bolts from the stake, overloads and explosions.
+            (int hits, int bolts, int over, int booms) Play(Match m, int id, int frames = 60)
+            {
+                int hits = 0, bolts = 0, over = 0, booms = 0;
+                m.fighters[0].moveCooldown[id] = 0;
+                m.StartMove(m.fighters[0], id);
+                for (int i = 0; i < frames; ++i)
+                {
+                    m.Step(@in);
+                    foreach (var e in m.events)
+                    {
+                        if (e.type == EvType.Hit && e.b == 1) ++hits;
+                        if (e.type == EvType.StakeBolt) ++bolts;
+                        if (e.type == EvType.Overload) ++over;
+                        if (e.type == EvType.Explosion) ++booms;
+                    }
+                }
+                return (hits, bolts, over, booms);
+            }
+            foreach (var (slot, id, gap) in new[]
+            {
+                (-1, Jab, 60.0f), (-1, Jab2, 60.0f), (-1, Jab3, 50.0f), (-1, FTilt, 70.0f), (-1, UTilt, 50.0f), (-1, DTilt, 60.0f), (-1, FSmash, 75.0f), (-1, DSmash, 45.0f),
+                (-1, NSpecial, 55.0f), (-1, SSpecial, 140.0f), (-1, USpecial, 40.0f), (-1, DSpecial, 60.0f), (0, Jab, 65.0f), (0, Jab3, 50.0f), (0, FSmash, 80.0f), (0, SSpecial, 140.0f),
+                (1, Jab, 75.0f), (1, Jab3, 75.0f), (1, DTilt, 200.0f), (1, NSpecial, 220.0f), (1, SSpecial, 150.0f), (1, DSpecial, 45.0f)
+            })
+                Assert.IsTrue(Play(Fresh(gap, slot), id, 90).hits >= 1, $"weapon {slot}, move {id} lands at {gap}");
+            {  // the stake: it stays, calls a bolt on each blow near it, and only the cannon's shot blows it up
+                var m = Fresh(55, -1);
+                var v = m.fighters[1];
+                Play(m, NSpecial);
+                Assert.IsTrue(m.projectiles.Count == 1 && m.projectiles[0].stake, "the stake stands");
+                v.pos = new Vec2(60, 0); v.vel = v.kbVel = new Vec2(0, 0);
+                int before = m.fighters[0].surge;
+                Assert.AreEqual(1, Play(m, Jab, 20).bolts, "a blow by the stake calls one bolt");
+                Assert.IsTrue(m.fighters[0].surge > before + 11, "and fills the gauge faster");
+                m.fighters[0].pos = new Vec2(-250, 0); m.fighters[0].facing = 1;
+                v.pos = new Vec2(100, 0); v.vel = v.kbVel = new Vec2(0, 0);
+                m.EquipWeapon(m.fighters[0], 1);
+                for (int i = 0; i < 40; ++i) m.Step(@in);
+                (m.fighters[0].pos, m.fighters[0].facing, v.pos) = (new Vec2(-250, 0), 1, new Vec2(100, 0));
+                float hurt = v.percent;
+                var r = Play(m, NSpecial, 70);
+                Assert.IsTrue(r.booms == 1 && m.projectiles.Count == 0 && v.percent > hurt + 8.0f, $"the cannon's shot blows it up ({r.booms}, {v.percent - hurt:F1}%)");
+            }
+            {  // two stakes: the second takes the place of the first; left alone, it goes without a sound
+                var m = Fresh(400, -1);
+                Play(m, NSpecial); m.fighters[0].pos = new Vec2(-200, 0); Play(m, NSpecial);
+                Assert.AreEqual(1, m.projectiles.Count, "one stake at a time");
+                Assert.IsTrue(Play(m, Jab, 500).booms == 0 && m.projectiles.Count == 0, "it fades");
+            }
+            {  // the Overload: a full gauge goes off in a heavy blow, never in a light one
+                float Heavy(int gauge)
+                {
+                    var m = Fresh(75, -1);
+                    m.fighters[0].surge = gauge;
+                    Assert.AreEqual(gauge >= kSurgeMax ? 1 : 0, Play(m, FSmash).over, "the gauge goes off when it is full");
+                    if (gauge >= kSurgeMax) Assert.AreEqual(0, m.fighters[0].surge, "and is empty again");
+                    return m.fighters[1].percent;
+                }
+                Assert.IsTrue(Heavy(kSurgeMax) > Heavy(0) + 3.0f, "it hurts more");
+                var l = Fresh(60, -1);
+                l.fighters[0].surge = kSurgeMax;
+                Assert.IsTrue(Play(l, Jab).over == 0 && l.fighters[0].surge == kSurgeMax, "a jab keeps it");
             }
         }
     }

@@ -92,6 +92,8 @@ namespace ClashHorizon.Core
         public float lastKnockback = 0.0f;
         public int marks = 0;      // spirit marks it carries (HitboxDef.marks)
         public int markTimer = 0;  // frames before they fade
+        public int surge = 0;      // the Overload gauge, 0 to Match.kSurgeMax (CharacterDef.surges)
+        public int boltRest = 0;   // frames before its stake can call another bolt
 
         // Ledges / grabs / platforms
         public int ledge = -1;

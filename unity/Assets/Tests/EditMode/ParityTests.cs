@@ -152,12 +152,12 @@ namespace ClashHorizon.Tests
             Parity.Compare("stages", d.lines, l => l.StartsWith("s0 ") || l.StartsWith("s0/"));
         }
 
-        // Fuyuri (c1) stands where the old game had its N° 02: every other fighter must still match it.
+        // Fuyuri (c1) and Shiden (c2) stand where the old game had its N° 02 and N° 03: every other fighter must still match it.
         [Test]
         public void Roster_MatchesCpp()
         {
-            static bool Hers(string l) => l.StartsWith("c1 ", StringComparison.Ordinal) || l.StartsWith("c1/", StringComparison.Ordinal);
-            Parity.Compare("roster", RosterDump().lines.FindAll(l => !Hers(l)), Hers);
+            static bool Theirs(string l) => l.Length > 2 && l[0] == 'c' && l[1] is '1' or '2' && l[2] is ' ' or '/';
+            Parity.Compare("roster", RosterDump().lines.FindAll(l => !Theirs(l)), Theirs);
         }
 
         static Dump RosterDump()
@@ -198,8 +198,8 @@ namespace ClashHorizon.Tests
             return d;
         }
 
-        static readonly string[] Traces =
-            { "jab_hit", "smash_ko", "ult_capture", "hakuen_rift", "moving_platform" };
+        static readonly string[] Traces =  // (smash_ko, the old N° 03's, left with him)
+            { "jab_hit", "ult_capture", "hakuen_rift", "moving_platform" };
 
         [TestCaseSource(nameof(Traces)), OldGame]
         public void Trace_MatchesCpp(string name) => Parity.Compare(name, Trace(name));
@@ -268,7 +268,6 @@ namespace ClashHorizon.Tests
             switch (name)
             {
                 case "jab_hit": break;
-                case "smash_ko": c0 = 2; break;
                 case "ult_capture": c0 = 3; break;
                 case "hakuen_rift": c0 = Sim.CharIndex("Hakuen"); c1 = Sim.CharIndex("N° 07"); weapons = false; break;
                 case "moving_platform": stage = 4; c1 = 1; break;
@@ -291,14 +290,6 @@ namespace ClashHorizon.Tests
                     p.Idle(20);
                     p.Run(1, new InputState { attack = true });
                     p.Idle(20);
-                    break;
-                case "smash_ko":  // testSmashKills
-                    f.pos = new Vec2(200, 0); f.facing = 1;
-                    v.pos = new Vec2(270, 0);
-                    v.percent = 150.0f;
-                    p.Idle(10);
-                    p.Run(1, new InputState { cstick = new Vec2(1, 0) });
-                    p.Idle(300);
                     break;
                 case "ult_capture":  // testAllUltimates, c = 3, slot 0, first pass
                     f.pos = new Vec2(-120, 0); f.facing = 1;

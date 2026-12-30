@@ -349,7 +349,7 @@ namespace ClashHorizon.Game
             for (int i = 0; i < m.projectiles.Count; ++i)
             {
                 var p = m.projectiles[i];
-                if (p.fuse > 0) continue;  // a seal on the floor, behind the fighters: Fx.H02Marks
+                if (p.fuse > 0 || p.stake) continue;  // a seal or a stake on the floor, behind the fighters: Fx.H02Marks, H03Lasting
                 var c = new Vector2(p.pos.x, p.pos.y);
                 Vec2 v = p.vel.Len2() > 0.01f ? p.vel.Norm() : new Vec2(1.0f, 0.0f);
                 var d = new Vector2(v.x, v.y);

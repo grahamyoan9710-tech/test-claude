@@ -62,6 +62,8 @@ namespace ClashHorizon.Core
         public int armDelay;
         public bool ignoreGround, column;
         public Vec2 jitter;
+        public bool stake;     // Shiden's lightning stake: stands on the floor, and each blow of its owner near it calls a bolt
+        public bool detonates; // blows up its owner's stake on the way
         public int fuse;  // a trap: the first foe on it lights it; it pulls from then on and explodes this many frames later
 
         public static readonly ProjectileDef Default = new ProjectileDef
@@ -143,6 +145,7 @@ namespace ClashHorizon.Core
         public float teleportDist = 0.0f;
         public bool teleportForward = false;
         public bool turnAfterTeleport = false;
+        public int refaceFrame = -1;  // he turns to the nearest foe again on this frame (a dodge that goes past it)
         public int cooldown = 0;
         public int charges = 0;
         public int channelEnd = -1;
@@ -212,7 +215,7 @@ namespace ClashHorizon.Core
         };
     }
 
-    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, H02, Count }
+    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, H02, H03, Count }
 
     public enum WeaponVisual : byte { None, Held, Floating, Count }
 
@@ -285,6 +288,7 @@ namespace ClashHorizon.Core
         public List<FormDef> forms = new List<FormDef>();
         public bool armed = true;
         public int willForm = -1;
+        public bool surges = false;  // blows fill the Overload gauge; full, the next heavy one discharges it (Match.Surge)
 
         static MoveDef[] NewMoves()
         {

@@ -101,6 +101,7 @@ namespace ClashHorizon.Game
             Core.Hero.P07 => (new Color32(255, 46, 99, 255), new Color32(163, 22, 62, 255)),
             Core.Hero.P08 => (new Color32(244, 210, 122, 255), new Color32(184, 145, 58, 255)),
             Core.Hero.H02 => (new Color32(74, 186, 116, 255), new Color32(24, 104, 74, 255)),
+            Core.Hero.H03 => (new Color32(150, 78, 232, 255), new Color32(82, 34, 150, 255)),
             _ => (new Color32(229, 64, 79, 255), new Color32(158, 31, 49, 255)),
         };
 
