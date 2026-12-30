@@ -1693,6 +1693,29 @@ namespace ClashHorizon.Tests
                 Assert.AreEqual(1, m.projectiles.Count, "one stake at a time");
                 Assert.IsTrue(Play(m, Jab, 500).booms == 0 && m.projectiles.Count == 0, "it fades");
             }
+            {  // three sets, three ultimates; each lands all its blows, and leaves him on his feet
+                var names = new HashSet<string>();
+                foreach (int slot in new[] { -1, 0, 1 })
+                {
+                    var m = Fresh(200, slot);
+                    Fighter f = m.fighters[0], v = m.fighters[1];
+                    names.Add(f.MoveDef(FinalSmash).name);
+                    float top = 0.0f, far = v.pos.x;
+                    int hits = 0;
+                    m.StartFinalSmash(f);
+                    for (int i = 0; i < 220; ++i)
+                    {
+                        m.Step(@in);
+                        if (f.move == FinalSmash && f.state == FState.Attack) { top = Minf(top, v.pos.y); far = Maxf(far, v.pos.x); }
+                        foreach (var e in m.events) if (e.type == EvType.Hit && e.b == 1) ++hits;
+                    }
+                    Assert.IsTrue(hits >= 6 && v.percent > 35.0f, $"weapon {slot}: the ultimate lands ({hits} blows, {v.percent:F0}%)");
+                    Assert.IsTrue(f.grounded, $"weapon {slot}: he is back on a floor ({f.pos.y})");
+                    if (slot == 0) Assert.Less(top, -150.0f, "the gauntlets carry the foe to the sky");
+                    if (slot == 1) Assert.Greater(far, 330.0f, "the cannon's storm takes the foe along");
+                }
+                Assert.AreEqual(3, names.Count, "one ultimate for each set");
+            }
             {  // the Overload: a full gauge goes off in a heavy blow, never in a light one
                 float Heavy(int gauge)
                 {

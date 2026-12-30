@@ -114,10 +114,10 @@ namespace ClashHorizon.Core
             HitFx e = k.e;
             var v = new List<HitboxDef> { Cap(Hb(34, 44, 40, -8, 60, 8, 0, 0, 0, Limb.None, 0, e)) };
             Multi(v, 47, 4, 5, 40, -50, 60, 3.0f, Limb.None, e, 1, 0);
-            v.Add(Lau(Hb(79, 86, 20, -10, 105, 24, 62, 94, 108, Limb.None, 9, e)));
+            v.Add(Lau(Hb(79, 86, 20, -10, 105, 24, 36, 94, 108, Limb.None, 9, e)));
             for (int i = 0; i < 3; ++i)
                 foreach (int side in new[] { 1, -1 })
-                    v.Add(Lau(Hb(83 + 4 * i, 90 + 4 * i, side * (150.0f + 110.0f * i), -20, 64, 20, 66, 90, 104, Limb.None, 9, e)));
+                    v.Add(Lau(Hb(83 + 4 * i, 90 + 4 * i, side * (150.0f + 110.0f * i), -20, 64, 20, 50, 90, 104, Limb.None, 9, e)));
             MoveDef u = Cine("MARTEAU-FOUDRE", 124, v, PoseHint.Uppercut, UltFx.Cinematic);
             u.vel = new List<VelEvent>
             {
@@ -140,7 +140,7 @@ namespace ClashHorizon.Core
             u.projectile.rehit = 7; u.projectile.carries = true; u.projectile.hit.angle = 10;
             u.projectile.pull = 2.4f; u.projectile.pullRadius = 170;
             u.projectile.explodeRadius = 150;
-            u.projectile.explode = Imp(Hb(0, 0, 0, 0, 150, 24, 48, 94, 108, Limb.None, 0, e));
+            u.projectile.explode = Imp(Hb(0, 0, 0, 0, 150, 24, 38, 94, 108, Limb.None, 0, e));
             u.vel = new List<VelEvent> { Ve(1, VelMode.Set, 0, 0), Ve(62, VelMode.Set, -7, 0), Ve(74, VelMode.Set, 0, 0) };
             UltimateOf(k, 1, u);
         }

@@ -358,7 +358,7 @@ namespace ClashHorizon.Game
                 bool own = p.owner >= 0 && p.owner < m.fighters.Count;
                 if ((p.column || Faced(p)) && own) d.x = m.fighters[p.owner].pos.x > p.pos.x ? -1.0f : 1.0f;  // a bolt comes from its caster's side
                 float r = p.radius;
-                float k = MathF.Min(1.0f, p.life / 8.0f) * MathF.Min(1.0f, (p.age + 1) / 3.0f);
+                float k = (p.carries ? 1.0f : MathF.Min(1.0f, p.life / 8.0f)) * MathF.Min(1.0f, (p.age + 1) / 3.0f);
                 uint seed = unchecked((uint)i * 7919u + (uint)(p.owner + 1) * 104729u);
                 if (ChosenFx(p.fx))  // its own warning: it fades in until it strikes
                 {
