@@ -61,7 +61,8 @@ namespace ClashHorizon.Core
             ("h01", 0, SSpecial, -1, 0, -12, 50, -182, 50, 24),  // batch 3: he is past the foe, the cut lies along his path
             ("h01", 0, USpecial, 0, 0, 32, 112, 10, 179, 11), ("h01", 0, USpecial, 1, 0, 53, 90, 112, 92, 11),
             ("h01", 0, USpecial, 2, 0, -42, 90, -104, 90, 11), ("h01", 0, USpecial, 3, 0, 53, 90, 112, 92, 11),
-            ("h01", 0, USpecial, 4, 0, 6, 131, 8, 196, 12),
+            ("h01", 0, USpecial, 4, 0, 6, 131, 8, 196, 12), ("h01", 0, USpecial, 4, 0, 66, 0, 94, 70, 12),  // and its crescent
+            ("h01", 0, USpecial, -1, 0, -56, 12, 56, 12, 12),  // the whirls drawn at his feet
             ("h01", 0, USpecial, -1, 0, 2, 35, 2, 100, 26),
             ("h01", 0, DSpecial, -1, 0, 15, 55, 140, 55, 22),  // the riposte's trail
             ("h01", 0, LedgeAttack, -1, 0, 23, 63, 107, 56, 12), ("h01", 0, LedgeAttack, -1, 0, 88, 106, 104, 70, 12),
