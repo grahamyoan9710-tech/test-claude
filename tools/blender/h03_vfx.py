@@ -5,7 +5,8 @@
 # g1, g2, g3: the same three hits with the power gauntlets: heavier, gold edges, and the shock leaves in broken arcs.
 # The skills: stake_in, stake (loop), stake_out, boom (the stake set off by the cannon), bolt (from the sky onto the foe),
 # aura (loop, the full gauge), over (its discharge), geyser (down skill), quake (up skill), storm (loop, the punches of the
-# ultimate), wrap (fists struck together), beam (its cannon shot), shot and dart (loops, charged and plain), muzzle, charge (loop).
+# ultimate), tower, meteor (loop), cataclysm (the gauntlets' ultimate: the climb, the dive, the floor that blows up), sun (loop)
+# and nova (the cannon's ultimate: the storm it fires, its end), wrap (fists struck together), beam (its cannon shot), shot and dart (loops, charged and plain), muzzle, charge (loop).
 # Usage: python3 h03_vfx.py <any of these, a trail of WAYS, or hit1 .. trail3> <out_sheet.png>   (bpy module)
 # Writes the sheet and its .line, 30 fps, frame 0 = the contact. Origin: the hit point, knockback toward +x (trails: between
 # his feet, frame 0 = the drawing before the one that hits).
@@ -61,7 +62,8 @@ if VAR.startswith('t_'): WAYS[VAR] = fists(VAR); TRAIL = True
 SKILLS = dict(stake_in=(10, 520, 520, 0, -1.2), stake=(8, 300, 300, 0, -.5), stake_out=(8, 360, 360, 0, -.5), boom=(14, 900, 900, 0, -1.6),
               bolt=(9, 640, 640, 0, -.9), aura=(12, 360, 360, 0, -.6), over=(12, 860, 860, 0, 0), geyser=(12, 760, 760, 0, -1.6),
               quake=(11, 860, 600, 0, -1.1), storm=(12, 520, 460, -.75, -.65), wrap=(16, 760, 760, 0, -1.0), beam=(16, 1300, 420, -3.6, 0),
-              shot=(8, 420, 420, .5, 0), dart=(6, 260, 260, .3, 0), muzzle=(8, 420, 420, -.6, 0), charge=(10, 420, 420, 0, 0))
+              shot=(8, 420, 420, .5, 0), dart=(6, 260, 260, .3, 0), muzzle=(8, 420, 420, -.6, 0), charge=(10, 420, 420, 0, 0),
+              tower=(14, 460, 640, 0, -1.9), meteor=(6, 420, 520, -.2, -1.15), cataclysm=(20, 1320, 660, 0, -1.75), sun=(12, 380, 380, 0, 0), nova=(16, 1000, 1000, 0, 0))
 NF = dict(hit1=11, hit2=13, hit3=16, crit=18, trail1=5, trail2=5, trail3=9, **{k: len(v[1]) for k, v in WAYS.items()}, **{k: v[0] for k, v in SKILLS.items()})[VAR]
 W, H, OX, OZ = dict(hit1=(360, 340, 0, 0), hit2=(560, 380, -.35, 0), hit3=(620, 620, 0, -.20), crit=(720, 680, 0, 0),
                     trail1=(420, 300, -.3, -.55), trail2=(420, 300, -.3, -.55), trail3=(420, 360, -.3, -.70), **{k: (640, 640, -.2, -.5) for k in WAYS}, **{k: v[1:] for k, v in SKILLS.items()})[VAR]
@@ -518,6 +520,111 @@ def beam(t):
     flash((.02, 0), .62, t if t < 2 else t - 7, 9)
     sparks((.1, 0), 0, .9, 26, .20, t, random.Random(55), 1)
     if t < 10: lit((.2, 0), .8, .3)
+
+
+def tower(t):
+    """The rocket uppercut: two bolts wind round his way up, 3 units high; the foot of it dies first."""
+    top = (.62, 1.25, 1.85, 2.35, 2.65, 2.85, 2.95, 3, 3, 3, 3, 3, 3, 3)[t]; foot = max(0, t - 5) * .33
+    r = random.Random(300 + t // 2 * 3)
+    if top > foot + .1:
+        n = max(4, int((top - foot) * 7)); w = 1 - max(0, t - 6) / 9
+        for k, (ph, hw) in enumerate(((0, .034), (math.pi, .026))):
+            pts = [(.24 * math.sin(ph + z * 3.6 + t * .35) * (1 - .15 * z) + r.uniform(-.03, .03), z) for z in (foot + (top - foot) * i / n for i in range(n + 1))]
+            rimmed(pts, [hw * w * min(1, .3 + i / 3) * (1 if i < n else .2) for i in range(n + 1)], cool(t, 14, .5))
+        if t < 9: zap((r.uniform(-.04, .04), foot), UP, top - foot, .050 * w, r, cool(t, 12, .5), 12, .035, 3, .3, 1.1)
+    flash((0, .06), .60, t, 9, stretch=1.35)
+    if t <= 8: floor(0, 1.2 * eo((t + 1) / 4) * (1 - .06 * t), .030 * (1 - t / 9.5), cool(t, 9), r, n=10)
+    sparks((0, .1), UP, .45, 34, .26, t, random.Random(75))
+    if t < 9: lit((0, top * .5), .9, .28 * (1 - t / 10))
+
+
+def meteor(t):
+    """The dive: the fists lead, the lightning is torn off upward behind them."""
+    r = random.Random(320 + t); fx, fz = .37, .27
+    for i, (dx, L, hw) in enumerate(((0, 2.1, .085), (-.16, 1.65, .050), (.15, 1.7, .048), (-.34, 1.2, .026), (.30, 1.25, .026))):
+        n = 9; k = r.uniform(.85, 1.1)
+        pts = [(fx + dx * min(1, .25 + j / 3) + r.uniform(-.025, .025) * j / 3 - .05 * j / n, fz - .10 + .18 * abs(dx) + L * k * j / n) for j in range(n + 1)]
+        (banded if i == 0 else rimmed)(pts, [hw * min(1, .45 + j / 2) * (1 - j / n) ** .7 for j in range(n + 1)], 3)
+    flash((fx, fz), .28, 1, 8, t // 2, 1.2)
+    for i in range(9):
+        q = random.Random(i + 330); f = ((t + i * .67) % 6) / 6
+        needle(('lav', 'gold', 'vio')[i % 3], (fx + q.uniform(-.5, .5), .1 + 1.9 * f), UP, .34 * (1 - .5 * f), .010, .5)
+    lit((fx, fz + .3), .8, .26)
+
+
+def cataclysm(t):
+    """Both fists on the floor: it opens under them, then the eruption runs away on both sides."""
+    r = random.Random(340 + t // 2 * 3); c = t - 1
+    if t == 0: star_ink(.95, (0, .12)); floor(0, .9, .03, 3, r, n=9); return
+    flash((0, .16), 1.10, c, 11, stretch=1.3)
+    rows = [(0, 3.1, .115, 0), (-.30, 2.2, .055, 0), (.32, 2.35, .058, 0), (-.72, 1.6, .036, 1), (.74, 1.7, .038, 1)]
+    for sd in (-1, 1): rows += [(sd * 1.56, 2.3, .070, 2), (sd * 1.95, 1.2, .028, 3), (sd * 2.70, 1.9, .056, 4), (sd * 3.05, 1.0, .024, 5), (sd * 3.85, 1.5, .044, 6)]
+    for x, L, w, t0 in rows:
+        q = c - t0
+        if 0 <= q <= 8:
+            rr = random.Random(round(x * 100) + (t // 2) * 7)
+            zap((x, 0), UP - x * .045, L * (.55, 1, 1.03, 1.05, 1.05, 1.02, .97, .9, .8)[q], w * (.8, 1, .92, .75, .55, .40, .27, .17, .10)[q], rr, (3, 3, 3, 3, 2, 2, 1, 1, 1)[q], 12 if L > 1.4 else 7, .045, (5 if L > 2.5 else 3 if L > 1.4 else 1) if q < 5 else 0, .3, 1.25 if L > 1.4 else .8)
+            if t0 in (2, 4, 6): flash((x, .05), .42, q, 7, stretch=1.3)
+    if c <= 15:                                                  # the cracks: they open with the eruption and cool down slowly
+        far = min(4.1, .9 + .52 * c)
+        for sd in (-1, 1):
+            rr = random.Random(7 + sd); n = 22
+            pts = [(sd * far * k / n, .012 + (.035 if k % 2 else -.01) * rr.uniform(.4, 1.4)) for k in range(n + 1)]
+            rimmed(pts, [.036 * (1 - c / 17) * (1 - k / n) ** .35 for k in range(n)] + [0], cool(c, 16, .45), k=.8)
+    for a, sp, d in ((.30, .42, 0), (2.84, .42, 0), (1.05, .30, .12), (2.05, .32, .08)):
+        if 1 <= c <= 6: shock((0, .1), a, sp, .95 + d + .22 * c * (1 - .05 * c), .030 * (1 - c / 10), cool(c, 9, .3), r)
+    for i in range(26):                                          # pieces of the floor thrown up: ink with a violet edge
+        q = random.Random(i + 350); x0 = q.uniform(-1, 1) * 3.6; age = c - 1 - abs(x0) * 1.6
+        if not 0 <= age < 13: continue
+        z = q.uniform(.14, .27) * age - .0125 * age * age
+        if z < -.02: continue
+        g, sz = q.uniform(0, 6) + .5 * age * q.choice((-1, 1)), q.uniform(.03, .075)
+        pts = [(x0 + .03 * age * (1 if x0 > 0 else -1) + sz * m * math.cos(g + b), z + sz * m * math.sin(g + b)) for b, m in ((0, 1.2), (1.9, .8), (3.4, 1), (4.7, .7))]
+        poly('vio', [(x, 0, z) for x, z in pts], [(0, 1, 2, 3)])
+        cx, cz = sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4
+        poly('ink', [(cx + (x - cx) * .72, 0, cz + (z - cz) * .72) for x, z in pts], [(0, 1, 2, 3)])
+    sparks((0, .1), UP, .95, 60, .30, c, random.Random(85))
+    if c < 9: lit((0, .5), 1.7, .34 * (1 - c / 9))
+
+
+def swirl(R, t, heat, r, arms=5, k=1.0):
+    """The storm the cannon holds: a dark heart, arms of lightning wound round it. Never a smooth ball."""
+    turn = math.tau / arms * t / 12
+    n = 26; q = random.Random(40 + t // 2)
+    m = [R * (1 + (.09 if i % 2 else -.05) * q.uniform(.2, 1.4)) for i in range(n)]
+    poly('deep', [(m[i] * math.cos(math.tau * i / n - turn), 0, m[i] * math.sin(math.tau * i / n - turn)) for i in range(n)], [tuple(range(n))])
+    for a in range(arms):
+        q = random.Random(a * 9 + t // 2 * 5); b = math.tau * a / arms - turn; n = 11
+        pts = [((.16 + .84 * i / n) * R * math.cos(b + 2.3 * i / n) * (1 + q.uniform(-.05, .05)), (.16 + .84 * i / n) * R * math.sin(b + 2.3 * i / n) * (1 + q.uniform(-.05, .05))) for i in range(n + 1)]
+        rimmed(pts, [.050 * R / .62 * k * math.sin(math.pi * (i + .6) / (n + 1.0)) for i in range(n + 1)], heat, GOLDEN if a % 2 else RIMS)
+
+
+def sun(t):
+    r = random.Random(380 + t // 2 * 5); R = .62
+    swirl(R, t, 3, r)
+    star(7, .30 * (1 + .08 * (-1) ** (t // 2)), .42, random.Random(t // 2 + 3), 3, layers=GOLDEN)
+    for i in range(6):                                           # it throws bolts, each three pictures long
+        q = (t + i * 2) % 12
+        if q > 3: continue
+        a = math.tau * i * .382 + .6
+        zap((R * .92 * math.cos(a), R * .92 * math.sin(a)), a + .5, (.30, .42, .36, .26)[q], (.026, .030, .018, .010)[q], random.Random(i * 7 + q), (3, 3, 2, 1)[q], 6, .13, 2 if q < 2 else 0, .4, .8)
+    for i in range(10):                                          # and swallows slivers of light
+        f = ((t + i * 1.2) % 12) / 12; a = math.tau * i * .382; d = 1.08 - .5 * f
+        needle(('gold', 'lav', 'vio')[i % 3], (math.cos(a + f) * d, math.sin(a + f) * d), a + f + .5, .13 * math.sin(math.pi * min(1, f + .08)), .011, .5)
+    lit((0, 0), .95, .20)
+
+
+def nova(t):
+    r = random.Random(400 + t // 2 * 3); c = t - 2
+    if t < 2: swirl((.52, .34)[t], t * 5, 3, r); star_ink((.30, .85)[t], (0, 0)); return   # it falls in on itself first
+    flash((0, 0), 1.45, c, 12)
+    for i in range(13):
+        a = math.tau * i / 13 + .13; L = (2.0, 1.25, 1.65)[i % 3]; q = c - i % 2
+        if 0 <= q <= 7: zap((.25 * math.cos(a), .25 * math.sin(a)), a, L * (.7, 1, 1, .95, .88, .78, .65, .5)[q], .058 * (1, 1, .85, .66, .48, .34, .22, .13)[q], r, (3, 3, 3, 3, 2, 2, 1, 1)[q], 10, .07, 3 if q < 4 else 1, .4, 1.15)
+    for a, sp, d in ((.35, .50, 0), (2.3, .38, .22), (3.7, .46, -.08), (5.3, .28, .30), (1.35, .22, .42)):
+        if 1 <= c <= 8: shock((0, 0), a + .05 * c, sp * (1 - .03 * c), 1.0 + d + .17 * c * (1 - .04 * c), .036 * (1 - c / 11), cool(c, 11, .35), r)
+    sparks((0, 0), UP, 1.8, 70, .32, c, random.Random(95))
+    if c < 9: lit((0, 0), 1.8, .34 * (1 - c / 9))
 
 
 def lance(t, n, s, seed):
