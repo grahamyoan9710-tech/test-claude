@@ -21,9 +21,10 @@ RED = [(0.0, WHITE), (.22, PALE), (.36, CRIM), (.86, DEEP)]
 PATH = 1.875                                    # Ruée-iaï: 150 units, 25 % further, for a fighter of 100
 NF, W, H, OX, OZ = {'fente_eclat': (6, 1.2, 1.0, 0, 0), 'fente': (22, 3.2, 2.6, 0, 0), 'fente_declic': (7, 1.0, .9, 0, 0),
                     'ruee': (16, 3.6, 1.8, -PATH / 2, 0), 'spirale': (19, 3.4, 4.8, 0, -1.45), 'presc_lueur': (12, .9, .7, 0, 0),
-                    'presc_parade': (10, 2.2, 2.2, 0, 0), 'presc_riposte': (12, 3.4, 1.8, -.75, 0), 'crepuscule': (34, 4.6, 4.0, 0, 0)}[VAR]
+                    'presc_parade': (10, 2.2, 2.2, 0, 0), 'presc_riposte': (12, 3.8, 1.8, -.75, 0), 'crepuscule': (34, 4.6, 4.0, 0, 0)}[VAR]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, OX, OZ)
+kit.sc.camera.data.sensor_fit = 'HORIZONTAL'   # ortho_scale = w / PXU is a width: tall canvases (spirale) were drawn 1.4x too big
 rng = random.Random(7)
 rad = math.radians
 
@@ -55,6 +56,7 @@ def wink(ob, t, seq, pos=(0, 0), ang=.12, y=-.4):
 
 
 BITS = []
+FLOOR = -.51                                   # the soles, from a fighter's middle (every origin is at or above it)
 
 
 def throw(n, p, a, v, born, life, cols, size=1.0, wide=.028, fall=.008, drag=.82, back=.5, y=-.3):
@@ -73,6 +75,7 @@ def bits(t):
         run, f = (1 - drag ** age) / (1 - drag), age / life
         g = fall * (age - run) / (1 - drag)          # the same drag on the fall
         vx, vz = v[0] * drag ** age, v[1] * drag ** age - fall * run
+        if p[1] + v[1] * run - g < FLOOR: continue      # the stage hides what falls past the soles
         place(ob, pos=(p[0] + v[0] * run, p[1] + v[1] * run - g), ang=math.atan2(vz, vx), s=(.045 + 1.1 * math.hypot(vx, vz)) * size,
               sy=wide * size * (1 - f) + .003, y=y)
         ink = col == (0, 0, 0)
@@ -98,9 +101,9 @@ if VAR in ('fente_eclat', 'fente_declic'):
 
 elif VAR == 'fente':
     first = lens('first', 2.3, .10, .03, LIGHT, 3)
-    tear = lens('tear', 1.75, .20, .05, LIGHT, 4)
-    SET = [(rad(a), (x, z), L, b) for a, x, z, L, b in ((38, .05, .03, 1.75, 2), (-33, -.10, .00, 1.70, 2), (72, .22, -.02, 1.35, 3),
-                                                         (-64, -.28, .05, 1.30, 4), (-6, .06, -.13, 1.55, 7), (17, -.05, .14, 1.60, 7))]
+    tear = lens('tear', 1.5, .12, .05, LIGHT, 4)       # thin enough to keep the foe's face in sight
+    SET = [(rad(a), (x, z), L, b) for a, x, z, L, b in ((26, -.32, .03, 1.10, 2), (-20, .26, -.03, 1.20, 2), (42, .06, .01, .85, 3),
+                                                         (-34, -.10, -.05, .95, 4), (-8, .36, .08, 1.00, 7), (13, -.42, -.08, .90, 7))]
     LINES = [lens(f'l{i}', L, .030, .03 * (-1) ** i, LIGHT, 10 + i) for i, (_, _, L, _) in enumerate(SET)]
     HITS, OUT = (0, 7, 14), 15
     glint = burst('glint', 4, .035, LIGHT, 1, 2.5)
@@ -189,8 +192,8 @@ elif VAR == 'presc_lueur':
             place(hair, s=1, sy=k, y=0); setp(hair, head=(t + 1) / 8, cool=.6)
 
 elif VAR == 'presc_parade':
-    ARCS = [(arc(f'a{i}', 1.0, a, a + w, 1, .085, GILT, 5 + i), r, b) for i, (a, w, r, b) in enumerate(((-48, 62, .52, 0), (38, 40, .40, 0), (98, 58, .56, 1),
-                                                                                                      (188, 46, .38, 1), (252, 36, .50, 0)))]
+    ARCS = [(arc(f'a{i}', 1.0, a, a + w, 1, .045, GILT, 5 + i), r, b) for i, (a, w, r, b) in enumerate(((-62, 34, .46, 0), (-14, 44, .58, 0), (30, 26, .36, 1),
+                                                                                                      (58, 40, .52, 0), (104, 30, .42, 1)))]   # thin, on the foe's side: not a ring
     glint = burst('glint', 4, .04, GILT, 1, 2.5)
     throw(26, lambda i: (0, 0), lambda i: rng.gauss(.25, .9), lambda i: rng.uniform(.06, .17), lambda i: i % 2, (4, 8), (WHITE, GOLD, PALE, GOLD, CRIM), .95, .026)
 
@@ -216,17 +219,17 @@ elif VAR == 'presc_riposte':
 
 elif VAR == 'crepuscule':
     CLICK = 19
-    SET = [(rad(a), (x, z), L, b) for a, x, z, L, b in ((24, 0, .05, 2.5, 0), (-31, .05, 0, 2.5, 2), (63, -.12, 0, 2.3, 5), (-74, .14, .02, 2.2, 7),
-                                                         (4, 0, -.16, 2.7, 10), (-52, -.16, .06, 2.4, 12), (43, .10, -.04, 2.7, 15))]
+    SET = [(rad(a), (x, z), L, b) for a, x, z, L, b in ((18, -.10, .40, 2.5, 0), (-27, .15, .20, 2.4, 2), (52, -.35, .05, 1.4, 5), (-12, .05, -.12, 2.6, 7),
+                                                         (-38, -.25, .45, 1.8, 10), (8, .30, .28, 2.0, 12), (31, .40, .02, 1.8, 15))]
     THIN = [lens(f'n{i}', L, .013, .02 * (-1) ** i, [(0.0, WHITE), (.80, PALE), (.94, CRIM)], i) for i, (_, _, L, _) in enumerate(SET)]
     OPEN = [lens(f'o{i}', L * 1.08, (.085, .100, .075, .080, .090, .080, .125)[i], .05 * (-1) ** i, LIGHT, 20 + i) for i, (_, _, L, _) in enumerate(SET)]
-    glint, glow = burst('glint', 4, .035, LIGHT, 1, 2.5), disc('glow', CRIM, 1.6)
-    flare = burst('flare', 11, .10, LIGHT, 4, 2.0)
+    glint = burst('glint', 4, .035, LIGHT, 1, 2.5)    # no flare or glow disc on the click: the cuts opening white-hot are the payoff
+    BOLT_A = (.25, 1.15, 1.95, 2.75, 3.3)              # uneven (or they read as a target), none into the floor
     BOLTS = [(bolt(f'b{i}{j}', 1.0, 10 * i + j), i, j) for i in range(5) for j in (0, 1)]
     for a, p, L, b in SET:                                             # a few bright slivers as each line passes
         throw(3, lambda i: along(a, L, p), lambda i: a + rng.gauss(0, .2), lambda i: rng.uniform(.03, .08), lambda i: b + 1, (4, 6), (WHITE, CRIM), .8, .020, 0)
     throw(46, lambda i: along(*(SET[i % 7][0], 1.4, SET[i % 7][1])), lambda i: rng.uniform(0, math.tau), lambda i: rng.uniform(.06, .22),
-          lambda i: CLICK + 1 + i % 2, (8, 14), (CRIM, CRIM, WHITE, CRIM, GOLD), 1.1, .046, .011, .84, .3)      # drops: they fall
+          lambda i: CLICK + 1 + i % 2, (8, 14), (CRIM, CRIM, WHITE, CRIM, GOLD), 1.1, .046, .005, .84, .3)      # drops: they fall, but stay above the floor
     throw(26, lambda i: along(*(SET[i % 7][0], 2.2, SET[i % 7][1])), lambda i: SET[i % 7][0] + (i % 2) * math.pi + rng.gauss(0, .15), lambda i: rng.uniform(.08, .20),
           lambda i: CLICK + 1 + i % 3, (6, 11), (CRIM, (0, 0, 0), PALE, CRIM), 1.7, .060, .002, .80, .7)      # shards: along the cuts
 
@@ -240,14 +243,11 @@ elif VAR == 'crepuscule':
                 wink(glint, q, [.35, .5, .2], (p[0] + math.cos(a) * L * .46, p[1] + math.sin(a) * L * .46)) if q < 3 else None
             cut(OPEN[i], c, 11 + i % 3, p, a, y=-.1 - .01 * i, draw=0)
             if c == 0: setp(OPEN[i], gash=0, inner=-1)
-        wink(flare, c, [1.25, 1.5, .8], y=-.5)
-        if c == 2: setp(flare, inner=.55, cool=.5)
-        if 0 <= c <= 8: place(glow, s=1.5 + .5 * eo(c / 4), y=.5); setp(glow, op=.42 * (1 - c / 9))
         for ob, i, j in BOLTS:
             if not 0 <= c <= 7 or (c + i) % 2 != j or (c > 4 and (i + c) % 3 == 0): continue
-            a = math.tau * i / 5 + .5
-            r = .45 + .10 * c
-            place(ob, pos=(r * math.cos(a), r * math.sin(a)), ang=a, s=.85 + .05 * c, sy=1.3 - .12 * c, y=-.45)
+            a = BOLT_A[i]
+            r = .40 + .08 * c
+            place(ob, pos=(r * math.cos(a), r * math.sin(a)), ang=a, s=(.55 + .04 * c) * (1, .8, 1.15, .7, .95)[i], sy=1.3 - .12 * c, y=-.45)
             setp(ob, col=WHITE if c < 1 else (1.0, .30, .32) if c < 3 else CRIM, k=5.0, op=1)
 
 
