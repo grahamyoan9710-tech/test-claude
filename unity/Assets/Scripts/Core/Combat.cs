@@ -20,6 +20,9 @@ namespace ClashHorizon.Core
         public const int kMarksMax = 5;
         const int kMarkTime = 60 * 8;     // the spirit marks fade 8 s after the last one
         const float kMarkDamage = 1.5f;   // what each adds to the blow that sets them off
+        public const int kSurgeMax = 100;  // the Overload gauge: a blow fills it, a bolt from the stake fills it more
+        const int kSurgeBlow = 11, kSurgeBolt = 9, kSurgeStun = 22;  // stun: how long the discharge freezes its victim before the launch
+        const float kSurgeDamage = 5.0f, kBoltDamage = 1.6f, kStakeReach = 105.0f;
         const float kUltShieldMul = 2.5f;  // shield cost per damage (an ordinary blow: 1.1)
         public const float kCritMul = 1.5f;  // damage of a critical hit
 
@@ -235,7 +238,9 @@ namespace ClashHorizon.Core
                 int dir = ph.h.reverse ? -a.facing : a.facing;
                 HitboxDef mh = ph.h;
                 Marks(ref mh, v, a.id);
+                bool stun = !ult && Surge(ref mh, a, v);
                 ApplyHit(a, v, mh, ph.pos, dir, ph.mul, false, ult);
+                if (stun) v.hitlag += kSurgeStun;
                 MoveDef am = a.CurrentMove();
                 if (am != null && am.fillsWill && am.counterStart < 0 && !a.willGiven)
                 {
@@ -279,6 +284,31 @@ namespace ClashHorizon.Core
                 Emit(EvType.MarksBurst, v.Center(), by, v.id, v.marks, default, h.fx);
                 v.marks = 0;
             }
+        }
+
+        // Shiden's blow that lands: a bolt falls when the foe stands by his stake, and the Overload gauge fills. Full, the next
+        // heavy blow empties it: more damage, and true, its victim stays frozen for a moment.
+        bool Surge(ref HitboxDef h, Fighter a, Fighter v)
+        {
+            if (!a.def.surges || v.state == FState.Shield || v.state == FState.ShieldStun) return false;
+            bool heavy = a.move == Jab3 || (a.move >= FSmash && a.move <= DSmash) || a.move == SSpecial || a.move == DSpecial;
+            if (heavy && a.surge >= kSurgeMax)
+            {
+                a.surge = 0;
+                h.damage += kSurgeDamage;
+                Emit(EvType.Overload, v.Center(), a.id, v.id, 0.0f, default, h.fx);
+                return true;
+            }
+            a.surge = Math.Min(kSurgeMax, a.surge + kSurgeBlow);
+            foreach (Projectile p in projectiles)
+            {
+                if (!p.stake || !p.alive || p.owner != a.id || a.boltRest > 0 || (p.pos - v.pos).Len() > kStakeReach) continue;
+                a.boltRest = 12;
+                h.damage += kBoltDamage;
+                a.surge = Math.Min(kSurgeMax, a.surge + kSurgeBolt);
+                Emit(EvType.StakeBolt, p.pos, a.id, v.id, 0.0f, default, h.fx);
+            }
+            return false;
         }
 
         // Damage of a hit that does not launch (held victims): the percent and the meters go up, it flinches.
@@ -455,6 +485,7 @@ namespace ClashHorizon.Core
                 GainUlt(fighters[owner], meter * kUltPerDamageDealt);
                 v.lastHitBy = owner;
                 v.lastHitFrame = frame;
+                if (fighters[owner].def.surges && !ult) fighters[owner].surge = Math.Min(kSurgeMax, fighters[owner].surge + kSurgeBlow);
             }
             else
             {
@@ -513,6 +544,8 @@ namespace ClashHorizon.Core
             }
             bool ult = f.state == FState.Attack && f.move == FinalSmash;
             float dmgMul = f.DamageMul() * (ult ? kUltDamageMul / kDamageScale : 1.0f);  // ultimates keep their full power
+            if (p.stake)  // one stake at a time
+                foreach (Projectile old in projectiles) if (old.stake && old.owner == f.id) old.alive = false;
             foreach (int t in targets)
             {
                 Vec2 origin;
@@ -520,7 +553,7 @@ namespace ClashHorizon.Core
                 if (t == -2)
                 {
                     origin = f.Center() + new Vec2(p.spawnOffset.x * f.facing, p.spawnOffset.y);
-                    if (p.fuse > 0)
+                    if (p.fuse > 0 || p.stake)
                     {  // a trap opens on the floor (where it is thrown when nothing is under it)
                         float floor = FloorUnder(new Vec2(origin.x, f.pos.y));
                         if (floor < 1e8f) origin.y = floor;
@@ -572,9 +605,17 @@ namespace ClashHorizon.Core
                     pr.ignoreGround = p.ignoreGround;
                     pr.column = p.column;
                     pr.fuse = p.fuse;
+                    pr.stake = p.stake;
+                    pr.detonates = p.detonates;
                     pr.ult = ult;
                     pr.hit.damage *= dmgMul;
                     pr.explode.damage *= dmgMul;
+                    if (p.detonates && f.CurrentMove() is { chargeFrame: >= 0 } cm)  // the charged shot: bigger and stronger
+                    {
+                        float k = (float)f.charge / cm.maxCharge;
+                        pr.hit.damage *= 1.0f + cm.chargeDamageMul * k;
+                        pr.radius = pr.spawnRadius = p.radius * (1.0f + 0.5f * k);
+                    }
                     projectiles.Add(pr);
                 }
             }
@@ -636,9 +677,19 @@ namespace ClashHorizon.Core
                 if (--pr.life <= 0)
                 {
                     pr.alive = false;
-                    if (pr.fuse == 0 || pr.lit) ExplodeProjectile(pr);  // a trap nobody stepped on just fades
+                    if ((pr.fuse == 0 || pr.lit) && !pr.stake) ExplodeProjectile(pr);  // a trap nobody stepped on just fades
                     continue;
                 }
+                if (pr.stake && pr.age > 6) continue;  // it struck as it fell; from then on it only calls the bolts. shortcut: it stays put on a moving platform
+                if (pr.detonates)
+                    foreach (Projectile q in projectiles)
+                        if (q.stake && q.alive && q.owner == pr.owner && MathF.Abs(q.pos.x - pr.pos.x) < pr.radius + 14.0f &&
+                            pr.pos.y < q.pos.y + 10.0f && pr.pos.y > q.pos.y - 110.0f)
+                        {
+                            q.alive = pr.alive = false;
+                            ExplodeProjectile(q);
+                        }
+                if (!pr.alive) continue;
                 if (!pr.boomerang && !pr.ignoreGround && pr.stuckTo < 0)
                 {
                     foreach (Platform p in platforms)

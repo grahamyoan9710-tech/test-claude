@@ -49,7 +49,9 @@ namespace ClashHorizon.Core
         WeaponSummon, WeaponVanish,  // taken (or switched to) / lost: a = fighter, b = weapon slot, strength = character
         SuperFlash, Explosion, Reflect, Transform, FormEnd, Capture, Glint,
         MarksBurst,  // its spirit marks blow up: a = by whom, b = who carried them, strength = how many
-        TrapLit      // a foe steps on a trap: a = its owner, b = the foe
+        TrapLit,     // a foe steps on a trap: a = its owner, b = the foe
+        StakeBolt,   // a blow near the stake calls a bolt down on it: pos = the stake, a = its owner, b = the foe
+        Overload     // a full gauge goes off in a heavy blow: a = by whom, b = on whom
     }
 
     // A fighter's weapon lying on the stage (or falling on it): its owner takes it by standing on it and holding the
@@ -130,6 +132,7 @@ namespace ClashHorizon.Core
         public bool column = false;  // hits everything above it, not only its circle
         public int fuse = 0;         // a trap (ProjectileDef.fuse)
         public bool lit = false;
+        public bool stake = false, detonates = false;  // see ProjectileDef
         public bool ult = false;     // fired by an ultimate: cannot be blocked, countered or reflected
         public bool Armed() => age >= armDelay;
         public Projectile Clone()
@@ -408,7 +411,7 @@ namespace ClashHorizon.Core
             LoseWeapon(f);
             if (f.form >= 0) EndForm(f);
             f.captor = -1;
-            f.marks = 0;
+            f.marks = f.surge = 0;
             if (f.lastHitBy >= 0 && f.lastHitBy != f.id && frame - f.lastHitFrame < 600)
                 fighters[f.lastHitBy].kos++;
             f.falls++;
@@ -609,7 +612,7 @@ namespace ClashHorizon.Core
                 f.finalSmash = false;
                 f.ult = 0.0f;
                 f.captor = -1;
-                f.marks = 0;
+                f.marks = f.surge = 0;
                 LoseWeapon(f);
                 if (f.form >= 0) EndForm(f);
                 SetState(f, FState.Air);

@@ -33,7 +33,7 @@ namespace ClashHorizon.Tests
             MatchConfig c = GameMain.DemoConfig(new[] { 0, 7 }, 6);
             Assert.AreEqual(1, c.stage);  // 6 % 5 stages
             Assert.IsTrue(c.slots[0].active && c.slots[0].cpu && c.slots[0].character == 0 && c.slots[0].level == 9);
-            Assert.IsTrue(c.slots[1].active && c.slots[1].cpu && c.slots[1].character == 1 && c.slots[1].level == 8);
+            Assert.IsTrue(c.slots[1].active && c.slots[1].cpu && c.slots[1].character == 2 && c.slots[1].level == 8);
             Assert.IsFalse(c.slots[2].active || c.slots[3].active);
             Assert.AreEqual(12345u, c.seed);
             Assert.AreEqual(1, GameMain.DemoConfig(new[] { 0, 1 }, -1).stage);  // the old demo's default stage

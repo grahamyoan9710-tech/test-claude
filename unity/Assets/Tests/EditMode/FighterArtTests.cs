@@ -40,6 +40,25 @@ namespace ClashHorizon.Tests
         }
 
         [Test]
+        public void Shiden_HisClipsLastAsLongAsHisMoves()  // scripts/import_h03.py and RosterH03.cs say the same
+        {
+            var d = Def("h03");
+            for (int i = 0; i < MoveId.MOVE_COUNT; ++i)
+                if (d.moves[i].duration > 0) Assert.AreEqual(d.moves[i].duration, FighterArt.SheetTicks(d, FighterArt.kSheetMove0 + i), d.moves[i].name);
+            for (int s = 0; s < 2; ++s)
+                foreach (var (id, m) in d.weapons[s].moves)
+                    Assert.AreEqual(m.duration, FighterArt.SheetTicks(d, FighterArt.kSheetWeapon0 + s * MoveId.MOVE_COUNT + id), $"weapon {s}, {m.name}");
+        }
+
+        [Test]
+        public void Shiden_HisEffectsAreThere()
+        {
+            foreach (string n in ("hit1 hit2 hit3 hit3a g1 g2 g3 g3a crit stake_in stake stake_out bolt boom over geyser quake wrap beam aura storm shot dart muzzle charge " +
+                                  "trail1 trail2 trail3 trail_g1 trail_g2 trail_g3 t_ftilt t_utilt t_dtilt t_dashattack t_fsmash t_usmash t_dsmash t_nair t_fair t_bair t_uair t_dair t_skillb t_skillc t_skilld").Split(' '))
+                Assert.IsNotNull(FxArt.InfoOf("pfx_h03_" + n), n);
+        }
+
+        [Test]
         public void ClipFrame_HoldsTheImpactWhileTheHitboxIsOut()
         {
             var S = new FighterArt.Sheet { frames = 10, nImpacts = 1 };

@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 copy() { mkdir -p "$2" && rsync -a --delete --exclude='*.meta' "${@:3}" "$1/" "$2/"; }
-# Unity ships only the 2 playable characters, Hakuen (h01) and Fuyuri (h02): hide the others so --delete drops them
+# Unity ships only the playable characters, Hakuen (h01), Fuyuri (h02) and Shiden (h03): hide the others so --delete drops them
 copy assets/sprites unity/Assets/Resources/Sprites --filter='H *p0[2378]_*'
 copy assets/audio unity/Assets/Resources/Audio
 copy assets/fonts unity/Assets/Resources/Fonts

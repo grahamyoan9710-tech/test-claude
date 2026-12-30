@@ -54,13 +54,13 @@ namespace ClashHorizon.Game
             Anim anim = AnimFor(f, m);
             float at = anim.clock + f.id;  // animation time (stops in hit-stop)
             bool usingFs = f.state == FState.Attack && f.move == MoveId.FinalSmash;
-            bool plain = f.def.hero == Hero.H02;  // Fuyuri: her own effects tell her counter and her ultimate, no tint nor sparkles
+            bool plain = f.def.hero is Hero.H02 or Hero.H03;  // Fuyuri, Shiden: their own effects tell a counter or an ultimate, no tint nor sparkles
             MoveDef mv = f.CurrentMove();
 
             float alpha = 1.0f;
             if (f.intangible > 0 && f.state != FState.LedgeHang && !usingFs) alpha = 0.6f;
             if (f.invincible > 0) alpha = (m.frame / 4) % 2 != 0 ? 0.45f : 0.9f;
-            if (mv != null && mv.teleportFrame >= 0 && f.moveFrame >= mv.intangibleStart && f.moveFrame < mv.teleportFrame) alpha = 0.12f;
+            if (mv != null && mv.teleportFrame >= 0 && f.moveFrame >= (f.def.hero == Hero.H03 ? mv.teleportFrame - 5 : mv.intangibleStart) && f.moveFrame < mv.teleportFrame) alpha = 0.12f;  // Shiden gathers his lightning first
 
             // A blow lights the victim up in its element; the tints stay light (a strong one flattens the clip).
             Color32 flashCol = f.flashFx == HitFx.Normal ? Rl.WHITE : Common.MixColor(Common.HitFxGlow(f.flashFx), Rl.WHITE, 0.3f);

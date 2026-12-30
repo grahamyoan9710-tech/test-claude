@@ -30,6 +30,8 @@ MOVES = {
     "usmash": "5/7 5/8 5/2 5/3 5/11 5/12 5/13",
     "dsmash": SAME,
     **{n: SAME for n in ("nair", "fair", "bair", "uair", "dair")},
+    "skilla": "1/7 1/8 1/9 1/10 1/11 1/12 1/13", "skillb": "1/7 5/8 5/9 5/3 5/11 5/12 5/13", "skillc": "5/0 5/8 5/2 1/10 1/11 1/12 1/13",
+    "skilld": "5/0 skillc:5/2 1/9 1/10 1/11 1/12 1/13", "ult": "1/7 1/8 1/9 1/10 1/11 1/12 1/13", "win": "1/7 1/8 1/9 1/3 1/11 1/12 1/13",
     "run": "5/8 5/9 5/10 5/11 5/12 5/13 5/6 5/7",
     "jumpsquat": "ward:5/7", "crouch": "dtilt:5/7", "jump": "air:5/8 air:5/9 air:5/10", "fall": "air:5/11 air:5/12", "land": "usmash:5/8 ward:5/7",
     "shield": "ward:5/8 ward:5/9", "spotdodge": "ward:5/3 ward:5/11 ward:5/12", "airdodge": "ward:5/13 air:5/10",
@@ -48,7 +50,7 @@ MOVES = {
     "w0_jab2": SAME,
     "w0_jab3": "5/7 5/8 5/2 5/3 5/4 1/12 5/13",
 }
-AIR = {"run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
+AIR = {*(("skilld", k) for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
        "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
@@ -107,6 +109,11 @@ kkkkkkks....ssss
 .....skkssskk...
 .....kssksskss..
 .....sssskkss...""",
+    "wink": """ssssssss
+sssssssss
+sskkkkkss
+skksssskk
+ksssssssk""",
     "up": """...........ss
 ..ss.........
 sss..........
@@ -132,7 +139,8 @@ ks.......""",
 }
 FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt", 2): ("hurt", 105, 131), ("airhurt", 0): ("hurt", 96, 123),
         ("grabbed", 0): ("hurt", 110, 119), **{("dizzy", k): ("dazed", 128 - (k + 1) % 2 * 5, 141) for k in range(6)},
-        **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("knockdown", 0): ("back", 74, 181),
+        **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("win", 4): ("wink", 114, 118), ("win", 5): ("wink", 114, 118),
+        ("knockdown", 0): ("back", 74, 181),
         **{k: ("flat", 74, 211) for k in [("knockdown", 1), ("knockdown", 2), ("knockdown", 3), ("getup", 0)]}}
 
 

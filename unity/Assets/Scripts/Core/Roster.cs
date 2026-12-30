@@ -516,7 +516,7 @@ namespace ClashHorizon.Core
 
         static List<CharacterDef> Build()
         {
-            var v = new List<CharacterDef> { MakeH01(), MakeH02(), Make03(), Make07(), Make08() };  // the real roster takes the old one's places
+            var v = new List<CharacterDef> { MakeH01(), MakeH02(), MakeH03(), Make07(), Make08() };  // the real roster takes the old one's places
             if (!rawHitboxes) ApplyHitFit(v);
             ApplyTempo(v);
             return v;

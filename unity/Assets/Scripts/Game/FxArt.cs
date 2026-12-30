@@ -72,8 +72,8 @@ namespace ClashHorizon.Game
                 F = new Fx { info = I, tex = tex };
                 // -nographics (the tests): no pixels, no halo or light. A sheet with its own bloom gets no halo, but still lights.
                 // The ultimate and the falling weapons neither: they stay lit for long (the shadows would shake) and change colour (Ui.BeginFire).
-                // Nor Fuyuri's: her green and red together turned the floors white, and her marks loop for 8 s.
-                bool lamp = !name.StartsWith("pfx_ult_") && !name.StartsWith("pfx_drop_") && !name.StartsWith("pfx_h02_");
+                // Nor Shiden's white lightning, nor Fuyuri's: her green and red together turned the floors white, and her marks loop for 8 s.
+                bool lamp = !name.StartsWith("pfx_ult_") && !name.StartsWith("pfx_drop_") && !name.StartsWith("pfx_h02_") && !name.StartsWith("pfx_h03_");
                 if (lamp && name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     var src = PixelsOf(tex);
