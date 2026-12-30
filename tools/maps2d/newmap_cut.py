@@ -15,7 +15,8 @@ ROOT = __file__.rsplit('/tools/', 1)[0]
 ART = ROOT + '/tools/pixellab/pxa/arenas/'
 BAND = 6  # px each side of a zone's edge where the cut snaps to the art
 
-# zones per layer, in backdrop px; "thin" boxes (chains, poles) are kept whole: the snap loses lines 1-3 px wide
+# zones per layer, in backdrop px; "thin" boxes (chains, hooks) hug a hanging object tightly: it goes to that layer
+# whole (the snap loses lines 1-3 px wide), and the layers behind get what it hides painted in
 MAPS = {
     'volcano': {
         'bg': 'volcano_bg_k',
@@ -30,7 +31,11 @@ MAPS = {
             [(0, 0), (42, 0), (42, 100), (26, 200), (34, 282), (102, 298), (112, 384), (0, 384)],
             [(554, 30), (600, 20), (688, 0), (688, 384), (552, 384), (552, 250)],
         ],
-        'thin': {'near': [(60, 0, 84, 300), (106, 0, 124, 150), (478, 0, 528, 98), (551, 0, 562, 165)]},
+        'thin': {'near': [(62, 0, 79, 240), (60, 240, 83, 300),          # the left chain and its hook
+                          (110, 0, 122, 145), (93, 140, 123, 168),       # the second chain and its weight
+                          (482, 0, 488, 52), (492, 0, 498, 52), (480, 48, 499, 90),   # the two crane hooks
+                          (515, 0, 521, 62), (525, 0, 531, 62), (513, 58, 532, 99),
+                          (553, 0, 565, 165)]},                          # the right chain
     },
     'temple': {
         'bg': 'temple_bg_l',
@@ -111,9 +116,14 @@ def main(name, out):
     cfg = MAPS[name]
     os.makedirs(out, exist_ok=True)
     rgb = np.array(Image.open(ART + cfg['bg'] + '/f_00.png').convert('RGB'))
-    mid = layer(rgb, cfg['mid'], cfg['thin'].get('mid', []))
-    near = layer(rgb, cfg['near'], cfg['thin'].get('near', []))
+    hung = np.zeros(rgb.shape[:2], np.uint8)
+    for x0, y0, x1, y1 in cfg['thin'].get('near', []):
+        hung[y0:y1, x0:x1] = 1
+    behind = fill(rgb, cv2.dilate(hung, np.ones((3, 3), np.uint8))) if hung.any() else rgb  # wall, furnace, sky
+    mid = layer(behind, cfg['mid'], cfg['thin'].get('mid', []))
+    near = layer(behind, cfg['near'], [])
     mid &= 1 - near
+    near |= hung
     hole = cv2.dilate(mid | near, np.ones((3, 3), np.uint8))  # rims ride with their layer, not the sky
     sky = fill(rgb, hole)
     if cfg.get('bolts'):  # the painted lightning becomes two flashes (left, right); the sky keeps only its clouds
@@ -127,7 +137,8 @@ def main(name, out):
             Image.fromarray(np.dstack([rgb, b * 255]).astype(np.uint8)).save(f'{out}/{name}_bolt{i + 1}.png')
 
     def save(part, a):
-        Image.fromarray(np.dstack([rgb if part != 'sky' else sky, a * 255]).astype(np.uint8)).save(f'{out}/{name}_{part}.png')
+        img = sky if part == 'sky' else behind if part == 'mid' else rgb
+        Image.fromarray(np.dstack([img, a * 255]).astype(np.uint8)).save(f'{out}/{name}_{part}.png')
     save('sky', np.ones_like(mid))
     save('mid', mid)
     save('near', near)
