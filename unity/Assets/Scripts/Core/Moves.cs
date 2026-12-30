@@ -98,7 +98,7 @@ namespace ClashHorizon.Core
 
     public enum Form : byte { None, Awakened, Count }
 
-    public enum VelMode : byte { Set, SetX, SetY, Add, Scale, StickDir }
+    public enum VelMode : byte { Set, SetX, SetY, Add, Scale, StickDir, Past }  // Past: turns to the foe it holds and gets v.x beyond it in v.y frames
 
     public struct VelEvent
     {
@@ -172,6 +172,7 @@ namespace ClashHorizon.Core
         public UltFx ultFx = UltFx.None;
         public Vec2 holdAt;
         public bool holdInPlace = false;
+        public (int from, Vec2 at)[] holdPath = null;  // holdAt from these frames on (never changed: Clone shares it)
         public bool teleportToTarget = false;
         public int formIndex = -1;
         public int formFrame = -1;

@@ -900,6 +900,7 @@ namespace ClashHorizon.Tests
         public void TestAllUltimates()
         {
             var r = Roster.All();
+            var seen = new HashSet<(int, string)>();
             for (int c = 0; c < r.Count; ++c)
                 for (int slot = -1; slot <= 1; ++slot)
                     for (int pass = 0; pass < 2; ++pass)  // 0: at 30%, how much damage; 1: at 130%, does it KO
@@ -918,6 +919,7 @@ namespace ClashHorizon.Tests
                         f.ult = kUltMax; f.finalSmash = true;
                         p.Run(1, new InputState { ultimate = true });
                         string name = f.MoveDef(FinalSmash).name;
+                        seen.Add((c, name));
                         Assert.IsTrue(f.move == FinalSmash, $"{r[c].name}/{slot}: ultimate starts");
                         float before = v.percent;
                         int stocks = v.stocks, captured = 0, maxCaptured = 0;
@@ -944,6 +946,7 @@ namespace ClashHorizon.Tests
                         else
                             Assert.IsTrue(v.stocks < stocks || sawForm, $"{name}: KOs at 130% ({v.percent:F0}%, pos {v.pos.x:F0},{v.pos.y:F0})");
                     }
+            Assert.AreEqual(3 * r.Count, seen.Count, "every fighter has three different ultimates");
         }
 
         static string TextFormatShield(float shield) => $"shield left {100.0f * shield / kMaxShield,2:F0}%";

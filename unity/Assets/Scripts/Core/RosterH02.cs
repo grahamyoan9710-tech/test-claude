@@ -12,6 +12,7 @@ namespace ClashHorizon.Core
     public static partial class Roster
     {
         const float kPx = 100.0f / 150.0f;  // a pixel of her drawings in the builders' units (a height of 100)
+        const float kHeldOnly = 9000.0f;    // a blow out of everybody's reach: it lands on the foes her ultimate holds, wherever they are
         static Vec2 OnDrawing(float x, float up) => new Vec2(x * kPx, (75.0f - up) * kPx);
 
         static HitboxDef Box(int start, int end, float x, float up, float radius, float dmg, float angle, float bkb, float kbg,
@@ -82,16 +83,22 @@ namespace ClashHorizon.Core
             aiki.vel = new List<VelEvent> { Ve(28, VelMode.SetX, 4, 0) };
             Skills(k, -1, palm, slide, spiral, aiki);
 
-            // The ultimate, the same with every weapon: the talismans hold every foe around where it stands, go off one after
-            // the other, then all together. A foe who shields the catch is out of it.
-            var seal = new List<HitboxDef> { Cap(Hb(34, 38, 0, -10, 340, 5, 0, 0, 0, Limb.None, 0, e)) };
-            for (int i = 0; i < 8; ++i) seal.Add(Hb(98 + i * 4, 101 + i * 4, 0, 0, 1, 2.4f, 0, 0, 0, Limb.None, 1 + i, e));
-            HitboxDef burst = Lau(Hb(146, 152, 0, 0, 1, 22, 75, 94, 108, Limb.None, 9, e));
-            burst.marks = -1;
-            seal.Add(burst);
-            MoveDef hundred = Cine("SCEAU DES CENT ESPRITS", 165, seal, PoseHint.HandSign, UltFx.Cinematic);
-            hundred.holdInPlace = true; hundred.holdAt = new Vec2(0, -16);
-            UltimateOf(k, -1, hundred);
+            // The ultimate: a giant spirit of herself does what she does. It catches whoever stands before her, drags them round,
+            // lifts them, slams them on the floor and drives its palm through them. The foe goes from hand to hand (holdPath).
+            var giant = new List<HitboxDef> { Cap(Hb(40, 45, 75, -45, 112, 5, 0, 0, 0, Limb.None, 0, e)) };
+            foreach (var (at, dmg) in new[] { (55, 3.0f), (62, 3.0f), (75, 3.0f), (85, 10.0f) })
+                giant.Add(Hb(at, at + 3, 0, kHeldOnly, 1, dmg, 0, 0, 0, Limb.None, giant.Count, e));
+            giant.Add(Lau(Hb(118, 124, 0, kHeldOnly, 1, 22, 30, 94, 108, Limb.None, giant.Count, e)));
+            MoveDef guardian = Cine("GARDIENNE DE JADE", 165, giant, PoseHint.HandSign, UltFx.Cinematic);
+            guardian.vel = new List<VelEvent> { Ve(1, VelMode.Set, 0, 0) };
+            guardian.holdPath = new[]
+            {
+                (0, OnDrawing(140, 215)), (52, OnDrawing(72, 205)), (58, OnDrawing(-200, 180)), (64, OnDrawing(-95, 95)),
+                (70, OnDrawing(-35, 390)), (81, OnDrawing(150, 75)), (90, OnDrawing(160, 95)), (93, OnDrawing(168, 115)),
+                (97, OnDrawing(176, 133)), (102, OnDrawing(184, 148)), (108, OnDrawing(192, 160))
+            };
+            for (int i = 0; i < guardian.holdPath.Length; ++i) guardian.holdPath[i].at *= k.S;
+            UltimateOf(k, -1, guardian);
 
             MakeGlaive(k);
             MakeTalismans(k);
@@ -171,6 +178,27 @@ namespace ClashHorizon.Core
             });
             slam.gravityMul = 0.6f; slam.pose = PoseHint.Overhead;
             Skills(k, 0, wheel, lunge, leap, slam);
+
+            // The ultimate: she rushes through her foe four times, from both sides, then drops on it from the sky.
+            var rushes = new List<HitboxDef>
+            {
+                Cap(Hb(34, 41, 60, -5, 62, 5, 0, 0, 0, Limb.None, 0, sl)), Cap(Hb(34, 41, 145, -5, 62, 5, 0, 0, 0, Limb.None, 0, sl))
+            };
+            foreach (int at in new[] { 44, 56, 70, 82 }) rushes.Add(Hb(at, at + 3, 0, kHeldOnly, 1, 3.5f, 0, 0, 0, Limb.None, rushes.Count, sl));
+            HitboxDef drop = Lau(Hb(113, 119, 0, kHeldOnly, 1, 27, 50, 94, 108, Limb.None, rushes.Count, sl));
+            drop.marks = -1;
+            rushes.Add(drop);
+            MoveDef moons = Cine("QUATRE LUNES ROUGES", 162, rushes, PoseHint.Rush, UltFx.Cinematic);
+            moons.holdInPlace = true; moons.holdAt = new Vec2(0, -10); moons.frictionMul = 0;
+            const float beyond = 100;
+            moons.vel = new List<VelEvent> { Ve(1, VelMode.Set, 0, 0), Ve(36, VelMode.Set, 26, 0) };
+            foreach (int at in new[] { 37, 54, 68, 80 }) { moons.vel.Add(Ve(at, VelMode.Past, beyond, 5)); moons.vel.Add(Ve(at + 5, VelMode.Set, 0, 0)); }
+            moons.vel.AddRange(new[]
+            {
+                Ve(88, VelMode.Past, -beyond, 4), Ve(92, VelMode.Set, 2, -13), Ve(97, VelMode.Set, 1, -6), Ve(101, VelMode.Set, 0, -1), Ve(107, VelMode.Set, 0, 0),
+                Ve(108, VelMode.Set, 2, 20.4f), Ve(108, VelMode.Past, -74, 5), Ve(113, VelMode.Set, 0, 0)
+            });
+            UltimateOf(k, 0, moons);
         }
 
         // Weapon B, short palm blows and thrown charms: the blows leave marks, the charm two, the other skills set them off.
@@ -220,6 +248,17 @@ namespace ClashHorizon.Core
             trap.projectile.explode.marks = -1;
             trap.pose = PoseHint.Stomp;
             Skills(k, 1, charm, three, cloud, trap);
+
+            // The ultimate: the talismans hold every foe around where it stands, go off one after
+            // the other, then all together. A foe who shields the catch is out of it.
+            var seal = new List<HitboxDef> { Cap(Hb(34, 38, 0, -10, 340, 5, 0, 0, 0, Limb.None, 0, e)) };
+            for (int i = 0; i < 8; ++i) seal.Add(Hb(98 + i * 4, 101 + i * 4, 0, 0, 1, 2.4f, 0, 0, 0, Limb.None, 1 + i, e));
+            HitboxDef burst = Lau(Hb(146, 152, 0, 0, 1, 22, 75, 94, 108, Limb.None, 9, e));
+            burst.marks = -1;
+            seal.Add(burst);
+            MoveDef hundred = Cine("SCEAU DES CENT ESPRITS", 165, seal, PoseHint.HandSign, UltFx.Cinematic);
+            hundred.holdInPlace = true; hundred.holdAt = new Vec2(0, -16);
+            UltimateOf(k, 1, hundred);
         }
     }
 }
