@@ -592,6 +592,7 @@ namespace ClashHorizon.Game
             if (string.IsNullOrEmpty(s)) return Vector2.zero;
             int u = FontSize(f, size, TargetPx().y);
             f.font.RequestCharactersInTexture(s, u);
+            dirty = true;  // as in DrawTextEx: without it the plate drawn next was lost
             float k = size * f.emPerSize / u, w = 0.0f;
             foreach (char ch in s)
                 if (f.font.GetCharacterInfo(ch, out CharacterInfo ci, u)) w += ci.advance * k;

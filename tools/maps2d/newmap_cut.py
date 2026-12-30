@@ -15,22 +15,25 @@ ROOT = __file__.rsplit('/tools/', 1)[0]
 ART = ROOT + '/tools/pixellab/pxa/arenas/'
 BAND = 6  # px each side of a zone's edge where the cut snaps to the art
 
-# zones per layer, in backdrop px; "thin" boxes (chains, poles) are kept whole: the snap loses lines 1-3 px wide
+# zones per layer, in backdrop px. A chain or a hook stays on the layer of the wall behind it: cut out alone it takes a
+# block of that wall along. "under": mid goes on that many px under near, painted, so a slide opens no strip of sky.
 MAPS = {
     'volcano': {
         'bg': 'volcano_bg_k',
-        'mid': [  # the two forge islands, the left one's lava fall
-            [(25, 95), (60, 40), (95, 25), (140, 30), (165, 60), (230, 70), (242, 105), (265, 140), (302, 165),
-             (302, 225), (262, 237), (232, 264), (160, 270), (128, 242), (125, 384), (84, 384), (84, 226), (40, 216),
-             (25, 200)],
-            [(405, 216), (410, 150), (430, 122), (458, 100), (468, 78), (492, 84), (502, 104), (530, 98), (547, 124),
-             (557, 150), (562, 212), (546, 248), (490, 252), (440, 242)],
+        'mid': [  # the left wall, its furnace, chains and forge island, the lava fall; the right forge island
+            [(0, 0), (126, 0), (130, 28), (160, 28), (163, 70), (176, 45), (198, 45), (203, 110), (226, 118), (230, 87),
+             (242, 87), (248, 140), (265, 145), (270, 168), (284, 168), (288, 200), (295, 212), (280, 232), (258, 245),
+             (232, 270), (160, 270), (128, 242), (125, 384), (0, 384)],
+            [(405, 216), (412, 190), (418, 140), (436, 130), (456, 138), (458, 80), (473, 80), (478, 140), (495, 135),
+             (503, 106), (530, 106), (533, 132), (575, 132), (575, 248), (490, 262), (470, 268), (440, 246)],
         ],
-        'near': [  # the cliff walls at both sides, the scaffold, the hanging chains and hooks
-            [(0, 0), (42, 0), (42, 100), (26, 200), (34, 282), (102, 298), (112, 384), (0, 384)],
-            [(554, 30), (600, 20), (688, 0), (688, 384), (552, 384), (552, 250)],
+        'near': [  # the dark cliffs at both sides, the scaffold with its chain and weight
+            [(0, 0), (64, 0), (55, 20), (50, 46), (43, 38), (30, 58), (20, 80), (14, 105), (6, 125), (0, 131)],
+            [(0, 163), (8, 178), (12, 207), (20, 250), (28, 285), (36, 307), (47, 293), (54, 299), (62, 325), (80, 365),
+             (86, 382), (100, 365), (116, 384), (0, 384)],
+            [(553, 0), (688, 0), (688, 384), (552, 384), (552, 160), (540, 160), (540, 143), (553, 143)],
         ],
-        'thin': {'near': [(60, 0, 84, 300), (106, 0, 124, 150), (478, 0, 528, 98), (551, 0, 562, 165)]},
+        'under': 14,
     },
     'temple': {
         'bg': 'temple_bg_l',
@@ -44,7 +47,6 @@ MAPS = {
             [(478, 25), (530, 18), (600, 12), (640, 18), (688, 0), (688, 322), (600, 322), (560, 292), (520, 282),
              (478, 242), (468, 200), (478, 150), (472, 90)],
         ],
-        'thin': {},
     },
     'storm': {
         'bg': 'storm_bg_l',
@@ -56,7 +58,6 @@ MAPS = {
             [(0, 120), (40, 110), (90, 150), (100, 270), (180, 262), (300, 285), (420, 292), (540, 265), (600, 250),
              (612, 140), (650, 120), (688, 110), (688, 384), (0, 384)],
         ],
-        'thin': {},
         'bolts': True,
     },
 }
@@ -68,7 +69,7 @@ def zone(pts, h, w):
     return m
 
 
-def layer(rgb, zones, boxes):
+def layer(rgb, zones):
     h, w = rgb.shape[:2]
     want = np.zeros((h, w), np.uint8)
     for z in zones:
@@ -80,8 +81,6 @@ def layer(rgb, zones, boxes):
     cv2.watershed(rgb[:, :, ::-1].copy(), marks)
     m = (marks == 1).astype(np.uint8)
     m |= ((marks == -1) & (want == 1)).astype(np.uint8)  # the ridge line itself: the outline belongs to the shape
-    for x0, y0, x1, y1 in boxes:
-        m[y0:y1, x0:x1] = 1
     return m
 
 
@@ -111,9 +110,11 @@ def main(name, out):
     cfg = MAPS[name]
     os.makedirs(out, exist_ok=True)
     rgb = np.array(Image.open(ART + cfg['bg'] + '/f_00.png').convert('RGB'))
-    mid = layer(rgb, cfg['mid'], cfg['thin'].get('mid', []))
-    near = layer(rgb, cfg['near'], cfg['thin'].get('near', []))
-    mid &= 1 - near
+    mid = layer(rgb, cfg['mid'])
+    near = layer(rgb, cfg['near'])
+    behind = np.where(near[..., None] == 1, fill(rgb, near), rgb)
+    under = 2 * cfg.get('under', 0) + 1
+    mid &= 1 - cv2.erode(near, np.ones((under, under), np.uint8))
     hole = cv2.dilate(mid | near, np.ones((3, 3), np.uint8))  # rims ride with their layer, not the sky
     sky = fill(rgb, hole)
     if cfg.get('bolts'):  # the painted lightning becomes two flashes (left, right); the sky keeps only its clouds
@@ -127,7 +128,8 @@ def main(name, out):
             Image.fromarray(np.dstack([rgb, b * 255]).astype(np.uint8)).save(f'{out}/{name}_bolt{i + 1}.png')
 
     def save(part, a):
-        Image.fromarray(np.dstack([rgb if part != 'sky' else sky, a * 255]).astype(np.uint8)).save(f'{out}/{name}_{part}.png')
+        img = sky if part == 'sky' else behind if part == 'mid' else rgb
+        Image.fromarray(np.dstack([img, a * 255]).astype(np.uint8)).save(f'{out}/{name}_{part}.png')
     save('sky', np.ones_like(mid))
     save('mid', mid)
     save('near', near)
