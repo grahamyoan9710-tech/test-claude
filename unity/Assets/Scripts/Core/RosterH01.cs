@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using static ClashHorizon.Core.Kit;
 using static ClashHorizon.Core.MoveId;
+using static ClashHorizon.Core.RosterNormals;
 
 namespace ClashHorizon.Core
 {
@@ -40,6 +42,55 @@ namespace ClashHorizon.Core
                 h.reverse = !h.capture;                       // the blows send the foe away from him
                 ult.hitboxes[i] = h;
             }
+            AirCombos(c.weapons[0]);
+        }
+
+        // Hakuen's katana air combos (tools/pixellab/pxa/h01/b4), in the manner of Vergil (DMC) and Brawlhalla: heavy up
+        // launches and he leaps after the foe, heavy in the air blinks to it and cuts, heavy down in the air catches it and
+        // dives with it to the floor, grab in the air catches it and throws it down. New game only, like the kit above.
+        static void AirCombos(WeaponDef w)
+        {
+            const HitFx sl = HitFx.Slash;
+            // Lune montante: a fixed launch straight up (no growth: the same height at any percent), and he follows.
+            MoveDef rise = Mv("Lune montante", 34, new List<HitboxDef> { Imp(Hb(8, 12, 36, -14, 26, 7.0f, 90, 93, 0, Limb.Weapon, 0, sl)) });
+            rise.vel.Add(Ve(10, VelMode.Set, 1.0f, -11.0f));
+            rise.endOnLand = true;
+            rise.castFx = "pfx_h01_a_usmash"; rise.castFxFrame = 8;  // the crescent rises with him
+            // Pas-éclair: a blink to a foe in range (in front of it, facing it), then the cut; out of range a short blink on.
+            MoveDef chase = Mv("Pas-éclair", 30, new List<HitboxDef> { Hb(6, 10, 34, -4, 24, 6.0f, 88, 42, 10, Limb.Weapon, 0, sl) }, 8);
+            chase.teleportFrame = 5; chase.teleportToTarget = true; chase.teleportRange = 260.0f; chase.teleportDist = 70.0f;
+            chase.teleportDrop = 45.0f;  // her air drawings float about 50 above her feet: the cut lines up with the foe
+            chase.intangibleStart = 3; chase.intangibleEnd = 6;  // while her clip is blank: the cut shows solid
+            chase.gravityMul = 0.3f; chase.allowDrift = false; chase.cooldown = 90;
+            chase.castFx = "pfx_h01_a_uair"; chase.castFxFrame = 6;
+            // Chute écarlate: the cleave catches, he dives with the foe; the landing blow bounces it off the floor. Still in
+            // the air at the end: it throws the foe down.
+            MoveDef slam = Mv("Chute écarlate", 44, new List<HitboxDef>
+            {
+                Cap(Hb(8, 12, 40, 14, 30, 4.0f, 270, 0, 0, Limb.Weapon, 0, sl)),
+                Lau(Hb(36, 39, 40, 10, 30, 5.0f, 270, 50, 60, Limb.Weapon, 1, sl))
+            }, 14);
+            slam.vel.Add(Ve(1, VelMode.Set, 0.0f, -1.5f));
+            slam.vel.Add(Ve(16, VelMode.Set, 0.0f, 14.0f));  // 280 units in reach; once the catch's hitlag is over
+            slam.vel.Add(Ve(36, VelMode.Set, 0.0f, 2.0f));   // no floor in reach: the dive stops (it never drags him off)
+            slam.gravityMul = 0.0f; slam.allowDrift = false; slam.holdAt = new Vec2(40.0f, -4.0f);  // its feet never below his: never in the floor
+            slam.landMove = BAir;
+            slam.castFx = "pfx_h01_a_dair"; slam.castFxFrame = 8; slam.castFxStays = true;  // the cleave hangs where it caught, he dives out of it
+            MoveDef land = Mv("Chute écarlate", 24, new List<HitboxDef> { Lau(Hb(1, 4, 36, 34, 32, 7.0f, 80, 55, 70, Limb.Weapon, 0, sl)) });
+            land.holdAt = new Vec2(40.0f, -4.0f);
+            // Serre: the free hand catches, pulls the foe in, then throws it down.
+            MoveDef grab = Mv("Serre", 34, new List<HitboxDef>
+            {
+                Cap(Hb(5, 9, 30, -6, 20, 3.0f, 270, 0, 0, Limb.ArmBack, 0)),
+                Hb(12, 15, 26, 4, 18, 3.0f, 270, 0, 0, Limb.LegFront, 1),
+                Lau(Hb(20, 23, 24, 20, 24, 6.0f, 270, 60, 70, Limb.ArmBack, 2))
+            });
+            grab.vel.Add(Ve(1, VelMode.Set, 0.0f, 0.0f));
+            grab.gravityMul = 0.0f; grab.allowDrift = false; grab.holdAt = new Vec2(30.0f, -4.0f);  // she hangs while she holds it
+            grab.airOnly = true; grab.endOnLand = true; grab.cooldown = 120;
+            w.moves.Add((USmash, rise)); w.moves.Add((UAir, chase)); w.moves.Add((DAir, slam));
+            w.moves.Add((BAir, land)); w.moves.Add((FSmash, grab));
+            w.combos = true;
         }
     }
 }

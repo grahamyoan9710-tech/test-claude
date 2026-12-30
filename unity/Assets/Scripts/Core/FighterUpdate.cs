@@ -46,6 +46,10 @@ namespace ClashHorizon.Core
             return Jab;
         }
 
+        // A kit with air combos (WeaponDef.combos): the launcher, the air chase, the slam, its landing, the air grab.
+        static bool ComboMove(int id) => id == USmash || id == UAir || id == DAir || id == BAir || id == FSmash;
+        static int HeavyAir(Vec2 d) => d.y > 0.5f && d.y >= MathF.Abs(d.x) ? DAir : UAir;  // down: the slam
+
         static int AerialFor(Fighter f, Vec2 d)
         {
             if (d.Len() < 0.3f) return NAir;
@@ -127,6 +131,10 @@ namespace ClashHorizon.Core
                 if (blink && f.state == FState.Attack && f.MoveDef(f.move).nextMove == id)
                 {
                     // the next blink cut of their combo
+                }
+                else if (w.combos && ComboMove(id) && !(f.MoveDef(id).airOnly && f.grounded))
+                {
+                    // its air combos (heavy and grab inputs only: TryAirActions keeps the M1 on its air string)
                 }
                 else if (w.tilts && w.moves.Exists(x => x.first == id))
                 {
@@ -290,9 +298,12 @@ namespace ClashHorizon.Core
                 StartFinalSmash(f);
                 return true;
             }
+            WeaponDef wd = f.WeaponDef();
+            bool combos = wd != null && wd.combos;
+            int Heavy(Vec2 d) => combos ? HeavyAir(d) : AerialFor(f, d);
             if (AbPressed(f))
             {  // attack + special together: an aerial
-                StartMove(f, AerialFor(f, f.@in.stick.Len() > 0.3f ? f.@in.stick : new Vec2(f.facing, 0.0f)));
+                StartMove(f, Heavy(f.@in.stick.Len() > 0.3f ? f.@in.stick : new Vec2(f.facing, 0.0f)));
                 return true;
             }
             if (f.Pressed(static i => i.special))
@@ -306,23 +317,28 @@ namespace ClashHorizon.Core
             }
             if (f.CstickPressed())
             {
-                StartMove(f, AerialFor(f, f.@in.cstick));
+                StartMove(f, Heavy(f.@in.cstick));
                 return true;
             }
             if (f.Pressed(static i => i.smash))
             {
-                StartMove(f, AerialFor(f, f.@in.stick.Len() > 0.3f ? f.@in.stick : new Vec2(f.facing, 0.0f)));
+                StartMove(f, Heavy(f.@in.stick.Len() > 0.3f ? f.@in.stick : new Vec2(f.facing, 0.0f)));
                 return true;
             }
             if (f.attackBuffer > 0)
             {  // pressed now, or a little before (in the jump's crouch)
-                StartMove(f, AerialFor(f, f.@in.stick));
+                StartMove(f, combos ? NAir : AerialFor(f, f.@in.stick));
                 return true;
             }
             if ((f.Pressed(static i => i.jump) || TapJumped(f)) && f.airJumps > 0)
             {
                 AirJump(f);
                 return true;
+            }
+            if (combos && f.Pressed(static i => i.grab))
+            {  // the air grab (on its cooldown, the grab key dodges as before)
+                StartMove(f, FSmash);
+                if (f.state == FState.Attack) return true;
             }
             if ((f.Pressed(static i => i.shield) || f.Pressed(static i => i.grab)) && !f.airDodgeUsed)
             {
@@ -833,6 +849,8 @@ namespace ClashHorizon.Core
             {
                 Vec2 from = f.pos;
                 int target = m.teleportToTarget ? NearestOpponent(f) : -1;
+                if (target >= 0 && m.teleportRange > 0.0f && (fighters[target].Center() - f.Center()).Len() > m.teleportRange)
+                    target = -1;
                 if (target >= 0)
                 {  // right in front of the nearest opponent, on the side it came from, facing it
                     Fighter o = fighters[target];
@@ -844,7 +862,7 @@ namespace ClashHorizon.Core
                         float far = o.pos.x - side * (o.Width() * 0.5f + f.Width() * 0.5f + gap);
                         if (!o.grounded || GroundBelow(new Vec2(far, o.pos.y), 4.0f)) side = -side;
                     }
-                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + gap), o.pos.y);
+                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + gap), o.pos.y + m.teleportDrop);
                     f.facing = -side;
                 }
                 else
@@ -1063,12 +1081,13 @@ namespace ClashHorizon.Core
             if (f.escapeTimer <= 0 && g.state == FState.Holding) ReleaseGrab(f, true);
         }
 
-        // Held by an opponent's cinematic ultimate: pulled to the hold point (or frozen where it was caught).
+        // Held by an opponent's catch (a cinematic ultimate, an air grab): pulled to the hold point (or frozen where it was
+        // caught), as long as the captor's move can still hold it.
         public void UpdateCaptured(Fighter f)
         {
             Fighter c = f.captor >= 0 && f.captor < fighters.Count ? fighters[f.captor] : null;
             MoveDef m = c != null ? c.CurrentMove() : null;
-            if (c == null || !c.Active() || m == null || c.move != FinalSmash)
+            if (c == null || !c.Active() || m == null || !m.hitboxes.Exists(static h => h.capture || h.launch))
             {
                 f.captor = -1;
                 SetState(f, f.grounded ? FState.Idle : FState.Air);
