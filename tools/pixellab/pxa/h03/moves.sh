@@ -13,6 +13,8 @@ action() {
         utilt|usmash|uair|skillc|jab3) echo "uppercut punch" ;; nair) echo "jumping and spreading both fists" ;;
         fair|dair) echo "jumping and punching downward" ;; bair) echo "jumping and swinging a fist backward" ;;
         dtilt) echo "crouching and punching low" ;;       dashattack) echo "flying forward punch" ;;
+        slam) echo "leaping uppercut, then diving and smashing both fists on the ground" ;;
+        storm) echo "aiming a heavy arm cannon at the sky, then swinging it down and firing forward" ;;
         shot|aim|airaim) echo "aiming a heavy arm cannon and stepping back" ;; side) echo "flying forward punch with his free hand" ;;
         *) echo "heavy boxing punch" ;;
     esac
