@@ -21,11 +21,18 @@ CLIPS = {"idle": ("idle_a2", range(12)), "w0_idle": ("w0_idle_a3", range(12)), "
          "jab": ("jab_a5", range(7)), "jab2": ("jab2_a1", range(7)), "jab3": ("jab3_a5", (0, 1, 2, 3, 11, 12, 13))}
 # the moves, one drawing per pose: seed/drawing of the move's own takes, or move:seed/drawing
 MOVES = {
+    "ftilt": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
+    "utilt": "5/7 5/8 5/2 5/10 5/11 5/12 5/13",
+    "dtilt": "5/7 5/8 5/9 5/10 5/11 5/12 5/7",
+    "dashattack": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
+    "fsmash": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
+    "usmash": "5/7 5/8 5/2 5/3 5/11 5/12 5/13",
+    "dsmash": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
     "w0_jab": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
     "w0_jab2": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
     "w0_jab3": "5/7 5/8 5/2 5/3 5/4 1/12 5/13",
 }
-AIR = {("w0_jab3", 4)}  # clips whose drawings keep their height: "clip" or ("clip", k)
+AIR = {("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
