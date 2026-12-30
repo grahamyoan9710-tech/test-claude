@@ -1,4 +1,4 @@
-"""Batch 4: checked key poses -> keys/, swordless bodies at final scale -> src/, 2x sheet (one row per move) -> vfx-review batch4/r1/."""
+"""Batch 4: checked key poses -> keys/, swordless bodies at final scale -> src/, 2x sheet (one row per move) -> vfx-review batch4/r2/."""
 from mkb4 import *
 from refsheet import font
 from PIL import ImageDraw
@@ -19,7 +19,7 @@ N=[('Lune montante (w0_usmash)',[G,('k0. ramassée, lame basse',F['usmash',0]),(
    ('Chute écarlate, en l\'air (w0_dair)',[A,('k0. lame levée derrière',F['dair',0]),('k1. coupe vers le bas',F['dair',1]),('k2. chute (boucle)',F['dair',2])]),
    ('Chute écarlate, au sol (w0_dsmash)',[('chute (départ)',F['dair',2]),('k0. impact au sol',F['dsmash',0]),('k1. se relève',F['dsmash',1]),ge]),
    ('Serre (w0_fsmash)',[A,('k0. attrape',F['fsmash',0]),('k1. tire vers elle',F['fsmash',1]),('k2. jette au sol',F['fsmash',2]),ae])]
-D=S+'vr/batch4/r1/';os.makedirs(D,exist_ok=True);X0,X1=72,396;CW=(X1-X0)*2;rows=[]
+D=S+'vr/batch4/r2/';os.makedirs(D,exist_ok=True);X0,X1=72,396;CW=(X1-X0)*2;rows=[]
 for t,L in N:
     y0=min(f.getbbox()[1] for _,f in L if f)-6;h=(366-y0)*2;r=Image.new('RGBA',(5*CW,h+84),(242,242,246,255));d=ImageDraw.Draw(r)
     d.text((14,6),t,fill=(20,20,30),font=font(30));d.line((0,44+(361-y0)*2,len(L)*CW,44+(361-y0)*2),fill=(190,190,205),width=2)
