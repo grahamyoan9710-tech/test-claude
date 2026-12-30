@@ -166,7 +166,7 @@ namespace ClashHorizon.Core
                 case FState.Attack:
                 {
                     MoveDef m = f.MoveDef(f.move);
-                    if (IsAerial(f.move))
+                    if (IsAerial(f.move) && m.landMove < 0)
                     {
                         SetState(f, FState.Landing, m.landingLag);
                         Emit(EvType.Land, f.pos, f.id, -1, impact);

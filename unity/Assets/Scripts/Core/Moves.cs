@@ -175,6 +175,7 @@ namespace ClashHorizon.Core
         public bool holdInPlace = false;
         public bool teleportToTarget = false;
         public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
+        public float teleportRange = 0.0f; // with teleportToTarget: only a foe this close (0: any); farther, a blink forward
         public int formIndex = -1;
         public int formFrame = -1;
         public bool isGrab = false;
@@ -231,6 +232,7 @@ namespace ClashHorizon.Core
         public List<(int first, MoveDef second)> moves = new List<(int first, MoveDef second)>();
         public bool kit = false;
         public bool tilts = false;  // the kit's own tilts and forward air play (the others fall back on its M1)
+        public bool combos = false; // its air combos: heavy up launches, heavy in the air chases or slams, grab in the air catches
 
         public WeaponDef Clone()
         {

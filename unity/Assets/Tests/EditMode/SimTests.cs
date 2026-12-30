@@ -954,6 +954,94 @@ namespace ClashHorizon.Tests
             Assert.IsTrue(v.vel.x + v.kbVel.x < 0.0f, "launched away from him");
         }
 
+        // Hakuen's katana air combo: heavy up launches and he follows, heavy in the air blinks to the foe and cuts, heavy
+        // down catches it and dives with it; the landing blow bounces it off the floor (never into it).
+        [Test]
+        public void TestHakuenAirCombo()
+        {
+            foreach (float pct in new[] { 0.0f, 60.0f })
+            {
+                var cfg = Duel(0, 0, 1, false, false);
+                cfg.items = false;
+                var m = new Match(cfg);
+                SkipCountdown(m);
+                var f = m.fighters[0]; var v = m.fighters[1];
+                f.pos = new Vec2(-40, 0); f.facing = 1;
+                v.pos = new Vec2(0, 0); v.percent = pct;
+                m.EquipWeapon(f, 0);
+                var p = new Pad(m);
+                p.Idle(10);
+                p.Run(1, new InputState { smash = true, stick = new Vec2(0, -1) });
+                Assert.AreEqual(USmash, f.move, "heavy up: the launcher");
+                int step = 0;
+                bool caught = false, bounced = false;
+                float lowest = -1e9f;
+                for (int i = 0; i < 200 && !bounced; ++i)
+                {
+                    var s = new InputState();
+                    if (step == 0 && f.move == USmash && f.landedHit && f.moveFrame >= 16) { s.smash = true; step = 1; }
+                    else if (step == 1 && f.move == UAir && f.landedHit && f.moveFrame >= 12) { s.smash = true; s.stick = new Vec2(0, 1); step = 2; }
+                    p.Run(1, s);
+                    caught |= v.state == FState.Captured;
+                    lowest = Math.Max(lowest, v.pos.y);
+                    bounced = f.move == BAir && v.state == FState.Hitstun;
+                }
+                Assert.AreEqual(2, step, $"{pct}%: the launcher and the chase both hit");
+                Assert.IsTrue(caught, $"{pct}%: the slam catches the foe");
+                Assert.IsTrue(bounced, $"{pct}%: the landing blow strikes it");
+                Assert.IsTrue(lowest <= 0.5f, $"{pct}%: never below the floor ({lowest:F1})");
+                Assert.IsTrue(v.kbVel.y < 0.0f, $"{pct}%: bounced up off the floor");
+                Assert.IsTrue(v.percent - pct > 15.0f, $"{pct}%: the whole combo deals its damage ({v.percent - pct:F0})");
+            }
+        }
+
+        // The katana's air grab catches a foe in the air and throws it down; on its cooldown the grab key dodges. The
+        // kit keeps its M1: heavy forward on the ground is the finisher, attack + down in the air the air string.
+        [Test]
+        public void TestHakuenAirGrabAndInputs()
+        {
+            var cfg = Duel(0, 0, 1, false, false);
+            cfg.items = false;
+            var m = new Match(cfg);
+            SkipCountdown(m);
+            var f = m.fighters[0]; var v = m.fighters[1];
+            f.pos = new Vec2(-40, 0); f.facing = 1;
+            v.pos = new Vec2(200, 0);
+            m.EquipWeapon(f, 0);
+            var p = new Pad(m);
+            p.Idle(10);
+            p.Run(1, new InputState { smash = true, stick = new Vec2(1, 0) });
+            Assert.AreEqual(Jab3, f.move, "heavy forward on the ground: the finisher");
+            p.Idle(60);
+            p.Run(1, new InputState { jump = true });
+            p.Idle(8);
+            Assert.IsFalse(f.grounded, "in the air");
+            p.Run(1, new InputState { attack = true, stick = new Vec2(0, 1) });
+            Assert.AreEqual(NAir, f.move, "attack + down in the air: the air string");
+            p.Idle(80);
+
+            f.pos = new Vec2(-40, -300); v.pos = new Vec2(0, -300);
+            f.grounded = v.grounded = false; f.vel = v.vel = new Vec2(0, 0);
+            f.facing = 1;
+            p.Idle(1);
+            p.Run(1, new InputState { grab = true });
+            Assert.AreEqual(FSmash, f.move, "grab in the air: the air grab");
+            bool caught = false;
+            for (int i = 0; i < 40 && v.state != FState.Hitstun; ++i)
+            {
+                p.Idle(1);
+                caught |= v.state == FState.Captured;
+            }
+            Assert.IsTrue(caught, "it catches the foe");
+            Assert.AreEqual(FState.Hitstun, v.state, "then lets it go");
+            Assert.IsTrue(v.kbVel.y > 0.0f, "thrown down");
+            p.Idle(30);
+            if (f.grounded) p.Run(1, new InputState { jump = true });
+            p.Idle(4);
+            p.Run(1, new InputState { grab = true });
+            Assert.AreEqual(FState.AirDodge, f.state, "on its cooldown the grab key dodges");
+        }
+
         // Every ultimate (bare-handed and with each weapon) hits, lets its victim go, and can KO at high percent.
         [Test]
         public void TestAllUltimates()
