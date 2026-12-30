@@ -7,6 +7,8 @@
 # storm, storm_front: a hundred papers climb round the foe and light up, one by one. final: the giant talisman falls on the foe
 # and bursts. Origin = between the feet of the foe.
 # trap: the seal on the floor (loop). seal: it closes and bursts. slam: the glaive hits the floor. Origin = on the floor.
+# Her counter. guard: a wall of papers snaps shut in front of her palm. Origin = between her feet. catch: the blow is stopped there
+# and turned round. riposte: she sends it back through the foe, toward +x. Origin = the middle.
 import math, os, random, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +22,8 @@ KIND, FRONT = VAR.split('_')[0], VAR.endswith('front')
 NF, W, H, OZ, FIRES = {'mark': (24, .8, 1.0, -.1, 1), 'charm': (8, 1.8, .9, 0, 1), 'pop': (15, 2.6, 2.8, 0, 7), 'palm': (8, 2.4, 1.2, 0, 3),
                        'slide': (15, 3.0, 1.8, -.6, 7), 'spiral': (17, 3.6, 3.8, -1.4, 4), 'ward': (26, 2.2, 2.4, -.8, 5),
                        'lift': (12, 1.8, 2.0, .3, 5), 'trap': (24, 2.2, 1.4, -.25, 4), 'seal': (18, 4.0, 4.0, -1.3, 9), 'slam': (17, 4.4, 4.0, -1.3, 9),
-                       'storm': (46, 3.7, 3.3, -1.05, 8), 'final': (30, 4.6, 4.8, -.9, 12)}[KIND]
+                       'storm': (46, 3.7, 3.3, -1.05, 8), 'final': (30, 4.6, 4.8, -.9, 12),
+                       'guard': (17, 3.0, 2.8, -.76, 6), 'catch': (12, 2.8, 2.6, 0, 4), 'riposte': (15, 5.0, 3.6, 0, 14)}[KIND]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, 0, OZ)
 rng = random.Random(5)
@@ -337,6 +340,152 @@ elif VAR in ('trap', 'seal', 'slam'):
                 f = j / life
                 place(ob, pos=(x * eo(f + .15), h * eo(f + .1) * .8), ang=math.atan2(h, x), s=(.13 if j < 2 else .07) * s * (1 - .5 * f), sy=.028 * s * (1 - f), y=-.6)
                 setp(ob, col=INK if i % 6 == 5 else (WHITE, MINT, CREAM)[i % 3], k=0 if i % 6 == 5 else 5 - 3 * f, op=1)
+
+elif VAR == 'guard':
+    N, CX, CZ, R = 5, .06, .62, .52                                    # the wall: papers end to end on an arc, from the floor to over her head
+    SLOT = [-.98 + .49 * i for i in range(N)]
+    SLIP = [paper(f'p{i}', IMG, 2.0 + .3 * i, (0, 8)) for i in range(N)]
+    BACKS = [(arc('b0', R + .075, -1.36, 1.34, .150, 3), 1), (arc('b1', R + .19, .85, -.30, .040, 5), 3), (arc('b2', R + .17, -1.10, -.50, .030, 8), 4)]
+    BIT = [sliver(f's{i}') for i in range(9)]
+    seeds = [(rng.uniform(-1.2, 1.2), rng.uniform(.05, .22), rng.randint(2, 5), rng.uniform(.7, 1.3)) for _ in BIT]
+    HALO = disc('halo', JADE, 1.2)
+
+    def frame(t):
+        gone = t - 12                                                  # the guard drops, or the blow lands: the papers go up in jade fire
+        if gone < 3: place(HALO, pos=(CX + .42, CZ), s=.62, sy=.95, y=.6); setp(HALO, op=.30 * min(1, t / 3) * (1 if gone < 0 else 1 - gone / 3))
+        for ob, t0 in BACKS:
+            q = t - t0
+            if q >= 0: place(ob, pos=(CX, CZ), y=.05, s=1 + .10 * eo(gone / 5)); setp(ob, head=.30 + .72 * eo((q + 1) / 3), ero=-.6 + 2.2 * clamp01(gone / 4), cool=(0, 0, .5, 1)[min(q, 3)] if gone < 0 or gone > 1 else 0, scroll=.09 * q)
+        for i, ob in enumerate(SLIP):                                  # they leave her palm one after the other and lock
+            late = .5 * abs(i - 2)
+            q = t - late
+            if q < 0: continue
+            k = eo((q + .6) / 2.6)
+            a, r = SLOT[i] * k * (1 + .10 * math.sin(math.pi * clamp01(q / 4))), .30 + (R - .30) * k
+            b = eo((gone - .4 * i) / 5) if gone > 0 else 0
+            r += .16 * b
+            ob.hide_render = False
+            ob.location = (CX + r * math.cos(a), -.2 - .01 * i, CZ + r * math.sin(a) + .10 * b * b)
+            ob.scale = (.74 * (1 + .10 * (1 - k)),) * 3
+            ob.rotation_euler = (.12 * math.sin(.7 * t + i), -a - .5 * b * (1, -1)[i % 2], .55 * (1 - k) + .18 * math.sin(.5 * t + 1.3 * i))
+            wave = max(0, 1 - abs((t * .8 - 3) % 8 - i) / 1.2)         # a light runs up the wall
+            lock = q - 2.6
+            setp(ob, lit=3.4 if 0 <= lock < 1 else 3.0 if 0 <= gone < 1 else 1.35 + .9 * wave, burn=-1.0 if gone < 1 else -.25 + 1.9 * clamp01((gone - .5 - .3 * i) / 4))
+        for i in range(FIRES):                                         # spirits burn along its outer edge, and lick upwards
+            q = t - 2 - .7 * i
+            if q < 0: continue
+            a = -1.02 + .40 * i
+            z = (.34, .46, .40, .56, .44, .62)[i] * (min(1, .5 + q * .25) + (.2 if 1 < q <= 3 else 0)) * (1 - clamp01((gone - 1) / 4)) * (1.25 if 0 <= gone < 2 else 1)
+            if z > .04: flame(i, t + 3 * i, pos=(CX + (R + .10) * math.cos(a), CZ + (R + .10) * math.sin(a)), ang=-math.pi / 2 - .75 * math.cos(a) * (1 - .35 * i / 5), s=z, sy=z * 1.15, y=.02 + .01 * i)
+        for i, (ob, (a, d, t0, z)) in enumerate(zip(BIT, seeds)):
+            for q in (t - t0, gone - i % 3):
+                if 0 <= q < 5:
+                    r = R + .06 + d * eo((q + 1) / 5) * (1.6 if gone >= 0 else 1)
+                    place(ob, pos=(CX + r * math.cos(a), CZ + r * math.sin(a)), ang=a, s=.10 * z * (1 - q / 5) + .01, sy=.026 * z * (1 - q / 6), y=-.5); setp(ob, col=(WHITE, MINT, CREAM)[i % 3], k=4.5, op=1)
+
+elif VAR == 'catch':
+    DARK = [(0.0, INK), (.50, DEEP), (.70, JADE), (.86, MINT)]
+    HALO, GLINT = disc('halo', JADE, 1.5), burst('glint', 4, .03, LIGHT, 1, 2.6)
+    BLOT, RIMS = burst('blot', 9, .50, DARK, 4), burst('rims', 7, .30, LIGHT, 9, 1.4)
+    TURN = [(arc(f'a{i}', r, a0, a0 + da, w, 3 + i), t0, z) for i, (r, a0, da, w, t0, z) in
+            enumerate(((.40, 2.6, 2.3, .125, 1, 1.0), (.40, 5.75, 2.1, .110, 1, 1.0), (.60, .9, 1.35, .060, 2, 1.1), (.60, 3.9, 1.2, .050, 2, 1.1), (.22, .2, 2.4, .050, 1, 1.0)))]
+    PULL = [sliver(f'l{i}', 1.6) for i in range(12)]                    # the blow's own lines, drawn into her palm
+    lines = [(rng.uniform(-.85, .85), rng.uniform(.55, 1.15), rng.choice((0, 0, 1, 1, 2))) for _ in PULL]
+    BIT = [sliver(f's{i}') for i in range(20)]
+    fly = [(rng.uniform(0, math.tau), rng.uniform(.40, 1.05), rng.choice((2, 2, 3, 4)), rng.randint(4, 8), rng.uniform(.7, 1.4)) for _ in BIT]
+    HALF = [paper(f'h{i}', IMG, 4.0 + i, ((4, 8), (0, 4), (0, 8))[i % 3]) for i in range(4)]
+
+    def frame(t):
+        if t < 8: place(HALO, s=(.55, .85, .95, .95, .9, .85, .8, .75)[t], y=.6); setp(HALO, op=(.8, .7, .6, .5, .4, .3, .2, .1)[t])
+        if t < 3: place(GLINT, ang=(.12, .5, .7)[t], s=(1.05, 1.15, .6)[t], sy=(1.05, .8, .3)[t], y=-.6)
+        if t < 5: place(BLOT, s=(.34, .50, .46, .40, .30)[t], ang=-.5 * t, y=-.1); setp(BLOT, inner=(-1, -1, -1, .35, .8)[t])
+        if t in (0, 1, 2, 3): place(RIMS, s=(.62, .74, .80, .84)[t], ang=.25, y=.2); setp(RIMS, inner=(-1, .30, .70, .95)[t], cool=(0, 0, .3, .8)[t])
+        for ob, t0, z in TURN:                                         # the force goes round her hand instead of through it
+            q = t - t0
+            if not 0 <= q <= 9: continue
+            place(ob, ang=-(1.0 * q + .12 * q * q) if q < 6 else -(1.0 * 6 + .12 * 36 + .7 * (q - 6)), s=z * (.72 + .55 * eo((q + 1) / 6)), sy=z * (.72 + .55 * eo((q + 1) / 6)) * .92, y=-.2)
+            setp(ob, head=(.7, 1.01)[min(q, 1)], ero=-.6 if q < 3 else -.45 + 2.0 * clamp01((q - 2) / 6), cool=(0, 0, .45, 1)[min(q, 3)], scroll=.25 * q)
+        for i, (ob, (a, r, t0)) in enumerate(zip(PULL, lines)):
+            q = t - t0
+            if not 0 <= q < 4: continue
+            r = r * (1 - ei((q + 1) / 5)) + .10
+            place(ob, pos=(r * math.cos(a), r * math.sin(a)), ang=a, s=.17 * (1 - q / 6), sy=.022, y=-.4); setp(ob, col=(WHITE, CREAM, (1.0, .10, .04))[i % 3], k=4.5, op=1)
+        for i, ob in enumerate(HALF):
+            f = (t - 1) / 9
+            if not 0 <= f < 1: continue
+            a = (.9, 2.3, -.7, -2.4)[i] - 1.6 * eo(f)
+            ob.hide_render = False
+            ob.location, ob.scale = ((.30 + .50 * eo(f)) * math.cos(a), -.5, (.30 + .50 * eo(f)) * math.sin(a)), (.66,) * 3
+            ob.rotation_euler = (2.0 * f * (1, -1)[i % 2], a, 1.2 * f)
+            setp(ob, lit=2.8 if t < 3 else 1.4, burn=-.25 + 1.9 * clamp01((t - 3) / 6))
+        for i, (ob, (a, far, t0, life, z)) in enumerate(zip(BIT, fly)):
+            q = t - t0
+            if not 0 <= q < life: continue
+            f = q / life
+            r, b = far * eo((q + 1.2) / 6), a - .9 * f                 # they spin off with it
+            place(ob, pos=(r * math.cos(b), r * math.sin(b)), ang=b - .7, s=(.13 if q < 2 else .07) * z * (1 - .5 * f), sy=.028 * z * (1 - f), y=-.55)
+            setp(ob, col=INK if i % 5 == 4 else (WHITE, MINT, CREAM)[i % 3], k=0 if i % 5 == 4 else 5 - 3 * f, op=1)
+
+elif VAR == 'riposte':
+    RED = (1.0, .07, .03)
+    DARK = [(0.0, INK), (.42, DEEP), (.66, JADE), (.86, MINT)]
+    HALO, GLINT = disc('halo', JADE, 1.5), burst('glint', 4, .03, LIGHT, 1, 2.6)
+    FORE, REAR = burst('front', 9, .34, LIGHT, 6), burst('rear', 11, .30, DARK, 12, 1.4)
+    SWEEP = [(arc(f'a{i}', r, a0, a0 + da, w, 3 + i), t0) for i, (r, a0, da, w, t0) in
+             enumerate(((.66, 2.3, -2.2, .17, 0), (.60, 4.4, 1.5, .12, 0), (.92, 1.3, -.9, .06, 1), (.86, 5.3, .8, .05, 1)))]   # two hands of water that close past the foe
+    LANCE = [sliver(f'l{i}', .5) for i in range(16)]
+    spear = [(rng.uniform(-.42, .42), rng.uniform(.7, 1.9), rng.choice((0, 0, 1, 1, 2, 3)), rng.uniform(.6, 1.3)) for _ in LANCE]
+    SPARK = [sliver(f's{i}') for i in range(22)]
+    fly = [(rng.uniform(0, math.tau), rng.uniform(.45, 1.35), rng.choice((1, 1, 2, 3)), rng.randint(5, 11), rng.uniform(.7, 1.5)) for _ in SPARK]
+    SLIPS = [paper(f'p{i}', IMG, 3.0 + i, (0, 8)) for i in range(7)]
+    toss = [(rng.uniform(-.75, .75) + (math.pi if i == 6 else 0), rng.uniform(.7, 1.5), rng.uniform(-2, 2)) for i in range(7)]
+    WAVE = [(0, .02, 1.75, .92, 0), (.10, .30, 1.35, .80, 0), (-.10, -.27, 1.42, .80, 0), (.16, .62, .92, .70, 1), (-.17, -.55, .98, .70, 1), (.03, .15, 1.25, .60, 2), (-.05, -.13, 1.15, .60, 3), (.12, .95, .62, .55, 2), (-.12, -.85, .60, .55, 2)]
+
+    def frame(t):
+        if t < 8: place(HALO, pos=(.10, 0), s=1.0 + .12 * t, y=.6); setp(HALO, op=.75 * (1 - t / 8))
+        if t < 3: place(GLINT, ang=.04, s=(1.6, 2.1, 1.2)[t], sy=(1.0, .75, .3)[t], y=-.6)
+        if t <= 3: place(FORE, pos=(.06, 0), s=(.55, .95, 1.0, .98)[t], ang=.15, y=-.1); setp(FORE, inner=(-1, -1, .40, .80)[t], cool=(0, 0, .3, .9)[t])
+        if 1 <= t <= 6: place(REAR, pos=(.10, 0), s=(0, 1.0, 1.22, 1.32, 1.38, 1.42, 1.45)[t], ang=-.1, y=.1); setp(REAR, inner=(-1, -1, -1, .50, .85, 1.02, 1.1)[t])
+        for ob, t0 in SWEEP:
+            q = t - t0
+            if not 0 <= q <= 9: continue
+            place(ob, pos=(-.10 + .55 * eo(q / 7), 0), s=.62 + .75 * eo((q + 1) / 6), sy=.55 + .55 * eo((q + 1) / 6), y=-.15)
+            setp(ob, head=(.62, 1.01)[min(q, 1)], ero=-.6 if q < 2 else -.45 + 2.0 * clamp01((q - 1) / 8), cool=(0, 0, .45, 1)[min(q, 3)], scroll=.22 * q)
+        for i, (z0, lean, size, w, t0) in enumerate(WAVE):             # the blow goes back through the foe as one blaze
+            q = t - t0
+            life = 5 + (i * 2) % 3
+            if not 0 <= q < life: continue
+            f = q / life                                               # rooted in her palm, its tongues ahead: they shoot out, tear off and thin to threads
+            x, z = -.22 + .95 * f ** 1.5 * math.cos(lean), z0 + .95 * f ** 1.5 * math.sin(lean) + .10 * f * f
+            s = size * (.55, 1.05, 1.12, 1.08)[min(q, 3)]
+            setp(flame(i, 2 * t + 3 * i, pos=(x, z), ang=math.pi + lean + .10 * math.sin(t + 2 * i), s=s * (1 - .35 * f * f), sy=s * w * (1 - f ** 1.5) + .012, y=-.25 - .01 * i), cool=clamp01((f - .30) * 1.8))
+        for i, (x, z, h, t0) in enumerate(((.02, -.22, .52, 4), (.24, .02, .62, 5), (-.10, .10, .44, 5), (.36, -.30, .40, 6), (.14, .30, .36, 7))):
+            q = t - t0                                                 # what is left of it burns on the foe
+            if not 0 <= q < 9: continue
+            f = q / 9
+            k = h * min(1, .6 + .2 * q) * (1 - .6 * f * f)
+            setp(flame(i + 9, t + 3 * i, pos=(x + .10 * f, z + .22 * f), ang=-math.pi / 2 - .5 * (1 - f), s=k, sy=k * 1.2 * (1 - f ** 2) + .01, y=-.3), cool=clamp01((f - .4) * 1.6))
+        for i, (ob, (z, L, t0, w)) in enumerate(zip(LANCE, spear)):    # hard slivers along the blow, red and black among the light
+            q = t - t0
+            if not 0 <= q < 6: continue
+            f = q / 6
+            place(ob, pos=(-.35 + (L + .6) * eo((q + 1) / 5), z * (1 + .5 * f)), ang=z * .55, s=.42 * w * (1 - f) + .02, sy=.050 * w * (1 - f), y=-.45)
+            setp(ob, col=(WHITE, RED, INK, MINT, RED)[i % 5], k=(5, 3.2, 0, 4, 3.2)[i % 5], op=1)
+        for i, (ob, (a, far, spin)) in enumerate(zip(SLIPS, toss)):
+            f = (t - .5) / 15
+            if not 0 < f < 1: continue
+            r = .15 + far * eo(f * 1.4)
+            ob.hide_render = False
+            ob.location, ob.scale = (r * math.cos(a), -.5, r * math.sin(a) * .8 - .22 * f * f), (.72,) * 3
+            ob.rotation_euler = (spin * 2 * f, 1.4 * f * spin - a, spin * 3 * f)
+            setp(ob, lit=2.6 if t < 3 else 1.4, burn=-.25 + 1.9 * clamp01((t - 5 - i % 4) / 7))
+        for i, (ob, (a, far, t0, life, z)) in enumerate(zip(SPARK, fly)):
+            q = t - t0
+            if not 0 <= q < life: continue
+            f = q / life
+            r = far * eo((q + 1.5) / 7)
+            place(ob, pos=(r * math.cos(a) + .25 * eo(q / 6), r * math.sin(a) * .8 + .08 * f * f), ang=a, s=(.15 if q < 2 else .07) * z * (1 - .5 * f), sy=.030 * z * (1 - f), y=-.5)
+            setp(ob, col=INK if i % 6 == 5 else (WHITE, MINT, CREAM, RED)[i % 4], k=0 if i % 6 == 5 else 5 - 3 * f, op=1)
 
 elif KIND == 'storm':
     LITIMG = paper_picture((1.0, 1.0, .9), 1, (.08, .85, .62))
