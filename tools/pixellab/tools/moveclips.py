@@ -82,7 +82,9 @@ MOVES = {  # move: (take, drawing[, wrist, degrees upwards[, far: the darker han
     "sspecial": [("glide_a1", 7), ("glide_a1", 9), ("glide_a2", 9), ("throwa_a1", 8, (180, 153), 20, "far"), ("throwa_a1", 1, (180, 153), 16, "far"), ("jab_b2", 12), ("jab_b2", 13)],
     "uspecial": [("usmash_a1", 8), ("air_a1", 8), ("air_a1", 10), ("air_a1", 11), ("air_a1", 12)],
     "dspecial": [("skilla_a1", 7, (155, 164), 30), ("skilla_a2", 7, (155, 164), 34), ("skillb_a1", 8, (179, 163), 8), ("skillb_a1", 9, (175, 177), -28), ("jab2_b1", 12), ("jab2_b1", 13)],
-    "ultimate": [("skillc_a1", 0), ("skillc_a1", 1), ("skillc_a2", 2), ("skillc_a2", 9), ("skillc_a2", 3), ("skillc_a2", 10), ("skillc_a2", 4), ("skillc_a2", 11)],
+    "ultimate": [("spirita_a1", 7), ("spirita_a1", 8), ("spirita_a1", 2), ("spirita_a1", 3), ("ultfix_a1", 9), ("ultfix_a1", 3), ("spirita_a1", 5), ("spirita_a2", 13),
+                 ("spiritb_a1", 7), ("ultfix_a1", 7, (202, 177), 64), ("ultfix_a1", 8, (207, 182), 64), ("spiritb_a1", 3, (184, 173), 52), ("spiritb_a1", 11), ("spiritb_a1", 12), ("jab_b2", 13)],
+    "w1_ultimate": [("skillc_a1", 0), ("skillc_a1", 1), ("skillc_a2", 2), ("skillc_a2", 9), ("skillc_a2", 3), ("skillc_a2", 10), ("skillc_a2", 4), ("skillc_a2", 11)],
     "victory": [("throwb_a2", 7), ("throwb_a2", 13), ("skillc_a2", 12), ("skillc_a2", 6), ("skillc_a2", 13), ("skillc_a2", 12), ("throwb_a2", 13)],
     "jab3": [("jab3wind_a1", 8), ("jab3wind_a1", 11), ("jab3_b2", 9), ("jab3_b2", 3), ("jab3_b2", 11), ("jab3_b2", 12), ("jab3_b2", 13)],
 }
@@ -98,6 +100,7 @@ TRIM = {  # scraps of ribbon that PixelLab left beside a leg: boxes (x0, y0, x1,
     ("down_a1", 10): [(110, 160, 130, 160, 142, 185, 139, 200, 128, 200, 120, 185)], **{("hang_a1", i): [(134, 178, 149, 175, 149, 198, 139, 198, 139, 191, 134, 186)] for i in (6, 13)}, ("hang_a2", 11): [(92, 118, 98, 129)], ("throwb_a1", 12): [(138, 227, 151, 240)],
     ("throwa_a2", 11): [(122, 161, 136, 172), (80, 135, 88, 148)], ("throwa_a1", 4): [(164, 184, 179, 183, 179, 193, 167, 194)],
     ("throwa_a1", 1): [(183, 157, 200, 165)], ("throwa_a1", 8): [(183, 157, 200, 165)], ("skillb_a2", 11): [(157, 212, 164, 223)],
+    ("spiritb_a1", 7): [(177, 189, 188, 199)], ("spiritb_a1", 3): [(161, 187, 168, 189, 178, 188, 180, 186, 188, 186, 188, 196, 172, 195, 166, 192)], ("ultfix_a1", 8): [(206, 184, 214, 185)],
     ("ftilt_a1", 4): [(112, 181, 119, 191), (189, 150, 204, 169)], ("ftilt_a1", 11): [(189, 150, 204, 169)],
 }
 AIR = "nair", "fair", "bair", "uair", "dair"          # these takes keep the height they were drawn at, and so do these drawings
@@ -182,6 +185,20 @@ GLAIVE = {
                     ("w0_jab2_a1", 3, (174, 189), (185, 160), dict(at=-34, swing=-60)), ("w0_jab2_a1", 10, (178, 186), (179, 177), dict(angle=-45, at=-28, swing=-100, head=1)),
                     ("w0_jab2_a1", 11, (163, 180), (170, 184), dict(angle=-45, at=-24, swing=-20, head=1)), ("w0_jab2_a1", 12, (123, 168), (161, 181), dict(at=-32)),
                     ("w0_jab2_a1", 13, (110, 165), (155, 183))],
+    "w0_ultimate": [("moona_a1", 7, None, (74, 186), dict(angle=189, at=-8, up=1, hidden=1, stamp=0, head=1)),
+                    ("moona_a1", 8, None, (194, 187), dict(angle=2, at=-34, swing=-60, cover=(150, 166, 192, 180, 188, 197, 150, 198))),
+                    ("moona_a1", 2, None, (71, 194), dict(angle=203, at=-14, up=1, swing=-40, head=1)),
+                    ("ultfix_a1", 4, (135, 198), (195, 152), dict(up=1, swing=-40)), ("ultfix_a1", 12, (141, 187), (183, 126), dict(up=1, swing=-15)),
+                    ("moona_a1", 4, (147, 173), (167, 187), dict(angle=75, at=-34, swing=-50, air=1, blot=(172, 180, 184, 194))),
+                    ("moona_a1", 12, None, (175, 191), dict(angle=-6, at=-34, swing=-60, blot=(176, 196, 188, 208), cover=(132, 170, 172, 184, 172, 200, 134, 204))),
+                    ("moona_a1", 13, None, (99, 196), dict(angle=203, at=-14, up=1, head=1)),
+                    ("ultfix_a2", 13, None, (106, 174), dict(angle=215, at=-30, up=1, swing=30)),
+                    ("moonb_a1", 7, None, (76, 134), dict(angle=140, at=-24, air=1, head=1)),
+                    ("moonb_a1", 8, None, (170, 172), dict(angle=-50, at=-30, swing=-110, air=1, cover=(118, 136, 150, 134, 168, 158, 168, 172, 124, 172))),
+                    ("moonb_a1", 9, None, (177, 205), dict(angle=-30, at=-18, swing=-60, cover=(132, 172, 160, 176, 176, 200, 172, 214, 136, 216))),
+                    ("moonb_a1", 10, None, (182, 194), dict(angle=-30, at=-18, swing=-50, head=1, cover=(128, 178, 160, 182, 172, 198, 166, 214, 132, 220))),
+                    ("moonb_a1", 11, None, (155, 187), dict(angle=-26, at=-30, swing=20, cover=(112, 170, 126, 162, 150, 182, 148, 214, 122, 212))),
+                    ("moonb_a1", 12, (128, 173), (166, 178), dict(swing=10)), ("w0_jab_a1", 13, (110, 165), (155, 182))],
 }
 # Talismans: (take, drawing, options). near: the fist that holds the bundle, else it hangs from her belt; swing: its
 # sway; slips: the papers in a hand, that fist first, then (degrees, foot) of each; air: keeps the height it was drawn at

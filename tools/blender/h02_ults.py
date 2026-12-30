@@ -72,7 +72,7 @@ def heated(col, where, heat):
 if VAR == 'great':
     S, BACK = 2.5, -22                                                 # its size, and how far behind her it stands (sheet px)
     # What her clip shows: (drawing, tick it starts at). The sheet starts at tick 30, 3 ticks a picture.
-    SHOWS = [(1, 30), (2, 42), (3, 52), (4, 58), (5, 70), (6, 82), (7, 98), (8, 116), (9, 122), (10, 136), (11, 142), (12, 148)]
+    SHOWS = [(1, 30), (2, 42), (3, 52), (4, 58), (5, 64), (6, 70), (7, 82), (8, 98), (9, 116), (10, 122), (11, 136), (12, 142), (13, 148)]
     import moveclips
     model, d = moveclips.body('pain_a1', 0)
     FACE = np.roll(model, -d, 0)[133:147, 109:125, :3].astype(int)
