@@ -60,7 +60,7 @@ namespace ClashHorizon.Game
             int by = e.a >= 0 ? e.a : e.b >= 0 ? F[e.b].lastHitBy : -1;
             if (by < 0 || by >= F.Count || F[by].def.hero != Hero.H03 || FxArt.InfoOf("pfx_h03_hit1") == null) return false;
             var f = F[by];
-            int mv = e.a >= 0 && f.CurrentMove() != null ? f.move : -1, side = mv == BAir ? -f.facing : f.facing;
+            int mv = e.a >= 0 && f.CurrentMove() != null ? f.move : -1, side = mv is BAir or BThrow ? -f.facing : f.facing;
             string name = mv < 0 ? "hit1" : kH03Stars.TryGetValue(mv, out var s) ? s : "hit1";
             float size = 1.0f;
             if (mv == FinalSmash)
