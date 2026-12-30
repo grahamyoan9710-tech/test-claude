@@ -18,6 +18,8 @@ from h02_kit import WHITE, clamp01, disc, eo, flat_mat, mk, place, setp
 
 VAR, SHEET = sys.argv[1], sys.argv[2]
 kit.PREFIX = 'pfx_h03_'
+ALOFT = VAR in ('hit3a', 'g3a')   # the rising hit in the air: no floor under it
+if ALOFT: VAR = VAR[:-1]
 GAUNT = VAR in ('g1', 'g2', 'g3')
 NAME = VAR
 if GAUNT: VAR = 'hit' + VAR[1]
@@ -30,6 +32,31 @@ WAYS = dict(
     trail_g2=([(22, 78), (59, 60), (88, 82), (112, 97)], (.55, 1, 1, 1, 1), 2.0),
     trail_g3=([(-32, 58), (-6, 40), (40, 54), (68, 90), (70, 126), (60, 154)], (.22, .5, .85, 1, 1, 1, 1, 1), 1.7),
 )
+# t_<move>, t_w0_<move>: read from the poses of the move (pxa/h03/skel): the fist (N near, F far) and the poses it goes through
+FAST, ROUND = (.6, 1, 1, 1, 1), (.3, .62, .9, 1, 1, 1, 1)
+FISTS = dict(ftilt=('N', 1, 2, FAST), utilt=('F', 0, 4, ROUND), dtilt=('F', 0, 2, FAST), dashattack=('N', 1, 2, FAST), fsmash=('N', 1, 3, FAST),
+             usmash=('NF', 1, 2, FAST), dsmash=('NF', 1, 2, FAST), nair=('NF', 1, 2, FAST), fair=('N', 1, 4, ROUND), bair=('N', 1, 3, FAST),
+             uair=('F', 0, 3, FAST), dair=('N', 1, 2, FAST), skillb=('N', 2, 4, FAST), skillc=('N', 0, 4, ROUND), skilld=('F', 2, 4, FAST), side=('F', 1, 2, FAST))
+
+
+def fists(name):
+    import json
+    w0 = name[2:5] == 'w0_'
+    move = name[5:] if w0 or name[2:5] == 'w1_' else name[2:]
+    hands, a, b, head = FISTS[move]
+    fs = [{j['label']: np.array([j['x'], j['y']]) * 256 for j in f} for f in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pixellab', 'pxa', 'h03', 'skel', name[2:] + '.json')))['frames']]
+    ways = []
+    for h in hands:
+        side = 'RIGHT' if h == 'N' else 'LEFT'; p = []
+        for f in fs[a:b + 1]:
+            v = f[side + ' ARM'] - f[side + ' ELBOW']
+            q = f[side + ' ARM'] + v / max(np.hypot(*v), 1) * (12 if w0 else 6)   # the middle of the fist
+            p.append((q[0] - 118.5, 243 - q[1]))
+        ways.append(p)
+    return ways, head, 2.0 if w0 else 1.15
+
+
+if VAR.startswith('t_'): WAYS[VAR] = fists(VAR); TRAIL = True
 # pictures, canvas, where the origin is from its middle (floor effects: the origin is on the floor)
 SKILLS = dict(stake_in=(10, 520, 520, 0, -1.2), stake=(8, 300, 300, 0, -.5), stake_out=(8, 360, 360, 0, -.5), boom=(14, 900, 900, 0, -1.6),
               bolt=(9, 640, 640, 0, -.9), aura=(12, 360, 360, 0, -.6), over=(12, 860, 860, 0, 0), geyser=(12, 760, 760, 0, -1.6),
@@ -148,7 +175,7 @@ def show():
 glow = disc('glow', VIO, 1.5)
 rng = random.Random(SEED)
 S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1) * dict(g1=1.02, g2=1.12, g3=1.22).get(NAME, 1)
-FLOOR = -.775                                  # hit3: how far the floor is under the fist
+FLOOR = -.30 if ALOFT else -.775                                  # hit3: how far the floor is under the fist
 AIM = dict(hit1=0, hit2=0, hit3=1.25, crit=.1).get(VAR, 0)
 WIDE = dict(hit1=1.0, hit2=.40, hit3=.60, crit=1.7).get(VAR, 1)
 SPARK = []
@@ -198,7 +225,7 @@ def hit(t):
         top = (.35, .85, .95, .98, 1.0, 1.0, 1.0)[c]
         w = (.034, .062, .050, .036, .026, .017, .010)[c]
         zap((-.05 + .05 * f, lo), math.pi / 2 - .06, top - lo, w, r, 3 if c < 4 else 2 if c < 6 else 1, 11, .042, 4 if c < 5 else 2, .12, 1.25 - .6 * f)
-        if c < 6:
+        if c < 6 and not ALOFT:
             for sd in (-1, 1):                                   # and along the floor
                 zap((-.02, FLOOR + .015), math.pi / 2 - sd * (math.pi / 2 - .10), (.26, .46, .52, .46, .36, .24)[c], .017 * (1 - f), r, 3 if c < 3 else 2, 6, .07, 1, .5, .7)
     if VAR == 'hit2' and 1 <= c <= 5:                            # air split by the punch: thin lines, no ring
@@ -244,7 +271,12 @@ HEAD = {'trail1': (.62, 1, 1, 1, 1), 'trail2': (.5, 1, 1, 1, 1), 'trail3': (.22,
 
 def trail(t):
     fist, head, wide = WAYS.get(VAR) or (FIST[VAR], HEAD[VAR], 1)
-    p = spline(fist); n = len(p)
+    ways = fist if isinstance(fist[0], list) else [fist]
+    for k, w in enumerate(ways): fist_trail(t, spline(w), head, wide, k)
+
+
+def fist_trail(t, p, head, wide, seed):
+    n = len(p)
     rise = NF > 6
     late = max(0, t - (2 if rise else 1)) / (NF - (2 if rise else 1))
     i1, i0 = int(head[t] * (n - 1)) + 1, int(late ** .8 * (n - 6))
@@ -253,7 +285,7 @@ def trail(t):
     u = np.linspace(0, 1, len(q))
     w = min(1, len(q) / 26) * (.034 if rise else .024) * wide * (1 - .7 * late) * u ** .8 * np.clip((1.02 - u) * 3.2, 0, 1)
     rimmed(q[::3], list(w[::3]), 3 if late < .35 else 2 if late < .65 else 1, k=.9)
-    r = random.Random(t // 2 + 5)
+    r = random.Random(t // 2 + 5 + seed * 9)
     for j in range(4 if rise else 2):                            # small arcs jump off the path
         i = r.randint(len(q) // 3, len(q) - 2); d = q[i + 1] - q[i]
         zap(tuple(q[i]), math.atan2(d[1], d[0]) + r.choice((-1, 1)) * r.uniform(.5, 1.3) + math.pi * (r.random() < .4), r.uniform(.10, .22), .008, r, 3 if late < .5 else 2, 4, .14, 0, .6, .45)
@@ -531,4 +563,4 @@ def frame(t):
     show()
 
 
-kit.write_sheet(NAME, SHEET, NF, frame, W, H, OX, OZ)
+kit.write_sheet(NAME + 'a' * ALOFT, SHEET, NF, frame, W, H, OX, OZ)
