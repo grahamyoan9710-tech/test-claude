@@ -1,0 +1,1671 @@
+{
+ "status": "done",
+ "job_id": "08e898cf-3c84-4895-b20e-99317fd2e15b",
+ "tool": "animate_with_skeleton_v3",
+ "args": {
+  "first_frame_url": "upload:a72e5199-0fb2-4688-a14f-b4865d282ebf",
+  "description": "an adult man with short messy spiky lavender-white hair, two curved violet horns, violet eyes, a short white hooded jacket with short wide sleeves, black and gold shoulder patches, violet lining and gold studs, a long white and violet cloth tail hanging behind it, a violet crop top, a bare stomach, a violet belt with a gold buckle and hanging violet straps, baggy dark violet-grey cargo trousers with side pockets, big black, violet and white boots, a big mechanical power gauntlet with violet plates and gold rings on each hand and forearm, closed in fists",
+  "action": "punching the ground",
+  "direction": "south-east",
+  "view": "side",
+  "first_frame_keypoints": [
+   {
+    "x": 0.5042,
+    "y": 0.5195,
+    "label": "NOSE",
+    "z_index": 0
+   },
+   {
+    "x": 0.4532,
+    "y": 0.5573,
+    "label": "NECK",
+    "z_index": -1
+   },
+   {
+    "x": 0.3838,
+    "y": 0.5488,
+    "label": "RIGHT SHOULDER",
+    "z_index": -1
+   },
+   {
+    "x": 0.3236,
+    "y": 0.6491,
+    "label": "RIGHT ELBOW",
+    "z_index": 0
+   },
+   {
+    "x": 0.4054,
+    "y": 0.6213,
+    "label": "RIGHT ARM",
+    "z_index": 0
+   },
+   {
+    "x": 0.5227,
+    "y": 0.5658,
+    "label": "LEFT SHOULDER",
+    "z_index": -1
+   },
+   {
+    "x": 0.5737,
+    "y": 0.626,
+    "label": "LEFT ELBOW",
+    "z_index": 0
+   },
+   {
+    "x": 0.6586,
+    "y": 0.5905,
+    "label": "LEFT ARM",
+    "z_index": 0
+   },
+   {
+    "x": 0.427,
+    "y": 0.7016,
+    "label": "RIGHT HIP",
+    "z_index": -1
+   },
+   {
+    "x": 0.3884,
+    "y": 0.8128,
+    "label": "RIGHT KNEE",
+    "z_index": 0
+   },
+   {
+    "x": 0.3251,
+    "y": 0.8977,
+    "label": "RIGHT LEG",
+    "z_index": -1
+   },
+   {
+    "x": 0.4918,
+    "y": 0.697,
+    "label": "LEFT HIP",
+    "z_index": -1
+   },
+   {
+    "x": 0.5567,
+    "y": 0.7911,
+    "label": "LEFT KNEE",
+    "z_index": 0
+   },
+   {
+    "x": 0.5551,
+    "y": 0.9008,
+    "label": "LEFT LEG",
+    "z_index": -1
+   },
+   {
+    "x": 0.481,
+    "y": 0.504,
+    "label": "RIGHT EYE",
+    "z_index": -1
+   },
+   {
+    "x": 0.5165,
+    "y": 0.504,
+    "label": "LEFT EYE",
+    "z_index": -1
+   },
+   {
+    "x": 0.444,
+    "y": 0.4855,
+    "label": "RIGHT EAR",
+    "z_index": -2
+   },
+   {
+    "x": 0.5134,
+    "y": 0.4855,
+    "label": "LEFT EAR",
+    "z_index": -2
+   }
+  ],
+  "keypoints": [
+   [
+    {
+     "x": 0.4738,
+     "y": 0.5326,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4228,
+     "y": 0.5744,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3218,
+     "y": 0.5764,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.2551,
+     "y": 0.5223,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.2969,
+     "y": 0.4609,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5161,
+     "y": 0.5731,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5748,
+     "y": 0.6359,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.5625,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.402,
+     "y": 0.7172,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4153,
+     "y": 0.8376,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3242,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4856,
+     "y": 0.7126,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5746,
+     "y": 0.7947,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4506,
+     "y": 0.5171,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4861,
+     "y": 0.5171,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4136,
+     "y": 0.4986,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.483,
+     "y": 0.4986,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4514,
+     "y": 0.5317,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4004,
+     "y": 0.5734,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.2887,
+     "y": 0.5885,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.265,
+     "y": 0.5059,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.2771,
+     "y": 0.4326,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5016,
+     "y": 0.5606,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5654,
+     "y": 0.6182,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.5469,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.3907,
+     "y": 0.7133,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4084,
+     "y": 0.8331,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3203,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4813,
+     "y": 0.7087,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5674,
+     "y": 0.7938,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.543,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4282,
+     "y": 0.5162,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4637,
+     "y": 0.5162,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.3912,
+     "y": 0.4977,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.4606,
+     "y": 0.4977,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.6438,
+     "y": 0.662,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5928,
+     "y": 0.6842,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.6049,
+     "y": 0.6833,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6278,
+     "y": 0.7661,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6763,
+     "y": 0.8223,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5957,
+     "y": 0.6977,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6197,
+     "y": 0.7802,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5781,
+     "y": 0.7188,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4973,
+     "y": 0.7993,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4198,
+     "y": 0.8923,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3125,
+     "y": 0.8867,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5152,
+     "y": 0.7947,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6363,
+     "y": 0.7927,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.6206,
+     "y": 0.6465,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6561,
+     "y": 0.6465,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5836,
+     "y": 0.628,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.653,
+     "y": 0.628,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.6496,
+     "y": 0.6745,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5986,
+     "y": 0.6967,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.6108,
+     "y": 0.6964,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6324,
+     "y": 0.7796,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6801,
+     "y": 0.8364,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.6008,
+     "y": 0.7103,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6233,
+     "y": 0.7933,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5781,
+     "y": 0.7344,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4973,
+     "y": 0.8071,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4192,
+     "y": 0.8996,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3125,
+     "y": 0.8867,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5152,
+     "y": 0.8025,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6359,
+     "y": 0.7927,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.6264,
+     "y": 0.659,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6619,
+     "y": 0.659,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5894,
+     "y": 0.6405,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.6588,
+     "y": 0.6405,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.5891,
+     "y": 0.6017,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5381,
+     "y": 0.6317,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.5132,
+     "y": 0.6125,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5356,
+     "y": 0.6954,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.75,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5722,
+     "y": 0.6547,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6129,
+     "y": 0.7303,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.6562,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.47,
+     "y": 0.768,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4314,
+     "y": 0.8828,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3242,
+     "y": 0.8906,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5113,
+     "y": 0.7634,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6288,
+     "y": 0.7928,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6094,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5659,
+     "y": 0.5862,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6014,
+     "y": 0.5862,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5289,
+     "y": 0.5677,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.5983,
+     "y": 0.5677,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4728,
+     "y": 0.51,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4218,
+     "y": 0.5556,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3364,
+     "y": 0.5591,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.3051,
+     "y": 0.6391,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.375,
+     "y": 0.6641,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5034,
+     "y": 0.5528,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5873,
+     "y": 0.5712,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6596,
+     "y": 0.5545,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4106,
+     "y": 0.6977,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4196,
+     "y": 0.8185,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3438,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4848,
+     "y": 0.6931,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5555,
+     "y": 0.7914,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4496,
+     "y": 0.4945,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4851,
+     "y": 0.4945,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4126,
+     "y": 0.476,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.482,
+     "y": 0.476,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4728,
+     "y": 0.51,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4218,
+     "y": 0.5556,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3364,
+     "y": 0.5591,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.3051,
+     "y": 0.6391,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.375,
+     "y": 0.6641,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5034,
+     "y": 0.5528,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5893,
+     "y": 0.5509,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6556,
+     "y": 0.5176,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4106,
+     "y": 0.6977,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4196,
+     "y": 0.8185,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3438,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4848,
+     "y": 0.6931,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5555,
+     "y": 0.7914,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4496,
+     "y": 0.4945,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4851,
+     "y": 0.4945,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4126,
+     "y": 0.476,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.482,
+     "y": 0.476,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4738,
+     "y": 0.5326,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4228,
+     "y": 0.5744,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3218,
+     "y": 0.5764,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.2551,
+     "y": 0.5223,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.2969,
+     "y": 0.4609,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5161,
+     "y": 0.5731,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5748,
+     "y": 0.6359,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.5625,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.402,
+     "y": 0.7172,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4153,
+     "y": 0.8376,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3242,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4856,
+     "y": 0.7126,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5746,
+     "y": 0.7947,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4506,
+     "y": 0.5171,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4861,
+     "y": 0.5171,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4136,
+     "y": 0.4986,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.483,
+     "y": 0.4986,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4514,
+     "y": 0.5317,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4004,
+     "y": 0.5734,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.2887,
+     "y": 0.5885,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.265,
+     "y": 0.5059,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.2771,
+     "y": 0.4326,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5016,
+     "y": 0.5606,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5654,
+     "y": 0.6182,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.5469,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.3907,
+     "y": 0.7133,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4084,
+     "y": 0.8331,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3203,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4813,
+     "y": 0.7087,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5674,
+     "y": 0.7938,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.543,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4282,
+     "y": 0.5162,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4637,
+     "y": 0.5162,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.3912,
+     "y": 0.4977,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.4606,
+     "y": 0.4977,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.6438,
+     "y": 0.662,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5928,
+     "y": 0.6842,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.6049,
+     "y": 0.6833,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6278,
+     "y": 0.7661,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6763,
+     "y": 0.8223,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5957,
+     "y": 0.6977,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6197,
+     "y": 0.7802,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5781,
+     "y": 0.7188,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4973,
+     "y": 0.7993,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4198,
+     "y": 0.8923,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3125,
+     "y": 0.8867,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5152,
+     "y": 0.7947,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6363,
+     "y": 0.7927,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.6206,
+     "y": 0.6465,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6561,
+     "y": 0.6465,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5836,
+     "y": 0.628,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.653,
+     "y": 0.628,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.6496,
+     "y": 0.6745,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5986,
+     "y": 0.6967,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.6108,
+     "y": 0.6964,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6324,
+     "y": 0.7796,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6801,
+     "y": 0.8364,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.6008,
+     "y": 0.7103,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6233,
+     "y": 0.7933,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5781,
+     "y": 0.7344,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4973,
+     "y": 0.8071,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4192,
+     "y": 0.8996,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3125,
+     "y": 0.8867,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5152,
+     "y": 0.8025,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6359,
+     "y": 0.7927,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.6264,
+     "y": 0.659,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6619,
+     "y": 0.659,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5894,
+     "y": 0.6405,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.6588,
+     "y": 0.6405,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.5891,
+     "y": 0.6017,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5381,
+     "y": 0.6317,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.5132,
+     "y": 0.6125,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5356,
+     "y": 0.6954,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.5859,
+     "y": 0.75,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5722,
+     "y": 0.6547,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.6129,
+     "y": 0.7303,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6172,
+     "y": 0.6562,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.47,
+     "y": 0.768,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4314,
+     "y": 0.8828,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3242,
+     "y": 0.8906,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5113,
+     "y": 0.7634,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.6288,
+     "y": 0.7928,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.6094,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.5659,
+     "y": 0.5862,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.6014,
+     "y": 0.5862,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.5289,
+     "y": 0.5677,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.5983,
+     "y": 0.5677,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4728,
+     "y": 0.51,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4218,
+     "y": 0.5556,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3364,
+     "y": 0.5591,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.3051,
+     "y": 0.6391,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.375,
+     "y": 0.6641,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5034,
+     "y": 0.5528,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5873,
+     "y": 0.5712,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6596,
+     "y": 0.5545,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4106,
+     "y": 0.6977,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4196,
+     "y": 0.8185,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3438,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4848,
+     "y": 0.6931,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5555,
+     "y": 0.7914,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4496,
+     "y": 0.4945,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4851,
+     "y": 0.4945,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4126,
+     "y": 0.476,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.482,
+     "y": 0.476,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ],
+   [
+    {
+     "x": 0.4728,
+     "y": 0.51,
+     "label": "NOSE",
+     "z_index": 0
+    },
+    {
+     "x": 0.4218,
+     "y": 0.5556,
+     "label": "NECK",
+     "z_index": -1
+    },
+    {
+     "x": 0.3364,
+     "y": 0.5591,
+     "label": "RIGHT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.3051,
+     "y": 0.6391,
+     "label": "RIGHT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.375,
+     "y": 0.6641,
+     "label": "RIGHT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.5034,
+     "y": 0.5528,
+     "label": "LEFT SHOULDER",
+     "z_index": -1
+    },
+    {
+     "x": 0.5893,
+     "y": 0.5509,
+     "label": "LEFT ELBOW",
+     "z_index": 0
+    },
+    {
+     "x": 0.6556,
+     "y": 0.5176,
+     "label": "LEFT ARM",
+     "z_index": 0
+    },
+    {
+     "x": 0.4106,
+     "y": 0.6977,
+     "label": "RIGHT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.4196,
+     "y": 0.8185,
+     "label": "RIGHT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.3438,
+     "y": 0.8945,
+     "label": "RIGHT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4848,
+     "y": 0.6931,
+     "label": "LEFT HIP",
+     "z_index": -1
+    },
+    {
+     "x": 0.5555,
+     "y": 0.7914,
+     "label": "LEFT KNEE",
+     "z_index": 0
+    },
+    {
+     "x": 0.5469,
+     "y": 0.8984,
+     "label": "LEFT LEG",
+     "z_index": -1
+    },
+    {
+     "x": 0.4496,
+     "y": 0.4945,
+     "label": "RIGHT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4851,
+     "y": 0.4945,
+     "label": "LEFT EYE",
+     "z_index": -1
+    },
+    {
+     "x": 0.4126,
+     "y": 0.476,
+     "label": "RIGHT EAR",
+     "z_index": -2
+    },
+    {
+     "x": 0.482,
+     "y": 0.476,
+     "label": "LEFT EAR",
+     "z_index": -2
+    }
+   ]
+  ],
+  "no_background": true,
+  "seed": 5
+ },
+ "reply": "id: 08e898cf-3c84-4895-b20e-99317fd2e15b\njob_id: 08e898cf-3c84-4895-b20e-99317fd2e15b\ndescription: an adult man with short messy spiky lavender-white hair, two curved violet horns, violet eyes, a short white hooded jacket with short wide sleeves, black and gold shoulder patches, violet lining and gold studs, a long white and violet cloth tail hanging behind it, a violet crop top, a bare stomach, a violet belt with a gold buckle and hanging violet straps, baggy dark violet-grey cargo trousers with side pockets, big black, violet and white boots, a big mechanical power gauntlet with violet plates and gold rings on each hand and forearm, closed in fists\naction: punching the ground\nframes: 14\nsize: 256x256px\ntransparent: True\ncost: 3 generations\nstatus: processing (~5 min)\n\nhint: get_image(job_id=\"08e898cf-3c84-4895-b20e-99317fd2e15b\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/08e898cf-3c84-4895-b20e-99317fd2e15b/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: f6ef1e95-8cab-5056-b3df-fc279d59947c\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "base/h03_w0two256.png",
+ "keys": "h03/skel/w0_skilla.json",
+ "frames": 14,
+ "charged": "3 generations"
+}
