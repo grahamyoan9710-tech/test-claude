@@ -155,9 +155,8 @@ namespace ClashHorizon.Game
         // deeper, a light rim inside the upper one, night around. The bust is the pixel portrait, cut at the square's foot.
         static void FighterCard(Match m, Fighter f, float L, float T, float a, int hitAge, float time)
         {
-            bool dead = f.eliminated, grey = f.cpu && !f.inTeam;
-            Color32 pc = grey ? new Color32(163, 167, 175, 255) : Common.SlotColor(f);
-            Color32 sq = dead ? kDim : pc, line = dead ? kDim : grey ? kCpuTag : pc;
+            bool dead = f.eliminated;
+            Color32 line = dead ? kDim : Common.SlotColor(f), sq = line;
 
             Vector2 P(float x, float y) => new Vector2(L + x + kLean * (60.0f - y), T + y);
             void QuadP(float x0, float y0, float x1, float y1, Color32 c, float k = 1.0f) =>
@@ -258,6 +257,7 @@ namespace ClashHorizon.Game
             float em = 15.0f;
             while (em > 10.0f && CondWidth(nick, em, 0.06f) > 144.0f) em -= 0.5f;
             Cond(nick, L + 98, T + 98 - 0.42f * em, em, 0.06f, Rl.WithAlpha(dead ? kDim : kSilver, a));
+            Plate(Who(f), L + 24, T + 90, 13, line, a);
             if (!dead) UltBar(f, L, T, a);
 
             // The weapons taken, top right (the one in hand first, rimmed); its special's cooldown over it
@@ -336,7 +336,7 @@ namespace ClashHorizon.Game
                 FighterArt.DrawCharacter(f.def, Pose.ComputePose(f, m, time), new Vec2(b.x, b.y + f.def.height * scale * 0.5f), f.facing,
                                          scale, 1.0f, Rl.WHITE, f.flash > 0 ? 0.5f : 0.0f, time);
                 int metres = (int)((sp - b).magnitude / 30.0f);
-                string who = f.cpu ? (metres > 0 ? $"CPU · {metres} m" : "CPU") : metres > 0 ? $"J{f.port + 1} · {metres} m" : $"J{f.port + 1}";
+                string who = Who(f) + (metres > 0 ? $" · {metres} m" : "");
                 float ww = Common.TextWidth(who, 14, FontKind.Title);
                 Common.DrawTextOutlined(who, b.x - ww * 0.5f, Common.CapsY(b.y + 49, 14, FontKind.Title), 14, Rl.WHITE, kNight, 2.0f, FontKind.Title);
             }

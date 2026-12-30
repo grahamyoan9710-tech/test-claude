@@ -126,7 +126,7 @@ namespace ClashHorizon.Tests
     [SetCulture("fr-FR")]
     public class ParityTests
     {
-        [Test]
+        [Test, OldGame]  // the old game's arenas (Givre, Écarlate and Nuées are no longer in the stage list)
         public void Stages_MatchCpp()
         {
             var d = new Dump();
@@ -153,7 +153,7 @@ namespace ClashHorizon.Tests
         }
 
         // Fuyuri (c1) and Shiden (c2) stand where the old game had its N° 02 and N° 03: every other fighter must still match it.
-        [Test]
+        [Test, OldGame]
         public void Roster_MatchesCpp()
         {
             static bool Theirs(string l) => l.Length > 2 && l[0] == 'c' && l[1] is '1' or '2' && l[2] is ' ' or '/';
@@ -233,7 +233,8 @@ namespace ClashHorizon.Tests
         public void Roster_UnchangedAfterMatch()
         {
             var before = RosterDump().lines;
-            foreach (var name in Traces) Trace(name);
+            foreach (var name in Traces)
+                if (name != "moving_platform") Trace(name);  // its arena is only in the old game's list
             var all = Roster.All();
             for (int c = 0; c < all.Count; ++c)
                 for (int slot = -1; slot <= 1; ++slot)

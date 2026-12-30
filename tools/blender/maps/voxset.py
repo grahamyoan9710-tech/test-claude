@@ -10,10 +10,18 @@ import numpy as np
 
 B = 0.06        # near cube (6 game units): small enough to read as pixel art, big enough to see as a cube
 U = 0.12        # layout unit of the near pieces (the first sets' block): two cubes
+FINE = 1        # pixel-art sets: cubes FINE times smaller (one art pixel), the same shapes and patterns (set_fine)
+
+
+def set_fine(f):
+    """Cubes f times smaller than the layout's cube: f = 3 makes a near cube one pixel of the pixel-art pictures. The
+    colour patterns keep their size (bricks, tiles), with a darker mortar line, and lose the per-cube grain."""
+    global FINE
+    FINE = f
 
 # type: (pattern, base colour per shade dark -> light, glow strength). Colours: Abime Lunaire's purples, pushed brighter and
 # more saturated like Minecraft Dungeons, with its accents: lacquer red, warm lanterns, glowing runes and crystals.
-TYPES = {
+LUNAIRE = {
     "tile":    ("tile",   ["#9c84c8", "#ae96d8", "#c0aae6"], 0),
     "inlay":   ("inlay",  ["#c858d0", "#e070e4"], 1.4),
     "brick":   ("brick",  ["#55427a", "#634e8a", "#725c9a"], 0),
@@ -36,13 +44,25 @@ TYPES = {
     "gold":    ("trim",   ["#d8a040"], 0.4),
     "cloud":   ("cloud",  ["#262c7c", "#30308e", "#3e349e", "#5038aa", "#6a3eb4", "#8646bc", "#a452c2", "#c264c8",
                            "#dc7ccc", "#ef9ed4", "#fbc6e0"], 0.2),   # indigo undersides to pink moonlit tops
+    "_rune": "#ff78e6", "_flower": "#f0a0e0", "_bud": "#ff8ee6",   # accent cubes (runes, flowers, buds)
 }
-MATS, IDX, GLOW = [("air", 0)], {}, [0.0]
-for _n, (_p, _cols, _g) in TYPES.items():
-    IDX[_n] = np.arange(len(MATS), len(MATS) + len(_cols))
-    MATS += [(_n, s) for s in range(len(_cols))]
-    GLOW += [_g] * len(_cols)
-assert len(MATS) < 255
+
+
+def use(types):
+    """Makes types (name: (pattern, shades dark -> light, glow), plus the "_rune", "_flower" and "_bud" accent colours) the
+    palette that faces() and pick() use: each map has its own."""
+    global TYPES, MATS, IDX, GLOW, COL, PAT, ACC
+    TYPES = {k: v for k, v in types.items() if not k.startswith("_")}
+    ACC = {k[1:]: _hx(v) for k, v in types.items() if k.startswith("_")}
+    MATS, IDX, GLOW = [("air", 0)], {}, [0.0]
+    for _n, (_p, _cols, _g) in TYPES.items():
+        IDX[_n] = np.arange(len(MATS), len(MATS) + len(_cols))
+        MATS += [(_n, s) for s in range(len(_cols))]
+        GLOW += [_g] * len(_cols)
+    assert len(MATS) < 255
+    COL = np.array([np.zeros(3)] + [_hx(TYPES[n][1][sh]) for n, sh in MATS[1:]])
+    PAT = np.array([""] + [TYPES[n][0] for n, _ in MATS[1:]])
+    GLOW = np.array(GLOW)
 
 
 # ------------------------------------------------------------------ noise (deterministic, numpy only)
@@ -77,12 +97,15 @@ def fbm(X, Y, Z, s, seed, octaves=3):
 
 
 def cellrand(X, Y, Z, seed):
-    """One random value per block (block centres are unique to 1e-4 BU)."""
+    """One random value per block (block centres are unique to 1e-4 BU); smooth patches on pixel-art sets."""
+    if FINE > 1:
+        return fbm(X, Y, Z, 0.35, seed, 2)
     return _hash(np.round(X * 1e4).astype(np.int64), np.round(Y * 1e4).astype(np.int64), np.round(Z * 1e4).astype(np.int64), seed)
 
 
 def tex(X, Y, Z, seed, s=0.5, grain=0.15):
     """Shade value 0..1 across a surface: soft patches and a little per-block grain (the texture does the detail)."""
+    grain = grain if FINE == 1 else 0.0
     t = (1 - grain) * fbm(X, Y, Z, s, seed) + grain * cellrand(X, Y, Z, seed)
     return np.clip((t - 0.5) * 1.6 + 0.5, 0, 0.999)
 
@@ -97,18 +120,19 @@ def _hx(s):
     return np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], np.float64) / 255
 
 
-COL = np.array([np.zeros(3)] + [_hx(TYPES[n][1][sh]) for n, sh in MATS[1:]])
-PAT = np.array([""] + [TYPES[n][0] for n, _ in MATS[1:]])
-GLOW = np.array(GLOW)
+use(LUNAIRE)
 
 
-def cube_colours(mat, gi, n):
+def cube_colours(mat, gi, n, fine=1):
     """Colour (F, 3) and glow (F,) of the faces of cubes mat at global cube indices gi (F, 3) facing n.
-    Cube-level patterns in place of the old textures: tile squares, staggered bricks, rune glyphs, moss flowers, buds."""
+    Cube-level patterns in place of the old textures: tile squares, staggered bricks, rune glyphs, moss flowers, buds.
+    fine > 1: gi counts cubes fine times smaller; the patterns keep their size and get a darker mortar line."""
+    g0 = gi
+    gi = gi // fine
     i, j, k = gi[:, 0], gi[:, 1], gi[:, 2]
     pat = PAT[mat]
     col = COL[mat].copy()
-    f = 0.95 + 0.1 * _hash(i, j, k, 5)                         # a faint per-cube life, not grain
+    f = 0.95 + 0.1 * _hash(i, j, k, 5) if fine == 1 else np.ones(len(mat))   # a faint per-cube life, not grain
     glow = np.zeros(len(mat))
     side = n[2] == 0
     h = j if n[0] else i                                         # along the face, sideways
@@ -120,20 +144,31 @@ def cube_colours(mat, gi, n):
     f = np.where(np.isin(pat, ("roof", "plank")), f * np.where(k % 2 == 0, 0.78, 1.0), f)
     f = np.where(pat == "crystal", f * np.where((i + j + k) % 3 == 0, 1.25, 0.92), f)
     rune = (pat == "rune") & side & (_hash(h // 2, k // 2, h % 2 + 2 * (k % 2), 11) < 0.55)
-    col[rune] = _hx("#ff78e6"); glow[rune] = 0.4
+    col[rune] = ACC["rune"]; glow[rune] = 0.4
     flower = (pat == "moss") & (n[2] > 0) & (_hash(i, j, k, 13) < 0.04)
-    col[flower] = _hx("#f0a0e0")
+    col[flower] = ACC["flower"]
     bud = (pat == "vine") & (_hash(i, j, k, 17) < 0.08)
-    col[bud] = _hx("#ff8ee6"); glow[bud] = 0.33
+    col[bud] = ACC["bud"]; glow[bud] = 0.33
     glow = np.maximum(glow, np.select([pat == "inlay", pat == "crystal", pat == "paper", pat == "lamp"],
                                       [GLOW[mat] * 0.25, GLOW[mat] * 0.35, GLOW[mat] * 0.42, GLOW[mat] * 0.42], 0.0))
+    if fine > 1:   # mortar: the first row of each brick course, the first column of each brick or tile
+        r = g0 % fine
+        hr = np.where(n[0] != 0, r[:, 1], r[:, 0])
+        hb = np.where(n[0] != 0, g0[:, 1], g0[:, 0]) // fine
+        course = (r[:, 2] == 0) & side
+        joint_b = side & (hr == 0) & (((hb + (k % 2)) % 2) == 0)
+        joint_t = (n[2] > 0) & ((((g0[:, 0] // fine) % 2 == 0) & (r[:, 0] == 0)) | (((g0[:, 1] // fine) % 2 == 0) & (r[:, 1] == 0)))
+        brickish = np.isin(pat, ("brick", "stone", "trim"))
+        mortar = (brickish & (course | joint_b)) | ((pat == "tile") & joint_t) | (np.isin(pat, ("roof", "plank")) & course)
+        f = np.where(mortar, f * 0.72, f)
     return np.clip(col * f[:, None], 0, 1), glow
 
 
 # ------------------------------------------------------------------ grid
 class Grid:
-    def __init__(s, b, lo, hi):
-        s.b, s.u, s.hi = b, 2 * b, np.array(hi, float)
+    def __init__(s, b, lo, hi, u=None):
+        s.b, s.u, s.hi = b, u or 2 * b, np.array(hi, float)
+        s.k = s.u / 2   # the layout's cube: sizes of small parts (b itself is smaller on pixel-art sets)
         s.lo = np.floor(np.array(lo, float) / b + 1e-9) * b   # block faces on multiples of b: the floor top lands on z = 0
         s.c = np.zeros([int(math.ceil((h - l) / b)) for l, h in zip(s.lo, hi)], np.uint8)
 
@@ -144,11 +179,13 @@ class Grid:
         if any(a >= e for a, e in zip(i0, i1)):
             return
         ax = [s.lo[d] + (np.arange(i0[d], i1[d]) + 0.5) * s.b for d in range(3)]
-        v = np.asarray(fn(*np.meshgrid(*ax, indexing="ij")))
-        view = s.c[i0[0]:i1[0], i0[1]:i1[1], i0[2]:i1[2]]
-        view[v == 255] = 0
-        m = (v > 0) & (v < 255)
-        view[m] = v[m]
+        step = max(1, 3_000_000 // max(len(ax[1]) * len(ax[2]), 1))   # slabs along x: fine grids would not fit at once
+        for a in range(0, len(ax[0]), step):
+            v = np.asarray(fn(*np.meshgrid(ax[0][a:a + step], ax[1], ax[2], indexing="ij")))
+            view = s.c[i0[0] + a:i0[0] + a + v.shape[0], i0[1]:i1[1], i0[2]:i1[2]]
+            view[v == 255] = 0
+            m = (v > 0) & (v < 255)
+            view[m] = v[m]
 
     def cut(s):
         """Blocks on the grid's outer layer: a piece was cut by the grid bounds."""
@@ -156,7 +193,12 @@ class Grid:
         return int(sum((f > 0).sum() for f in (c[0], c[-1], c[:, 0], c[:, -1], c[:, :, 0], c[:, :, -1])))
 
     def group(s):
-        return {"b": s.b, "lo": tuple(s.lo), "c": s.c}
+        return {"b": s.b, "lo": tuple(s.lo), "c": s.c, "k": s.k}
+
+
+def G(scale, lo, hi, fine=True):
+    """A grid of cubes B * scale in the layout (B / FINE * scale on pixel-art sets, unless fine is False)."""
+    return Grid(B * scale / (FINE if fine else 1), lo, hi, u=2 * B * scale)
 
 
 # face: normal, right, up (right x up = normal, so the quad is counter-clockwise from outside), (unused)
@@ -183,7 +225,7 @@ def faces(grp):
         cen = lo + (idx + 0.5 + 0.5 * np.array(n)) * b
         R, U_ = np.array(r) * b / 2, np.array(u) * b / 2
         verts.append(np.stack([cen - R - U_, cen + R - U_, cen + R + U_, cen - R + U_], 1).reshape(-1, 3))
-        cc, gg = cube_colours(c[open_].astype(np.int64), idx + gi, n)
+        cc, gg = cube_colours(c[open_].astype(np.int64), idx + gi, n, max(int(round(grp.get("k", b) / b)), 1))
         col.append(cc); glow.append(gg)
         nrm.append(np.repeat([n], len(idx), 0))
         q = idx + 1 + np.array(n)  # the cube in front of the face, in the padded grid
@@ -564,16 +606,17 @@ def debris(g, rnd, n, xr, yr, zr, rmax, seed):
 def build_lunaire():
     """Abime Lunaire: main stage Solid(-520, 520, 0, 70), ledges Thin(-400, -170, -170, 36) and Thin(170, 400, -170, 36),
     side cliffs Cliff(-1060, -805, -260, 440) and Cliff(805, 1060, -260, 440) whose walls face the stage."""
+    use(LUNAIRE)
     LIGHTS.clear()
-    st = Grid(B, (-6.6, -2.2, -6.0), (6.6, 2.6, 1.2))
-    near = Grid(B, (-15.0, -2.6, -9.0), (15.0, 10.0, 13.0))
-    mid = Grid(2 * B, (-28.0, 4.0, -10.0), (28.0, 42.0, 9.0))
-    far = Grid(4 * B, (-62.0, 30.0, -12.0), (62.0, 104.0, 10.0))
-    hor = Grid(8 * B, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
-    cnear = Grid(B, (-15.0, -2.6, -9.5), (15.0, 10.0, -1.5))   # cloud layers: drawn into pictures, cubes as before
-    cmid = Grid(2 * B, (-28.0, 4.0, -10.0), (28.0, 42.0, -1.0))
-    cfar = Grid(4 * B, (-62.0, 30.0, -12.0), (62.0, 104.0, 4.0))
-    chor = Grid(8 * B, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
+    st = G(1, (-6.6, -2.2, -6.0), (6.6, 2.6, 1.2))
+    near = G(1, (-15.0, -2.6, -9.0), (15.0, 10.0, 13.0))
+    mid = G(2, (-28.0, 4.0, -10.0), (28.0, 42.0, 9.0))
+    far = G(4, (-62.0, 30.0, -12.0), (62.0, 104.0, 10.0))
+    hor = G(8, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
+    cnear = G(1, (-15.0, -2.6, -9.5), (15.0, 10.0, -1.5))   # cloud layers: drawn into pictures, cubes as before
+    cmid = G(2, (-28.0, 4.0, -10.0), (28.0, 42.0, -1.0))
+    cfar = G(4, (-62.0, 30.0, -12.0), (62.0, 104.0, 4.0))
+    chor = G(8, (-110.0, 88.0, -16.0), (110.0, 186.0, 26.0))
     rnd = random.Random(5)
 
     under_rock(st)
@@ -635,8 +678,12 @@ def build_lunaire():
         cloud(chor, x, rnd.uniform(112, 168), rnd.uniform(-8, -2), rnd.uniform(18, 36), rnd.uniform(3.5, 6.0) + 5 * moon,
               1000 + i, n=12, lit=0.1 + 0.25 * moon)
 
-    groups = {"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor,
-              "clouds_near": cnear, "clouds_mid": cmid, "clouds_far": cfar, "clouds_horizon": chor}
+    return finish({"stage": st, "near": near, "mid": mid, "far": far, "horizon": hor,
+                   "clouds_near": cnear, "clouds_mid": cmid, "clouds_far": cfar, "clouds_horizon": chor})
+
+
+def finish(groups):
+    """The non-empty groups (none may touch its bounds) and the lights, as vox_export takes them."""
     groups = {k: gr for k, gr in groups.items() if gr.c.any()}
     for k, gr in groups.items():
         assert not gr.cut(), f"{k}: {gr.cut()} blocks touch the grid bounds"

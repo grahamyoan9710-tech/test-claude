@@ -12,8 +12,9 @@ namespace ClashHorizon.Core
     public static partial class Roster
     {
         public static bool rawHitboxes = false;
-        static List<CharacterDef> all;
-        public static IReadOnlyList<CharacterDef> All() => all ??= Build();
+        static List<CharacterDef> all, old;
+        // The old game keeps its own hitboxes: its dumps are compared line by line (ParityTests).
+        public static IReadOnlyList<CharacterDef> All() => Match.oldGame ? old ??= Build() : all ??= Build();
 
         sealed class Builder  // `Fighter` in C++
         {
@@ -467,7 +468,7 @@ namespace ClashHorizon.Core
             return c;
         }
 
-        static MoveDef MoveOf(CharacterDef c, int slot, int move)
+        internal static MoveDef MoveOf(CharacterDef c, int slot, int move)
         {
             if (slot < 0) return move >= 0 && move < MOVE_COUNT ? c.moves[move] : null;
             if (slot >= c.weapons.Length) return null;
@@ -519,6 +520,10 @@ namespace ClashHorizon.Core
             var v = new List<CharacterDef> { MakeH01(), MakeH02(), MakeH03(), Make07(), Make08() };  // the real roster takes the old one's places
             if (!rawHitboxes) ApplyHitFit(v);
             ApplyTempo(v);
+            if (Match.oldGame) return v;
+            KatanaKit(v[0]);
+            DrawnHits.Apply(v);
+            foreach (CharacterDef c in v) c.body = BodyBoxes.Of(c.id);
             return v;
         }
     }

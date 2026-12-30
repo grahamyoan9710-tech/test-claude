@@ -8,10 +8,11 @@ namespace ClashHorizon.Game
     // render_world.cpp
     public static partial class Render
     {
-        // The sky drifts against the camera at 3 %, by 40 px at most.
-        public static void DrawBackground(StageDef stage, Vec2 cam, bool menu = false)
+        // The sky drifts against the camera at 3 %, by 40 px at most; a layered arena slides each layer at its own rate.
+        public static void DrawBackground(StageDef stage, Vec2 cam, bool menu = false, float time = 0.0f)
         {
             float dx = Clampf(cam.x, -1200.0f, 1200.0f), dy = Clampf((float)(cam.y + 150.0f), -500.0f, 500.0f);
+            if (!menu && ArenaLayers.DrawBack(stage.theme, dx, dy, time)) return;
             float skyX = (float)(-40.0f + Clampf((float)(-dx * 0.03f), -40.0f, 40.0f));
             float skyY = (float)(-40.0f + Clampf((float)(-dy * 0.03f), -40.0f, 40.0f));
             StageArt.DrawBackground(stage.theme, skyX, skyY, menu);
@@ -324,6 +325,7 @@ namespace ClashHorizon.Game
 
         // A ParticleFX effect (pfx_*): picked by the owner, so shown even with the effects off.
         static bool ChosenFx(string fx) => fx != null && fx.StartsWith("pfx_", StringComparison.Ordinal);
+        static bool Faced(Projectile p) => p.fx == "pfx_h01_fente";  // still, but drawn for its caster facing right
 
         // A projectile drawn by its effect, sized on its hitbox: the effect's hit radius is the projectile's radius.
         // Flying shapes turn with their course; a column rises from the ground; a still mine or orb stays upright.
@@ -337,7 +339,7 @@ namespace ClashHorizon.Game
             if (p.visual == ProjVisual.Pillar)  // a big strike on a fighter stays rooted on the floor under it
                 return FxArt.Draw(p.fx, age / 60.0f, c + new Vector2(0.0f, MathF.Min(r * 1.2f, 60.0f)), size, 0.0f, false, k);
             if (p.vel.Len2() < 1.0f)  // a bolt leans away from its caster; a still orb is flipped at random
-                return FxArt.Draw(p.fx, t, c, size, 0.0f, p.column ? d.x < 0.0f : (seed & 1u) != 0, k);
+                return FxArt.Draw(p.fx, t, c, size, 0.0f, p.column || Faced(p) ? d.x < 0.0f : (seed & 1u) != 0, k);
             bool flip = d.x < 0.0f;  // mirrored, not upside down, when it flies to the left
             float rot = flip ? MathF.Atan2(-d.y, -d.x) : MathF.Atan2(d.y, d.x);
             return FxArt.Draw(p.fx, t, c, size, rot, flip, k);
@@ -354,7 +356,7 @@ namespace ClashHorizon.Game
                 Vec2 v = p.vel.Len2() > 0.01f ? p.vel.Norm() : new Vec2(1.0f, 0.0f);
                 var d = new Vector2(v.x, v.y);
                 bool own = p.owner >= 0 && p.owner < m.fighters.Count;
-                if (p.column && own) d.x = m.fighters[p.owner].pos.x > p.pos.x ? -1.0f : 1.0f;  // a bolt comes from its caster's side
+                if ((p.column || Faced(p)) && own) d.x = m.fighters[p.owner].pos.x > p.pos.x ? -1.0f : 1.0f;  // a bolt comes from its caster's side
                 float r = p.radius;
                 float k = MathF.Min(1.0f, p.life / 8.0f) * MathF.Min(1.0f, (p.age + 1) / 3.0f);
                 uint seed = unchecked((uint)i * 7919u + (uint)(p.owner + 1) * 104729u);

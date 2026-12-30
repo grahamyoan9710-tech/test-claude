@@ -18,9 +18,9 @@ namespace ClashHorizon.Game
             public float Duration() => frames / fps;
         }
 
-        // glow: a ParticleFX effect's halo (glowOf); light: its mean colour, brightened; beams: per frame, that light
+        // blooms: Rl.Glow; light: its mean colour, brightened; beams: per frame, that light
         // from (x, y frame pixels), spreading z, strength w
-        sealed class Fx { public Info info; public Texture2D tex, glow; public Color32 light; public Vector4[] beams; }
+        sealed class Fx { public Info info; public Texture2D tex; public bool blooms; public Color32 light; public Vector4[] beams; }
         public struct Light { public Vector2 at; public float r; public Color32 c; public float k; }
         static readonly Dictionary<string, Fx> cache = new Dictionary<string, Fx>();  // misses too (null)
         static readonly bool[] kInt = { true, false, false, false, false, false, true, false, true, true };  // the %d fields
@@ -69,15 +69,14 @@ namespace ClashHorizon.Game
                 if (I == null || key != name) continue;
                 var tex = Resources.Load<Texture2D>("Sprites/fx_" + name);
                 if (tex == null) break;
-                F = new Fx { info = I, tex = tex };
-                // -nographics (the tests): no pixels, no halo or light. A sheet with its own bloom gets no halo, but still lights.
-                // The ultimate and the falling weapons neither: they stay lit for long (the shadows would shake) and change colour (Ui.BeginFire).
+                F = new Fx { info = I, tex = tex, blooms = Array.IndexOf(kSmoke, name) < 0 };
+                // -nographics (the tests): no pixels, no light.
+                // The ultimate and the falling weapons light nothing: they stay lit for long (the shadows would shake) and change colour (Ui.BeginFire).
                 // Nor Shiden's white lightning, nor Fuyuri's: her green and red together turned the floors white, and her marks loop for 8 s.
                 bool lamp = !name.StartsWith("pfx_ult_") && !name.StartsWith("pfx_drop_") && !name.StartsWith("pfx_h02_") && !name.StartsWith("pfx_h03_");
-                if (lamp && name.StartsWith("pfx_") && Array.IndexOf(kSmoke, name) < 0 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                if (lamp && name.StartsWith("pfx_") && F.blooms && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     var src = PixelsOf(tex);
-                    if (!I.own) F.glow = GlowOf(src, tex.width, tex.height, I);
                     if (!I.pixel) LightOf(F, src, tex.width, tex.height);  // pixel art does not light: its yellow turned the dark ones olive
                 }
                 break;
@@ -87,48 +86,6 @@ namespace ClashHorizon.Game
 
         // Dust and smoke: no bloom (too bright) and no light (they lit the floor like lamps).
         static readonly string[] kSmoke = { "pfx_jump", "pfx_airjump", "pfx_land", "pfx_dash", "pfx_trail", "pfx_hb_jump", "pfx_hb_land", "pfx_hb_dash", "pfx_hb_smoke" };
-        const int kGlowPad = 32, kGlowDown = 4;
-
-        // glowOf: the light a ParticleFX effect's site draws live is lost in its GIF export, so each frame is padded by
-        // kGlowPad, premultiplied, shrunk kGlowDown times and blurred, its filled core dimmed (it shines already); one row.
-        static Texture2D GlowOf(Color32[] src, int W, int H, Info I)
-        {
-            int fw = (int)I.fw, fh = (int)I.fh, pw = fw + 2 * kGlowPad, ph = fh + 2 * kGlowPad;
-            int gw = pw / kGlowDown, gh = ph / kGlowDown, cols = Math.Max(1, W / fw);
-            var px = new Color32[gw * I.frames * gh];
-            var ch = new[] { new float[gw * gh], new float[gw * gh], new float[gw * gh], new float[gw * gh] };  // r g b, cover
-            for (int k = 0; k < I.frames; ++k)
-            {
-                int cx = k % cols * fw, bottom = H - k / cols * fh - fh;  // the frame's bottom row (rows are stored bottom-up)
-                for (int oy = 0; oy < gh; ++oy)
-                    for (int ox = 0; ox < gw; ++ox)
-                    {
-                        // shortcut: a box shrink where raylib's ImageResize filters (Mitchell); the blur after hides it
-                        int x0 = ox * pw / gw, x1 = (ox + 1) * pw / gw, y0 = oy * ph / gh, y1 = (oy + 1) * ph / gh;
-                        float r = 0, g = 0, b = 0, a = 0;
-                        for (int y = Math.Max(y0, kGlowPad); y < Math.Min(y1, kGlowPad + fh); ++y)
-                            for (int x = Math.Max(x0, kGlowPad); x < Math.Min(x1, kGlowPad + fw); ++x)
-                            {
-                                var c = src[(bottom + y - kGlowPad) * W + cx + x - kGlowPad];
-                                r += c.r * c.a / 255; g += c.g * c.a / 255; b += c.b * c.a / 255; a += c.a;
-                            }
-                        float n = (x1 - x0) * (y1 - y0);
-                        int o = oy * gw + ox;
-                        ch[0][o] = r / n; ch[1][o] = g / n; ch[2][o] = b / n; ch[3][o] = a / n;
-                    }
-                foreach (var p in ch) Blur(p, gw, gh);
-                for (int o = 0; o < gw * gh; ++o)
-                {
-                    float cv = ch[3][o] / 255.0f, keep = 1.0f - 0.8f * cv * cv;  // squared: thin shapes keep their glow
-                    px[o / gw * gw * I.frames + k * gw + o % gw] =
-                        new Color32((byte)(ch[0][o] * keep), (byte)(ch[1][o] * keep), (byte)(ch[2][o] * keep), 255);
-                }
-            }
-            var t = new Texture2D(gw * I.frames, gh, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Bilinear };
-            t.SetPixels32(px);
-            t.Apply(false, true);
-            return t;
-        }
 
         // Its light: the mean colour at full brightness, saturated (a white effect still lights in its tint); each frame
         // lights from the centre of its bright pixels, as wide as they spread, as strongly as they are many.
@@ -176,6 +133,7 @@ namespace ClashHorizon.Game
         {
             (lights[0], lights[1]) = (lights[1], lights[0]);
             lights[1].Clear();
+            Rl.ClearGlow();  // the menus draw fighters' auras too, without the fight's bloom
         }
         public static List<Light> LastLights() => lights[0];
 
@@ -194,35 +152,6 @@ namespace ClashHorizon.Game
             var px = img.GetPixels32();
             UnityEngine.Object.Destroy(img);
             return px;
-        }
-
-        // raylib's ImageBlurGaussian(img, 4) on one channel: four rounds of a 9-wide box, across then down (down truncates).
-        public static void Blur(float[] p, int w, int h)
-        {
-            var t = new float[p.Length];
-            for (int round = 0; round < 4; ++round)
-            {
-                Box(p, t, w, h, 1, w, false);
-                Box(t, p, h, w, w, 1, true);
-            }
-        }
-
-        // One box pass along `lines` lines of len pixels, pixel i of line l at l * lineStep + i * step; the window shrinks at the ends.
-        static void Box(float[] src, float[] dst, int len, int lines, int step, int lineStep, bool truncate)
-        {
-            for (int l = 0; l < lines; ++l)
-            {
-                int o = l * lineStep, n = 4;
-                float sum = 0;
-                for (int i = 0; i < 4; ++i) sum += src[o + i * step];
-                for (int i = 0; i < len; ++i)
-                {
-                    if (i - 5 >= 0) { sum -= src[o + (i - 5) * step]; --n; }
-                    if (i + 4 < len) { sum += src[o + (i + 4) * step]; ++n; }
-                    float v = sum / n;
-                    dst[o + i * step] = truncate ? (int)v : v;
-                }
-            }
         }
 
         public static Info InfoOf(string name) => Of(name)?.info;
@@ -259,18 +188,7 @@ namespace ClashHorizon.Game
             var col = tint ?? Rl.WHITE;
             col.a = (byte)(col.a * Math.Clamp(alpha, 0.0f, 1.0f));
             Rl.TexQuad(F.tex, q, uv, col);
-            if (F.glow != null && Settings.Current.highQuality)  // the halo (Haute quality), drawn twice: the light reads over the bright arenas too
-            {
-                const float p = kGlowPad;
-                q[0] = P(-p, -p); q[1] = P(I.fw + p, -p); q[2] = P(I.fw + p, I.fh + p); q[3] = P(-p, I.fh + p);
-                float g0 = (float)i / I.frames, g1 = (float)(i + 1) / I.frames;
-                uv[0] = new Vector2(g0, 0.0f); uv[1] = new Vector2(g1, 0.0f); uv[2] = new Vector2(g1, 1.0f); uv[3] = new Vector2(g0, 1.0f);
-                var was = Rl.CurrentBlend;
-                Rl.BeginBlendMode(Rl.Blend.Additive);
-                Rl.TexQuad(F.glow, q, uv, col);
-                Rl.TexQuad(F.glow, q, uv, col);
-                Rl.BeginBlendMode(was);
-            }
+            if (F.blooms && Settings.Current.highQuality) Rl.Glow(F.tex, q, uv, col);
             if (castLight && F.beams != null && i < F.beams.Length && Settings.Current.highQuality)  // its light on the arena
             {
                 var B = F.beams[i];

@@ -59,8 +59,8 @@ namespace ClashHorizon.Game
             float x0 = Math.Min(1000.0f, 1244 - n * 104 + 8);
             return new URect(x0 + i * 104, RowsEnd(n) + 14, 96, 28);
         }
-        static Color32 RowColor(Row r) => r.cpu ? Ui.kCpuTag : r.team >= 0 ? TeamColor(r.team) : PortColor(r.port);
-        static string Tag(Row r) => r.cpu ? "CPU" : "J" + (r.port + 1);
+        static Color32 RowColor(Row r) => r.team >= 0 ? TeamColor(r.team) : PortColor(r.port);
+        static string Tag(Row r) => (r.cpu ? "CPU " : "J") + (r.port + 1);
 
         internal static string VoiceKey(string name)
         {

@@ -17,6 +17,7 @@ namespace ClashHorizon.Core
                               Colours(C(240, 238, 246), C(106, 40, 190), C(150, 70, 240), C(222, 214, 236), C(168, 70, 230)),
                               Colours(C(40, 36, 52), C(222, 170, 60), C(255, 210, 110), C(222, 214, 236), C(168, 70, 230)));
             CharacterDef c = k.c;
+            k.P = 0.83f;  // balance (SimTests.TestBalance)
             c.id = "h03"; c.name = "Shiden"; c.hero = Hero.H03; c.surges = true; c.walkStride = 1.5f; c.runStride = 2.4f;
             HitFx e = k.e;
 
