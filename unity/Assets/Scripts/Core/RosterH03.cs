@@ -168,13 +168,13 @@ namespace ClashHorizon.Core
                 Sc(m, k.S, k.P);
                 w.moves.Add((id, m));
             }
-            Dart(UTilt, "Tir vertical", 34, 9, 50, 146, 5.5f, -12, 6, 86);
-            Dart(DTilt, "Tir accroupi", 28, 7, 112, 42, 13, 0.5f, 5);
-            Dart(NAir, "Tir aérien", 34, 7, 62, 96, 13, 0, 6);
-            Dart(FAir, "Tir plongeant", 36, 8, 74, 38, 10.5f, 8, 7);
-            Dart(BAir, "Tir arrière", 34, 8, -92, 88, -13, 0, 7);
-            Dart(UAir, "Tir au ciel", 32, 7, 44, 156, 5.5f, -12, 6, 84);
-            Dart(DAir, "Tir au sol", 38, 10, 32, 14, 2.5f, 13, 8, 80, 6.0f);
+            Dart(UTilt, "Tir vertical", 34, 9, 52, 140, 8, -10.5f, 6, 86);
+            Dart(DTilt, "Tir accroupi", 28, 7, 80, 68, 13, 1.0f, 5);
+            Dart(NAir, "Tir aérien", 34, 7, 64, 90, 13, 0, 6);
+            Dart(FAir, "Tir plongeant", 36, 8, 62, 46, 10.5f, 8, 7);
+            Dart(BAir, "Tir arrière", 34, 8, -64, 90, -13, 0, 7);
+            Dart(UAir, "Tir au ciel", 32, 7, 52, 142, 8, -10.5f, 6, 84);
+            Dart(DAir, "Tir au sol", 38, 10, 60, 44, 6, 11.5f, 8, 80, 6.0f);
 
             MoveDef shot = Shot("Tir chargé", e, ProjVisual.Orb, k.Pfx("shot"), 13, 17, 9, 48);
             shot.duration = 44; shot.projectileFrame = 17; shot.projectile.spawnOffset = OnDrawing(60, 104); shot.projectile.detonates = true;

@@ -69,13 +69,21 @@ MOVES = {
     "w0_uthrow": "w0_throwa:5/8 w0_throwa:5/12 w0_throwa:5/6 w0_throwa:5/13 w0_throwb:5/13",
     "w0_skilla": "1/7 1/8 5/10 1/10 1/11 1/12 1/13", "w0_skillb": "5/7 5/8 1/9 5/3 5/11 5/12 5/13", "w0_skillc": "1/7 1/8 1/2 1/3 1/11 1/12 1/13",
     "w0_skilld": "1/7 w0_skillc:1/2 5/2 5/10 5/11 5/12 5/13", "w0_ult": "1/7 1/8 1/9 1/10 1/11 1/12 1/13", "w0_win": "5/7 5/8 5/9 5/10 5/11 5/12 5/13",
+    "w1_jab": SAME, "w1_jab2": "1/7 1/8 w1_jab3:1/4 w1_aim:5/1 w1_jab3:1/11 1/12 1/13", "w1_jab3": "1/0 1/1 1/2 1/3 1/4 1/12 1/13",
+    "w1_shot": "1/7 1/8 5/2 1/3 1/4 1/12 5/13", "w1_side": "1/7 1/1 5/2 5/3 5/11 1/12 1/13",
+    "w1_utilt": "w1_aim:5/7 w1_aim:5/8 w1_aim:5/9 w1_jab3:1/11 w1_jab:5/13", "w1_dtilt": "w1_aim:5/3 w1_aim:5/4 w1_aim:5/11 w1_jab:5/13",
+    "w1_nair": "w1_airaim:5/7 w1_airaim:1/0 w1_airaim:5/7", "w1_fair": "w1_airaim:5/7 w1_airaim:5/2 w1_airaim:5/13",
+    "w1_bair": "w1_airaim:5/7< w1_airaim:1/0< w1_airaim:5/7<",   # < turned the other way: he looks back and fires
+    "w1_uair": "w1_airaim:5/7 w1_airaim:1/11 w1_airaim:5/7", "w1_dair": "w1_airaim:5/13 w1_airaim:5/12 w1_airaim:5/13",
+    "w1_ult": "w1_shot:1/7 w1_shot:1/8 w1_shot:5/2 w1_jab:5/9 w1_jab:5/11 w1_jab3:1/4 w1_jab:5/12",
+    "w1_skillc": "w1_shot:1/7 w1_aim:5/12 w1_aim:5/13 w1_airaim:5/13", "w1_skilld": "w1_shot:1/7 w1_aim:5/12 w1_airaim:5/12 w1_airaim:5/13",
     "w0_dthrow": "w0_throwb:5/3 w0_throwb:5/3 w0_throwb:5/11 w0_throwb:5/12 w0_throwb:5/12 w0_down:1/13",
     "w0_nair": SAME, "w0_bair": "1/7 1/8 1/2 1/3 1/4 1/12 1/13",
     "w0_jumpsquat": "w0_glide:5/7", "w0_crouch": "w0_dtilt:1/7", "w0_land": "w0_usmash:1/8 w0_glide:5/7", "w0_shield": "w0_ward:5/8 w0_ward:5/9",
     "w0_spotdodge": "w0_ward:5/3 w0_ward:1/11 w0_ward:5/12", "w0_roll": "w0_glide:5/7 w0_glide:5/8 w0_glide:5/9 w0_glide:5/10 w0_glide:5/11 w0_glide:5/12",
     "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
-AIR = {*((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
+AIR = {"w1_nair", "w1_fair", "w1_bair", "w1_uair", "w1_dair", ("w1_side", 2), ("w1_side", 3), ("w1_skillc", 3), ("w1_skilld", 2), ("w1_skilld", 3), *((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
        "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair",
        "w0_run", "w0_jump", "w0_fall", "w0_airdodge", "w0_airhurt", "w0_tumble", ("w0_knockdown", 0), "w0_ledge", ("w0_climb", 0), ("w0_climb", 1), ("w0_climb", 2), ("w0_ledgeattack", 0)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
@@ -83,7 +91,8 @@ TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
 # a gold mark that PixelLab invents on his plain violet top: where it is
 MARK = {("w0_jab2_a5", 9): (147, 168), ("w0_jab2_a5", 10): (147, 168), ("w0_jab2_a5", 11): (138, 162), ("w0_jab2_a5", 12): (129, 155),
-        ("w0_skilla_a1", 7): (115, 154), ("w0_skilla_a1", 8): (111, 154), ("w0_skilla_a1", 12): (114, 149), ("w0_skilla_a1", 13): (115, 150)}
+        ("w0_skilla_a1", 7): (115, 154), ("w0_skilla_a1", 8): (111, 154), ("w0_skilla_a1", 12): (114, 149), ("w0_skilla_a1", 13): (115, 150),
+        ("w1_side_a1", 7): (118, 162), ("w1_side_a1", 1): (122, 166)}
 
 
 def dressed(a, must=True):
@@ -107,7 +116,7 @@ def picked(clip):
     for p in MOVES[clip].split():
         move, _, p = p.rpartition(":")
         seed, i = p.split("/")
-        out.append((f"{move or clip}_a{seed}", int(i)))
+        out.append((f"{move or clip}_a{seed}" + "<" * i.endswith("<"), int(i.rstrip("<"))))
     return out
 
 
@@ -175,6 +184,9 @@ FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt"
 
 
 def finished(path, air=False, must=True):
+    if "<" in path:
+        a, rim, drop = finished(path.replace("<", ""), air, must)
+        return np.roll(a[:, ::-1], 2 * 118 - 255, 1), rim, drop   # about his feet
     a = np.asarray(Image.open(path).convert("RGBA")).copy()
     take, i = os.path.basename(os.path.dirname(path)), int(path[-6:-4])
     if (take, i) in TAIL:
@@ -185,12 +197,12 @@ def finished(path, air=False, must=True):
         a = dressed(a, must)
     if (take, i) in MARK:
         x, y = MARK[take, i]
-        w, h = (6, 6) if "skill" in take else (11, 9)
+        w, h = (6, 6) if "skill" in take else (8, 6) if "side" in take else (11, 9)
         part = a[y - h:y + h, x - w:x + w]
         r, g, b = (part[:, :, k].astype(int) for k in range(3))
         gold = (part[:, :, 3] > 0) & (r > g) & (g >= b - 12) & (r > 70)
         assert 4 <= gold.sum() <= 90, (path, gold.sum())
-        part[gold, :3] = TOP[2 if "skill" in take else 1]
+        part[gold, :3] = TOP[1 if "jab" in take else 2]
     a = clean(a)[0]
     op = a[:, :, 3] > 0
     lab, n = nd.label(op, np.ones((3, 3)))
