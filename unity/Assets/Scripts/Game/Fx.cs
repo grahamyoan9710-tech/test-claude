@@ -261,7 +261,7 @@ namespace ClashHorizon.Game
                             if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(e.dir.x) * hh * 0.1f;  // a cut: past the centre on the launch side, where the hurt pose leans
                             pos = new Vec2(x, Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
-                        if (H02Hit(F, e, pos, lethal || e.crit)) { }
+                        if (H01SkillHit(F, e) || H02Hit(F, e, pos, lethal || e.crit)) { }
                         else if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
@@ -369,6 +369,7 @@ namespace ClashHorizon.Game
                     }
                     case EvType.Counter:  // the parrying move's own spark, where the blade meets the blow
                     {
+                        H01Parry(F, e);
                         if (Has(e.a) && F[e.a].CurrentMove()?.sparkFx is string g)
                         {
                             var f = F[e.a];
@@ -489,6 +490,7 @@ namespace ClashHorizon.Game
                         sprites.Add(new SpriteFx { name = cf + "_front", pos = at, off = md.castFxAt, size = size, flip = f.facing < 0 });
                 }
                 H02Cues(m, f, i, castSeen[i]);
+                H01Cues(f, i, castSeen[i]);
                 castSeen[i] = now;
             }
             foreach (var s in sprites)
@@ -565,7 +567,7 @@ namespace ClashHorizon.Game
         // The techniques' effects behind the fighters.
         public void DrawBack()
         {
-            if (match != null) H02Dusk();
+            if (match != null) { H02Dusk(); H01Dusk(); }
             foreach (var s in sprites)
                 if (s.follow != -1 && !s.front) DrawSprite(s);
             H02Marks(true);
@@ -610,6 +612,7 @@ namespace ClashHorizon.Game
                     FxArt.Draw("pfx_hb_ko", k.t / 60.0f, at, size, rot, false, 1.0f, k.color, false);
                     FxArt.Draw("pfx_hb_ko_core", k.t / 60.0f, at, size, rot, false, 1.0f, null, false);  // the white-hot core over the tinted body
                 }
+            Rl.DrawGlow();  // over every effect, under the texts
             foreach (var c in combos)
             {
                 if (c.hits < 3) continue;

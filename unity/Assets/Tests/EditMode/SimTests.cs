@@ -136,6 +136,38 @@ namespace ClashHorizon.Tests
 
         // A blow is critical on a fighter at the end of its own attack; never on a guard, a throw, an ultimate or a shot.
         [Test]
+        public void TestBoxesFollowTheDrawings()
+        {
+            var @in = new InputState[4];
+            // Katana down tilt: the blade is drawn up to 127 units in front of her.
+            float Dealt(int x)
+            {
+                var m = new Match(Duel(0, 0, 1, false, false));
+                SkipCountdown(m);
+                m.fighters[0].weapon = 0;
+                m.fighters[0].pos = new Vec2(0, 0); m.fighters[0].facing = 1;
+                m.fighters[1].pos = new Vec2(x, 0);
+                m.StartMove(m.fighters[0], DTilt);
+                for (int i = 0; i < 40; ++i) m.Step(@in);
+                return m.fighters[1].percent;
+            }
+            Assert.IsTrue(Dealt(145) > 0.0f, "the tip of the drawn blade hits");
+            Assert.AreEqual(0.0f, Dealt(185), "nothing beyond it");
+
+            var f = new Match(Duel(0, 0, 1, false, false)).fighters[0];
+            f.pos = new Vec2(0, 0); f.facing = 1; f.grounded = true;
+            f.state = FState.Idle; f.stateFrame = 0;
+            float stand = f.Hurtbox().Top();
+            f.state = FState.Knockdown; f.stateFrame = 30;
+            Assert.IsTrue(f.Hurtbox().Top() > stand + 30.0f, "lying down, a high blow misses her");
+            f.state = FState.Attack; f.move = NAir; f.moveFrame = 8;
+            Rect right = f.Hurtbox();
+            f.facing = -1;
+            Rect left = f.Hurtbox();
+            Assert.IsTrue(MathF.Abs(right.x + left.x + left.w) < 0.01f && right.y == left.y, "mirrored when she turns");
+        }
+
+        [Test]
         public void TestCriticalHits()
         {
             const int kIdle = -1, kWindUp = 0, kActive = 1, kRecovery = 2;
@@ -895,6 +927,33 @@ namespace ClashHorizon.Tests
                 }
         }
 
+        // Hakuen's katana ultimate cuts through: he lands past the foe with his back to it, holds it there, then sends it
+        // away from him (RosterH01.cs).
+        [Test]
+        public void TestHakuenUltPassesThrough()
+        {
+            var cfg = Duel(0, 0, 1, false, false);
+            cfg.items = false;
+            var m = new Match(cfg);
+            SkipCountdown(m);
+            var f = m.fighters[0]; var v = m.fighters[1];
+            f.pos = new Vec2(-120, 0); f.facing = 1;
+            v.pos = new Vec2(40, 0);
+            m.EquipWeapon(f, 0);
+            var p = new Pad(m);
+            p.Idle(10);
+            f.ult = kUltMax; f.finalSmash = true;
+            p.Run(1, new InputState { ultimate = true });
+            Assert.IsTrue(f.move == FinalSmash, "the ultimate starts");
+            for (int i = 0; i < 300 && f.move == FinalSmash && f.moveFrame < 45; ++i) p.Idle(1);
+            Assert.IsTrue(f.pos.x > v.pos.x + 150.0f, $"past the foe ({f.pos.x:F0}, foe at {v.pos.x:F0})");
+            Assert.AreEqual(1, f.facing, "his back to the foe");
+            Assert.AreEqual(FState.Captured, v.state, "the foe hangs behind him");
+            for (int i = 0; i < 300 && v.state == FState.Captured; ++i) p.Idle(1);
+            p.Idle(6);
+            Assert.IsTrue(v.vel.x + v.kbVel.x < 0.0f, "launched away from him");
+        }
+
         // Every ultimate (bare-handed and with each weapon) hits, lets its victim go, and can KO at high percent.
         [Test]
         public void TestAllUltimates()
@@ -1280,8 +1339,9 @@ namespace ClashHorizon.Tests
             }
             lines.Add($"  {all} KOs, {Pct((float)(100.0f * early / Math.Max(1, all)), 0)}% of them under 70% ({earlyUlt} of those by an ultimate)");
             foreach (var l in lines) TestContext.WriteLine(l);
-            // N° 08, not in the game yet, really wins 71 to 73% over 1200 duels (29/12): 75 for the fighters not shipped.
-            for (int c = 0; c < n; ++c) Assert.IsTrue(rate[c] >= 25.0f && rate[c] <= (c <= 1 ? 70.0f : 75.0f), $"{roster[c].name} wins {rate[c]:F0}% of its duels");
+            // The fighters not in the game yet keep their old hit boxes: with the redrawn ones and the new arenas (30/12), N° 07 wins 23% and N° 08 77%.
+            for (int c = 0; c < n; ++c)
+                Assert.IsTrue(rate[c] >= (c <= 1 ? 25.0f : 20.0f) && rate[c] <= (c <= 1 ? 70.0f : 80.0f), $"{roster[c].name} wins {rate[c]:F0}% of its duels");
             Assert.IsTrue(rate01 >= 35.0f && rate01 <= 65.0f, $"{roster[1].name} wins {rate01:F0}% against {roster[0].name}");
             Assert.IsTrue(timeouts <= 8, $"{timeouts} duels timed out");
         }

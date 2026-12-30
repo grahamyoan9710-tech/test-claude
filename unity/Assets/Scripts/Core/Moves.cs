@@ -15,6 +15,7 @@ namespace ClashHorizon.Core
     {
         public int start, end;  // active on frames [start, end)
         public Vec2 offset;     // from the fighter's center, as if facing right (+y = down)
+        public Vec2 span;       // to the hitbox's other end: a capsule; zero: a circle
         public float radius, damage, angle, baseKB, growth;
         public int group;
         public Limb limb;
@@ -173,6 +174,7 @@ namespace ClashHorizon.Core
         public Vec2 holdAt;
         public bool holdInPlace = false;
         public bool teleportToTarget = false;
+        public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
         public int formIndex = -1;
         public int formFrame = -1;
         public bool isGrab = false;
@@ -285,6 +287,7 @@ namespace ClashHorizon.Core
         public List<FormDef> forms = new List<FormDef>();
         public bool armed = true;
         public int willForm = -1;
+        public Rect[][] body;  // what is drawn, frame by frame (BodyBoxes); null: a standing box
 
         static MoveDef[] NewMoves()
         {

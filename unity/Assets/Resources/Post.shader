@@ -1,5 +1,6 @@
 // The fight's passes for Rl.EndWorld (Graphics.Blit): 0 FXAA, 1 AMD FSR 1 EASU (the upscale), 2 FSR 1 RCAS (sharpening).
-// The old game's GLSL, as is.
+// The old game's GLSL, as is. Then the effects' bloom for Rl.DrawGlow: 3 the first halving, bright parts first, 4 each next
+// halving, 5 back up, added to the bigger size, 6 onto the frame.
 Shader "Hidden/ClashHorizon/Post"
 {
     Properties
@@ -9,10 +10,15 @@ Shader "Hidden/ClashHorizon/Post"
     }
     CGINCLUDE
     #include "UnityCG.cginc"
-    sampler2D _MainTex;
+    sampler2D _MainTex, _Core;
     float4 _MainTex_TexelSize;
     float _Sharp;
     float3 T(float2 uv) { return tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb; }
+    float3 T4(float2 uv, float r)  // the mean of 4 taps r texels away
+    {
+        float2 d = _MainTex_TexelSize.xy * r;
+        return 0.25 * (T(uv + d) + T(uv - d) + T(uv + float2(d.x, -d.y)) + T(uv + float2(-d.x, d.y)));
+    }
     ENDCG
     SubShader
     {
@@ -134,6 +140,61 @@ Shader "Hidden/ClashHorizon/Post"
                 float3 l3 = max(-hitMin, hitMax);
                 float lobe = max(-0.1875, min(max(l3.r, max(l3.g, l3.b)), 0.0)) * _Sharp;
                 return float4((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #pragma target 3.0
+            float4 frag(v2f_img IN) : SV_Target
+            {
+                float3 c = T4(IN.uv, 0.5);
+                return float4(c * smoothstep(0.1, 0.8, max(c.r, max(c.g, c.b))), 1);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #pragma target 3.0
+            float4 frag(v2f_img IN) : SV_Target
+            {
+                return float4(T4(IN.uv, 1.0), 1);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            Blend One One
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #pragma target 3.0
+            float4 frag(v2f_img IN) : SV_Target
+            {
+                return float4(1.3 * T4(IN.uv, 0.75), 1);  // the widest halves carry the most: a long soft fall
+            }
+            ENDCG
+        }
+        Pass
+        {
+            Blend OneMinusDstColor One  // screen: bright places never burn out
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #pragma target 3.0
+            float4 frag(v2f_img IN) : SV_Target
+            {
+                float3 c = T4(IN.uv, 0.5);
+                c = max(0, lerp(dot(c, float3(0.299, 0.587, 0.114)), c, 2.2));  // a white-hot core glows in its rim's colour
+                float m = max(c.r, max(c.g, c.b)) + 1e-4;
+                c *= 0.6 * (1 - exp(-1.3 * m)) / m;  // in hue, at most 0.6: a screen-wide ultimate stays readable
+                return float4(c * (1 - 0.8 * tex2Dlod(_Core, float4(IN.uv, 0, 0)).a), 0);  // the effect keeps its colours: the light is around it
             }
             ENDCG
         }

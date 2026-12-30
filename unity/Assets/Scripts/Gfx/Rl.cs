@@ -161,6 +161,64 @@ namespace ClashHorizon.Game
             dirty = true;
         }
 
+        // The effects' bloom: each effect drawn also calls Glow, then DrawGlow draws them again alone in a small picture, spreads
+        // their light over the frame (Post.shader 3 to 6) and lays it on top. The arena and the fighters give none, so nothing
+        // else gets brighter, and a halo never ends at its sheet's edge. Costs nothing while no effect is on screen.
+        struct GlowQuad { public Texture t; public Vector2 a, b, c, d, ua, ub, uc, ud; public Color32 col; public Vector4 main, hot; public Blend blend; }
+        static readonly List<GlowQuad> glows = new List<GlowQuad>();
+        const int kGlowW = 640, kGlowH = 360, kGlowLevels = 6;
+        static readonly RenderTexture[] spread = new RenderTexture[kGlowLevels];
+
+        public static void Glow(Texture t, Vector2[] q, Vector2[] uv, Color32 col)
+        {
+            Vector2 P(Vector2 p) => new Vector2(model.m00 * p.x + model.m01 * p.y + model.m03, model.m10 * p.x + model.m11 * p.y + model.m13);
+            glows.Add(new GlowQuad { t = t, a = P(q[0]), b = P(q[1]), c = P(q[2]), d = P(q[3]), ua = uv[0], ub = uv[1], uc = uv[2], ud = uv[3],
+                                     col = col, main = main, hot = hot, blend = blend });
+        }
+
+        public static void ClearGlow() => glows.Clear();
+
+        public static void DrawGlow()
+        {
+            if (glows.Count == 0) return;
+            if (post == null) post = new Material(Resources.Load<Shader>("Post"));
+            var to = RenderTexture.active;
+            RenderTexture Level(int k)
+            {
+                var t = RenderTexture.GetTemporary(kGlowW >> k, kGlowH >> k, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                t.filterMode = FilterMode.Bilinear;
+                t.wrapMode = TextureWrapMode.Clamp;
+                return t;
+            }
+            for (int k = 0; k < kGlowLevels; ++k) spread[k] = Level(k);
+            RenderTexture.active = spread[0];
+            GL.Clear(false, true, Color.clear);
+            GL.modelview = baseMv;  // the quads are already placed
+            var (was, wasMain, wasHot) = (blend, main, hot);
+            foreach (var g in glows)
+            {
+                if (g.main != main || g.hot != hot) dirty = true;
+                (main, hot) = (g.main, g.hot);
+                BeginBlendMode(g.blend);
+                (rq[0], rq[1], rq[2], rq[3]) = (g.a, g.b, g.c, g.d);
+                (ruv[0], ruv[1], ruv[2], ruv[3]) = (g.ua, g.ub, g.uc, g.ud);
+                TexQuad(g.t, rq, ruv, g.col);
+            }
+            glows.Clear();
+            (main, hot) = (wasMain, wasHot);
+            BeginBlendMode(was);
+            GL.PushMatrix();
+            for (int k = 1; k < kGlowLevels; ++k) Graphics.Blit(spread[k - 1], spread[k], post, k == 1 ? 3 : 4);
+            for (int k = kGlowLevels - 1; k > 1; --k) Graphics.Blit(spread[k], spread[k - 1], post, 5);
+            post.SetTexture("_Core", spread[0]);
+            Graphics.Blit(spread[1], to, post, 6);
+            GL.PopMatrix();
+            foreach (var t in spread) RenderTexture.ReleaseTemporary(t);
+            RenderTexture.active = to;
+            GL.modelview = baseMv * model;
+            dirty = true;
+        }
+
         public static Blend CurrentBlend => blend;
         public static void BeginBlendMode(Blend b)
         {
@@ -463,9 +521,6 @@ namespace ClashHorizon.Game
             TexQuad(t, rq, ruv, c, font);
         }
 
-        // After a draw outside Rl (VoxelSet): the next draw binds its material again.
-        public static void Rebind() => dirty = true;
-
         // SetTextureFilter: the sampler is the texture's own, so the next draw binds it again.
         public static void SetTextureFilter(Texture t, FilterMode f)
         {
@@ -537,6 +592,7 @@ namespace ClashHorizon.Game
             if (string.IsNullOrEmpty(s)) return Vector2.zero;
             int u = FontSize(f, size, TargetPx().y);
             f.font.RequestCharactersInTexture(s, u);
+            dirty = true;  // as in DrawTextEx: without it the plate drawn next was lost
             float k = size * f.emPerSize / u, w = 0.0f;
             foreach (char ch in s)
                 if (f.font.GetCharacterInfo(ch, out CharacterInfo ci, u)) w += ci.advance * k;
