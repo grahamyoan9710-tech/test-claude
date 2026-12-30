@@ -610,6 +610,7 @@ namespace ClashHorizon.Game
                     FxArt.Draw("pfx_hb_ko", k.t / 60.0f, at, size, rot, false, 1.0f, k.color, false);
                     FxArt.Draw("pfx_hb_ko_core", k.t / 60.0f, at, size, rot, false, 1.0f, null, false);  // the white-hot core over the tinted body
                 }
+            Rl.DrawGlow();  // over every effect, under the texts
             foreach (var c in combos)
             {
                 if (c.hits < 3) continue;
