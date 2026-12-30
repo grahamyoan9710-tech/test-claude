@@ -7,6 +7,20 @@ namespace ClashHorizon.Tests
 {
     public class MatchScreenTests
     {
+        // Same fighter twice: both get the ring; a fighter alone doesn't. CPUs carry their number.
+        [Test]
+        public void TwinsAreMarked()
+        {
+            var cfg = new MatchConfig();
+            for (int i = 0; i < 3; ++i) cfg.slots[i] = new MatchConfig.Slot(true, i == 1 ? 1 : 0, i > 0, 5);
+            var m = new Match(cfg);
+            Assert.IsTrue(Render.Twin(m.fighters[0], m));
+            Assert.IsFalse(Render.Twin(m.fighters[1], m));
+            Assert.IsTrue(Render.Twin(m.fighters[2], m));
+            Assert.AreEqual("J1", Render.Who(m.fighters[0]));
+            Assert.AreEqual("CPU 3", Render.Who(m.fighters[2]));
+        }
+
         [Test]
         public void Slam_KeyFrames()
         {

@@ -8,10 +8,11 @@ namespace ClashHorizon.Game
     // render_world.cpp
     public static partial class Render
     {
-        // The sky drifts against the camera at 3 %, by 40 px at most.
-        public static void DrawBackground(StageDef stage, Vec2 cam, bool menu = false)
+        // The sky drifts against the camera at 3 %, by 40 px at most; a layered arena slides each layer at its own rate.
+        public static void DrawBackground(StageDef stage, Vec2 cam, bool menu = false, float time = 0.0f)
         {
             float dx = Clampf(cam.x, -1200.0f, 1200.0f), dy = Clampf((float)(cam.y + 150.0f), -500.0f, 500.0f);
+            if (!menu && ArenaLayers.DrawBack(stage.theme, dx, dy, time)) return;
             float skyX = (float)(-40.0f + Clampf((float)(-dx * 0.03f), -40.0f, 40.0f));
             float skyY = (float)(-40.0f + Clampf((float)(-dy * 0.03f), -40.0f, 40.0f));
             StageArt.DrawBackground(stage.theme, skyX, skyY, menu);

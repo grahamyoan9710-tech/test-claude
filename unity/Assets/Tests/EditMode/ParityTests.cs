@@ -126,7 +126,7 @@ namespace ClashHorizon.Tests
     [SetCulture("fr-FR")]
     public class ParityTests
     {
-        [Test]
+        [Test, OldGame]  // the old game's arenas (Givre, Écarlate and Nuées are no longer in the stage list)
         public void Stages_MatchCpp()
         {
             var d = new Dump();

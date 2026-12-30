@@ -399,7 +399,7 @@ namespace ClashHorizon.Game
                     var pr = new URect(75, sy + 1, 26, 26);
                     Ui.Fill(pr, Common.MixColor(Ui.AuraColor(f.def.hero), Ui.kNight, 0.45f));
                     Ui.DrawPortraitIn(f.def, new Vector2(pr.x + 13, pr.y + 16), 34, pr);
-                    string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
+                    string tag = Render.Who(f);
                     Common.DrawText(tag, 109, Common.CapsY(sy + 14, 16, kT), 16, pc, kT);
                     float dx = 159;
                     if (f.eliminated) Common.DrawText("K.O.", dx, Common.CapsY(sy + 14, 15, kT), 15, Ui.kDim, kT);
