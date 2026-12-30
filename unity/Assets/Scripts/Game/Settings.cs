@@ -181,6 +181,7 @@ namespace ClashHorizon.Game
 
         public static void Save()
         {
+            if (!Application.isPlaying) return;  // the EditMode tests must not write the player's own file
             try { File.WriteAllText(FilePath, Current.ToText()); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("settings not saved: " + e.Message); }
         }
