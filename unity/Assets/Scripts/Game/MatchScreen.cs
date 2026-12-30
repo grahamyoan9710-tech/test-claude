@@ -240,7 +240,7 @@ namespace ClashHorizon.Game
         void ShowAirCombo(Fighter f, Fighter v)
         {
             if (m.frame < 300) return;
-            int k = m.frame / 300 % 2, t = m.frame % 300;
+            int k = m.frame / 300 % 3, t = m.frame % 300;
             ref var i = ref inputs[f.port];
             if (t == 0)
             {
@@ -250,11 +250,13 @@ namespace ClashHorizon.Game
                     m.SetState(g, k == 0 ? FState.Idle : FState.Air);
                 }
                 if (f.weapon != 0) m.EquipWeapon(f, 0);
-                (f.pos, f.facing, v.pos, v.facing) = k == 0 ? (new Vec2(-100, 0), 1, new Vec2(-60, 0), -1) : (new Vec2(-100, -200), 1, new Vec2(-60, -245), -1);
+                (f.pos, f.facing, v.pos, v.facing) = k == 0 ? (new Vec2(-100, 0), 1, new Vec2(-60, 0), -1) :
+                    k == 1 ? (new Vec2(-100, -200), 1, new Vec2(-60, -245), -1) : (new Vec2(-250, -290), 1, new Vec2(-50, -330), -1);
                 comboStep = 0;
             }
             if (k == 1) { i.grab = t == 4; return; }
-            if (t == 20) (i.smash, i.stick) = (true, new Vec2(0, -1));
+            if (k == 2 && t == 4) (i.smash, comboStep) = (true, 1);  // a long blink, then the slam from high
+            else if (k == 0 && t == 20) (i.smash, i.stick) = (true, new Vec2(0, -1));
             else if (comboStep == 0 && f.move == MoveId.USmash && f.landedHit && f.moveFrame >= 16) (i.smash, comboStep) = (true, 1);
             else if (comboStep == 1 && f.move == MoveId.UAir && f.landedHit && f.moveFrame >= 12) (i.smash, i.stick, comboStep) = (true, new Vec2(0, 1), 2);
         }

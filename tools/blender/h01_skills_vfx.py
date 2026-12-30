@@ -5,6 +5,7 @@
 # fente_eclat (8) the hand; fente (8) the far hit point; fente_declic (37) the mouth of the scabbard.
 # ruee (8) the middle of Hakuen where the vanish starts, the path goes toward +x. spirale (4) the middle of Hakuen at take-off;
 # the crescents stay in the world. presc_lueur (4, loop) the middle of the hilt; presc_parade the guard, on each parry;
+# eclair: where Hakuen arrives (the blink, the dive), her path coming from -x; the game turns it along the path.
 # presc_riposte (26) the middle of Hakuen. crepuscule (44) the middle of the foe, the click is frame 19 (tick 82).
 import math, os, random, sys
 
@@ -19,9 +20,10 @@ LIGHT = [(0.0, WHITE), (.60, PALE), (.74, CRIM), (.93, DEEP)]
 GILT = [(0.0, WHITE), (.50, PALE), (.72, GOLD), (.94, DEEP)]
 RED = [(0.0, WHITE), (.22, PALE), (.36, CRIM), (.86, DEEP)]
 PATH = 1.875                                    # Ruée-iaï: 150 units, 25 % further, for a fighter of 100
+ECL = 1.5                                       # Pas-éclair's blink and the Chute's dive: the streak behind her, at most
 NF, W, H, OX, OZ = {'fente_eclat': (6, 1.2, 1.0, 0, 0), 'fente': (22, 3.2, 2.6, 0, 0), 'fente_declic': (7, 1.0, .9, 0, 0),
                     'ruee': (16, 3.6, 1.8, -PATH / 2, 0), 'spirale': (19, 3.4, 4.8, 0, -1.45), 'presc_lueur': (12, .9, .7, 0, 0),
-                    'presc_parade': (10, 2.2, 2.2, 0, 0), 'presc_riposte': (12, 3.8, 1.8, -.75, 0), 'crepuscule': (34, 4.6, 4.0, 0, 0)}[VAR]
+                    'presc_parade': (10, 2.2, 2.2, 0, 0), 'eclair': (7, ECL + .5, .7, ECL / 2, 0), 'presc_riposte': (12, 3.8, 1.8, -.75, 0), 'crepuscule': (34, 4.6, 4.0, 0, 0)}[VAR]
 W, H = (int(x * kit.PXU) // 2 * 2 for x in (W, H))
 kit.stage(W, H, OX, OZ)
 kit.sc.camera.data.sensor_fit = 'HORIZONTAL'   # ortho_scale = w / PXU is a width: tall canvases (spirale) were drawn 1.4x too big
@@ -151,6 +153,17 @@ elif VAR == 'ruee':
         cut(gash, t - 3, 11, (mid, .02), rad(2), y=-.05, draw=1)       # the cut opens once Hakuen stands beyond it
         cut(thin, t - 4, 6, (mid + .15, .17), rad(-1), y=-.02)
         wink(glint, t - 3, [.7, .45, .2], (PATH + .05, .04))
+
+elif VAR == 'eclair':   # no cut along the path (that is the Ruée): only the speed lines she leaves, a few embers falling behind
+    trail = [lens(f't{i}', L, w, .004, RED, 3 + i) for i, (L, w) in enumerate(((ECL, .018), (.72 * ECL, .010), (.5 * ECL, .008)))]
+    throw(7, lambda i: (-rng.uniform(.1, ECL * .9), rng.gauss(0, .05)), lambda i: rng.gauss(math.pi, .12), lambda i: rng.uniform(.05, .10),
+          lambda i: 1 + i % 3, (3, 5), (CRIM, WHITE, CRIM, GOLD), .8, .018, 0.0)   # fast slivers, never dots that hang
+
+    def draw(t):
+        for ob, (x, z), b in zip(trail, ((-ECL / 2, 0), (-.36 * ECL - .08, .11), (-.25 * ECL - .2, -.09)), (0, 0, 1)):
+            q = t - b
+            if 0 <= q <= 4:
+                place(ob, pos=(x, z), s=1, sy=[1.2, 1, .7, .4, .2][q], y=.1); setp(ob, head=.7 if q == 0 else 2, cool=[0, .3, .6, 1, 1][q], inner=-1)
 
 elif VAR == 'spirale':
     climb = lambda n: (15.5 * n - .165 * n * n) / 100                 # Rise: vy 15.5, half gravity

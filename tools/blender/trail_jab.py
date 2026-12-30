@@ -14,6 +14,7 @@ JABS = {
     'jab3': ((128, 243), [((122.7, 82.5), (92.2, 7.0)), ((186.7, 142.4), (268.1, 139.6)), ((170.4, 186.5), (245.5, 218.0))], 3, 17),
 }
 G, A = (200, 301), (200, 331)  # clip canvas anchors: ground, air (aerials are drawn 30 px lower)
+G4, A4 = (200, 360), (200, 390)  # batch 4's taller canvas
 
 
 def flat(*arc, L=82.5):  # level cut seen from the side: ((hilt), degrees around her: 0 = foe, 90 = toward the camera, 180 = behind)
@@ -31,6 +32,10 @@ MOVES = {
     'ledgeattack': (G, [([((283.3, 196.3), (322.0, 123.5)), ((284.5, 202.0), (356.3, 161.4)), ((285.5, 206.8), (367.9, 211.1))], 0, 0, 1)]),  # middle: halfway, the drawn one pulls the hands back and hollows the arc
     'getupattack': (G, [([((260.0, 199.4), (334.8, 164.6)), ((283.0, 230.0), (364.7, 218.5)), ((300.4, 265.6), (382.5, 274.2))], 0, 0, 1),
                         (flat(((283.5, 266.1), 8), ((200.0, 270.0), 90), ((118.7, 271.7), 150)), 0, 5, 0.36)]),
+    # Batch 4 air combos (400x460 clips, pxa/h01/b4/clips; blades measured on the drawings, usmash end raised by its import shift).
+    'usmash': (G4, [([((238.0, 266.0), (295.0, 326.0)), ((280.5, 219.5), (333.8, 156.3)), ((220.5, 129.0), (221.8, 46.8))], 5, 0, 1)]),
+    'uair': (A4, [(flat(((268.0, 250.0), 135), ((290.0, 252.0), 65), ((302.0, 252.5), 0)), 0, 0, 0.36)]),  # the cut seen after the blink
+    'dair': (A4, [([((215.0, 165.0), (223.8, 83.0)), ((301.5, 246.0), (368.8, 197.5)), ((279.5, 301.0), (341.0, 356.3))], 0, 0, 1)]),
 }
 K = 170 / 156  # fx px per sprite px (sheets.txt: an fx pixel is height/170, her sprites' height/156)
 PAD, N = 48, 96

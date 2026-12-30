@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ClashHorizon.Core;
 using static ClashHorizon.Core.MathUtil;
@@ -34,6 +35,20 @@ namespace ClashHorizon.Game
         // teleport): no fade on top.
         public static bool DrawsItsVanish(Fighter f) => H01Katana(f) && (f.move == SSpecial || f.move == FinalSmash || f.move == UAir);
         static float H01Px(Fighter f) => f.Height() / 156.0f;
+        readonly Vec2[] h01From = new Vec2[8];  // where each fighter's blink or dive started
+
+        // Pas-éclair's blink and the Chute's dive: the speed lines from where she was to where she is (centres of her
+        // drawings, `up` clip px above the feet), at most 1.5 heights long, behind her.
+        void H01Streak(Vec2 from, float upFrom, Fighter f, float upTo)
+        {
+            float px = H01Px(f);
+            Vec2 a = from + new Vec2(0.0f, -upFrom * px), b = f.pos + new Vec2(0.0f, -upTo * px), d = b - a;
+            float len = d.Len();
+            if (len < 0.3f * f.Height()) return;
+            var s = H01Fx("eclair", b, f);
+            s.rot = MathF.Atan2(d.y, d.x); s.flip = false; s.follow = -2;
+            s.size *= Minf(1.0f, len / (1.5f * f.Height()));
+        }
 
         SpriteFx H01Fx(string name, Vec2 at, Fighter f)
         {
@@ -58,6 +73,15 @@ namespace ClashHorizon.Game
                 if (!c.stays) { s.follow = i; s.off = off; s.front = true; }
                 if (c.ownClock) continue;
                 s.owner = i; s.move = c.move; s.from = c.from;
+            }
+            var md0 = f.CurrentMove();
+            if (f.move == UAir && f.moveFrame < md0.teleportFrame) h01From[i] = f.pos;
+            if (f.move == UAir && Now(md0.teleportFrame)) H01Streak(h01From[i], 125.0f, f, 125.0f);  // air drawings: centre 125 px up
+            if (f.move == DAir && Now(16)) h01From[i] = f.pos;  // the dive starts
+            if (f.move == BAir && Now(0) && was.move == DAir)
+            {
+                H01Streak(h01From[i], 125.0f, f, 60.0f);  // down to the kneel
+                PlayFx("pfx_h01_crack", new Vec2(f.pos.x + 40.0f * f.facing, f.pos.y), f.Height() / 100.0f);  // where the foe hits the floor
             }
             if (f.move == FinalSmash && Now(44))  // the web of cuts where the foe hangs, behind him
             {

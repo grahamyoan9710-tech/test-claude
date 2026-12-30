@@ -55,12 +55,14 @@ namespace ClashHorizon.Core
             MoveDef rise = Mv("Lune montante", 34, new List<HitboxDef> { Imp(Hb(8, 12, 36, -14, 26, 7.0f, 90, 93, 0, Limb.Weapon, 0, sl)) });
             rise.vel.Add(Ve(10, VelMode.Set, 1.0f, -11.0f));
             rise.endOnLand = true;
+            rise.castFx = "pfx_h01_a_usmash"; rise.castFxFrame = 8;  // the crescent rises with him
             // Pas-éclair: a blink to a foe in range (in front of it, facing it), then the cut; out of range a short blink on.
             MoveDef chase = Mv("Pas-éclair", 30, new List<HitboxDef> { Hb(6, 10, 34, -4, 24, 6.0f, 88, 42, 10, Limb.Weapon, 0, sl) }, 8);
             chase.teleportFrame = 5; chase.teleportToTarget = true; chase.teleportRange = 260.0f; chase.teleportDist = 70.0f;
             chase.teleportDrop = 45.0f;  // her air drawings float about 50 above her feet: the cut lines up with the foe
             chase.intangibleStart = 3; chase.intangibleEnd = 6;  // while her clip is blank: the cut shows solid
             chase.gravityMul = 0.3f; chase.allowDrift = false; chase.cooldown = 90;
+            chase.castFx = "pfx_h01_a_uair"; chase.castFxFrame = 6;
             // Chute écarlate: the cleave catches, he dives with the foe; the landing blow bounces it off the floor. Still in
             // the air at the end: it throws the foe down.
             MoveDef slam = Mv("Chute écarlate", 44, new List<HitboxDef>
@@ -69,10 +71,11 @@ namespace ClashHorizon.Core
                 Lau(Hb(36, 39, 40, 10, 30, 5.0f, 270, 50, 60, Limb.Weapon, 1, sl))
             }, 14);
             slam.vel.Add(Ve(1, VelMode.Set, 0.0f, -1.5f));
-            slam.vel.Add(Ve(16, VelMode.Set, 0.0f, 12.0f));  // once the catch's hitlag is over
+            slam.vel.Add(Ve(16, VelMode.Set, 0.0f, 14.0f));  // 280 units in reach; once the catch's hitlag is over
             slam.vel.Add(Ve(36, VelMode.Set, 0.0f, 2.0f));   // no floor in reach: the dive stops (it never drags him off)
             slam.gravityMul = 0.0f; slam.allowDrift = false; slam.holdAt = new Vec2(40.0f, -4.0f);  // its feet never below his: never in the floor
             slam.landMove = BAir;
+            slam.castFx = "pfx_h01_a_dair"; slam.castFxFrame = 8; slam.castFxStays = true;  // the cleave hangs where it caught, he dives out of it
             MoveDef land = Mv("Chute écarlate", 24, new List<HitboxDef> { Lau(Hb(1, 4, 36, 34, 32, 7.0f, 80, 55, 70, Limb.Weapon, 0, sl)) });
             land.holdAt = new Vec2(40.0f, -4.0f);
             // Serre: the free hand catches, pulls the foe in, then throws it down.
