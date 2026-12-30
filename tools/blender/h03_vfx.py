@@ -18,6 +18,8 @@ from h02_kit import WHITE, clamp01, disc, eo, flat_mat, mk, place, setp
 
 VAR, SHEET = sys.argv[1], sys.argv[2]
 kit.PREFIX = 'pfx_h03_'
+ALOFT = VAR in ('hit3a', 'g3a')   # the rising hit in the air: no floor under it
+if ALOFT: VAR = VAR[:-1]
 GAUNT = VAR in ('g1', 'g2', 'g3')
 NAME = VAR
 if GAUNT: VAR = 'hit' + VAR[1]
@@ -173,7 +175,7 @@ def show():
 glow = disc('glow', VIO, 1.5)
 rng = random.Random(SEED)
 S = dict(hit1=.46, hit2=.52, hit3=.62, crit=.78).get(VAR, 1) * dict(g1=1.02, g2=1.12, g3=1.22).get(NAME, 1)
-FLOOR = -.775                                  # hit3: how far the floor is under the fist
+FLOOR = -.30 if ALOFT else -.775                                  # hit3: how far the floor is under the fist
 AIM = dict(hit1=0, hit2=0, hit3=1.25, crit=.1).get(VAR, 0)
 WIDE = dict(hit1=1.0, hit2=.40, hit3=.60, crit=1.7).get(VAR, 1)
 SPARK = []
@@ -223,7 +225,7 @@ def hit(t):
         top = (.35, .85, .95, .98, 1.0, 1.0, 1.0)[c]
         w = (.034, .062, .050, .036, .026, .017, .010)[c]
         zap((-.05 + .05 * f, lo), math.pi / 2 - .06, top - lo, w, r, 3 if c < 4 else 2 if c < 6 else 1, 11, .042, 4 if c < 5 else 2, .12, 1.25 - .6 * f)
-        if c < 6:
+        if c < 6 and not ALOFT:
             for sd in (-1, 1):                                   # and along the floor
                 zap((-.02, FLOOR + .015), math.pi / 2 - sd * (math.pi / 2 - .10), (.26, .46, .52, .46, .36, .24)[c], .017 * (1 - f), r, 3 if c < 3 else 2, 6, .07, 1, .5, .7)
     if VAR == 'hit2' and 1 <= c <= 5:                            # air split by the punch: thin lines, no ring
@@ -561,4 +563,4 @@ def frame(t):
     show()
 
 
-kit.write_sheet(NAME, SHEET, NF, frame, W, H, OX, OZ)
+kit.write_sheet(NAME + 'a' * ALOFT, SHEET, NF, frame, W, H, OX, OZ)
