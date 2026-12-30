@@ -37,6 +37,8 @@ def box(who, clip, frame, width, height):
     n, fw, fh, ax, ay, px = SHEETS[who, clip]
     im = Image.open(os.path.join(ART, f'{who}_{clip}.png')).convert('RGBA')
     m = np.asarray(im.crop((frame * fw, 0, (frame + 1) * fw, fh)))[:, :, 3] > 128
+    if not m.any() and frame > 0:  # a blank drawing (he has vanished): the body of the one before
+        return box(who, clip, frame - 1, width, height)
     u = height / px               # world units per pixel
     body = opened(m, round(15 / u))
     if not body.any():
