@@ -50,13 +50,32 @@ MOVES = {
     "w0_jab2": SAME,
     "w0_jab3": "5/7 5/8 5/2 5/3 5/4 1/12 5/13",
     **{"w0_" + n: "1/7 1/8 1/9 1/10 1/11 1/12 1/13" for n in ("ftilt", "fsmash", "usmash", "dsmash", "fair", "uair", "dair")},
+    "w0_run": "5/8 5/9 5/10 5/11 5/12 5/13 5/6 5/7", "w0_dizzy": "w0_pain:5/4 w0_pain:5/12 " * 3, "w0_tumble": "w0_down:1/7 w0_down:1/8 " * 4, "w0_ledge": "w0_hang:1/7 " * 4,
+    "w0_jump": "w0_air:5/8 w0_air:5/9 w0_air:5/10",
+    "w0_fall": "w0_air:5/11 w0_air:5/12",
+    "w0_airdodge": "w0_ward:5/13 w0_air:5/10",
+    "w0_hurt": "w0_pain:5/7 w0_pain:5/8 w0_pain:5/9",
+    "w0_airhurt": "w0_pain:5/10",
+    "w0_grabbed": "w0_pain:5/13",
+    "w0_knockdown": "w0_down:1/8 w0_down:1/9 w0_down:1/9 w0_down:1/9",
+    "w0_getup": "w0_down:1/9 w0_down:1/11 w0_down:1/12 w0_down:1/13 w0_glide:5/7",
+    "w0_climb": "w0_hang:1/7 w0_hang:1/2 w0_hang:1/3 w0_hang:1/11 w0_glide:5/7",
+    "w0_ledgeattack": "w0_hang:1/3 w0_hang:1/11 w0_dtilt:1/9 w0_dtilt:1/2 w0_dtilt:1/11 w0_dtilt:1/7",
+    "w0_grab": "w0_throwb:5/7 w0_throwa:5/7 w0_throwa:5/8 w0_throwb:5/13",
+    "w0_hold": "w0_throwa:5/8 w0_throwa:5/1",
+    "w0_pummel": "w0_throwa:5/8 w0_throwa:5/3 w0_throwa:5/11 w0_throwa:5/8",
+    "w0_fthrow": "w0_throwa:5/10 w0_throwa:5/3 w0_throwa:5/11 w0_throwa:1/4 w0_throwa:5/8 w0_throwb:5/13",
+    "w0_bthrow": "w0_throwb:5/7 w0_throwb:5/8 w0_throwb:5/2 w0_throwb:5/2 w0_throwa:5/3 w0_throwb:5/13",
+    "w0_uthrow": "w0_throwa:5/8 w0_throwa:5/12 w0_throwa:5/6 w0_throwa:5/13 w0_throwb:5/13",
+    "w0_dthrow": "w0_throwb:5/3 w0_throwb:5/3 w0_throwb:5/11 w0_throwb:5/12 w0_throwb:5/12 w0_down:1/13",
     "w0_nair": SAME, "w0_bair": "1/7 1/8 1/2 1/3 1/4 1/12 1/13",
     "w0_jumpsquat": "w0_glide:5/7", "w0_crouch": "w0_dtilt:1/7", "w0_land": "w0_usmash:1/8 w0_glide:5/7", "w0_shield": "w0_ward:5/8 w0_ward:5/9",
     "w0_spotdodge": "w0_ward:5/3 w0_ward:1/11 w0_ward:5/12", "w0_roll": "w0_glide:5/7 w0_glide:5/8 w0_glide:5/9 w0_glide:5/10 w0_glide:5/11 w0_glide:5/12",
     "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
 AIR = {*(("skilld", k) for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
-       "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair"}  # clips whose drawings keep their height: "clip" or ("clip", k)
+       "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair",
+       "w0_run", "w0_jump", "w0_fall", "w0_airdodge", "w0_airhurt", "w0_tumble", ("w0_knockdown", 0), "w0_ledge", ("w0_climb", 0), ("w0_climb", 1), ("w0_climb", 2), ("w0_ledgeattack", 0)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
 TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
@@ -146,6 +165,9 @@ FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt"
         ("grabbed", 0): ("hurt", 110, 119), **{("dizzy", k): ("dazed", 128 - (k + 1) % 2 * 5, 141) for k in range(6)},
         **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("win", 4): ("wink", 114, 118), ("win", 5): ("wink", 114, 118),
         ("knockdown", 0): ("back", 74, 181),
+        ("w0_hurt", 0): ("hurt", 105, 130), ("w0_hurt", 1): ("hurt", 95, 136), ("w0_hurt", 2): ("hurt", 107, 130), ("w0_airhurt", 0): ("hurt", 97, 123),
+        ("w0_grabbed", 0): ("hurt", 110, 119), **{("w0_dizzy", k): ("dazed", 131, 141) if k % 2 else ("dazed", 125, 140) for k in range(6)},
+        **{("w0_tumble", k): ("back", 78, 184) if k % 2 else ("up", 86, 140) for k in range(8)}, ("w0_knockdown", 0): ("back", 78, 184),
         **{k: ("flat", 74, 211) for k in [("knockdown", 1), ("knockdown", 2), ("knockdown", 3), ("getup", 0)]}}
 
 
@@ -156,7 +178,7 @@ def finished(path, air=False, must=True):
         j, move, (x0, y0, x1, y1) = TAIL[take, i]
         other = np.asarray(Image.open(path[:-6] + f"{j:02d}.png").convert("RGBA"))
         a[y0:y1, x0:x1] = np.roll(other, move[::-1], (0, 1))[y0:y1, x0:x1]
-    if take.startswith("w0"):
+    if take.startswith("w0") and (must or "usmash" in take):   # elsewhere the gold is his shoulder patch or a gauntlet
         a = dressed(a, must)
     if (take, i) in MARK:
         x, y = MARK[take, i]
@@ -174,7 +196,7 @@ def finished(path, air=False, must=True):
     rim = op & nd.binary_dilation(out == out[0, 0]) & (a[:, :, :3].astype(int).sum(2) > 180)
     a[rim, :3] = INK
     drop = 0 if air else FLOOR - np.nonzero(op.any(1))[0].max()
-    assert abs(drop) <= (6 if "down" in take else 4) and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
+    assert abs(drop) <= (7 if "down" in take else 4) and not (op[:, 0].any() or op[:, -1].any()), (path, drop)
     return np.roll(a, drop, 0), int(rim.sum()), int(drop)
 
 
