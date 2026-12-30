@@ -35,6 +35,7 @@ namespace ClashHorizon.Game
             new Cue { slot = -1, move = USpecial, from = 8, name = "quake", x = 24, stays = true },
             new Cue { slot = 0, move = USpecial, from = 8, name = "quake", x = 24, stays = true },
             new Cue { slot = 1, move = USpecial, from = 6, name = "quake", x = 20, stays = true },
+            new Cue { slot = 1, move = Jab3, from = 9, name = "muzzle", x = 66, up = 101, size = 0.8f },
             new Cue { slot = 1, move = NSpecial, from = 17, name = "muzzle", x = 60, up = 104, stays = true },
             new Cue { slot = 1, move = SSpecial, from = 10, name = "muzzle", x = 70, up = 86, size = 0.8f },
             new Cue { slot = -1, move = FinalSmash, from = 15, name = "wrap" },
@@ -115,8 +116,8 @@ namespace ClashHorizon.Game
                 float t = match.frame / 60.0f;
                 if (f.surge >= Match.kSurgeMax) FxArt.Draw("pfx_h03_aura", t, V(f.pos), kH02Px, 0.0f, f.facing < 0);
                 if (f.CurrentMove() == null) continue;
-                bool cannon = f.weapon == 1 && f.move == NSpecial;
-                (int from, int until, float x, float up) c = cannon ? (4, 17, 60, 104) : kH03Charge.TryGetValue(f.move, out var k) ? k : default;
+                (int from, int until, float x, float up) c = kH03Charge.TryGetValue(f.move, out var k) ? k : default;
+                if (f.weapon == 1 && f.move == NSpecial) c = (4, 17, 60, 104);   // at the muzzle
                 if (c.until > 0 && f.moveFrame >= c.from && f.moveFrame < c.until)
                     FxArt.Draw("pfx_h03_charge", t, V(f.pos + H02At(c.x, c.up, f.facing)), kH02Px * (1.0f + 0.3f * Minf(1.0f, f.charge / 50.0f)), 0.0f, f.facing < 0);
             }

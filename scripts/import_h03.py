@@ -42,6 +42,13 @@ ONCE = {
 for n, v in list(ONCE.items()):    # the gauntlets: the same moves, drawn with them on
     if n[:3] != "w0_" and "w0_" + n not in ONCE and n != "victory":
         ONCE["w0_" + n] = v if isinstance(v, list) else ("w0_" + v[0], *v[1:])
+ONCE.update({   # the cannon: its own moves, the shot leaves at MakeCannon's projectileFrame
+    "w1_jab": [3, 4, 4, 3, 3, 3, 2], "w1_jab2": [3, 4, 2, 4, 4, 4, 3], "w1_jab3": [4, 5, 5, 7, 6, 5, 4],
+    "w1_utilt": [5, 8, 8, 7, 6], "w1_dtilt": [4, 8, 9, 7], "w1_nair": [4, 16, 14], "w1_fair": [4, 18, 14], "w1_bair": [4, 16, 14],
+    "w1_uair": [4, 16, 12], "w1_dair": [6, 18, 14], "w1_nspecial": ("w1_shot", range(7), [4, 5, 8, 5, 8, 8, 6]),
+    "w1_sspecial": ("w1_side", range(7), [5, 6, 5, 5, 6, 5, 4]), "w1_uspecial": ("w1_skilld", range(4), [3, 5, 12, 18]),
+    "w1_dspecial": ("w1_skillc", range(4), [4, 8, 12, 20]), "w1_ultimate": ("w1_ult", *ONCE["ultimate"][1:]),
+})
 LOOPS = {  # drawings, frames a second (the walk and the run follow the ground covered instead)
     "idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67),
     **{"w0_" + n: v for n, v in {"idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67)}.items()},
