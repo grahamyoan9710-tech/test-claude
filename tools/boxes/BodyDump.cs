@@ -17,7 +17,7 @@ static class BodyDump
     {
         Resources.Root = a[0] + "/assets";
         using var o = new StreamWriter(a[1]);
-        for (int who = 0; who < 2; ++who)
+        for (int who = 0; who < 3; ++who)
             for (int slot = -1; slot < 2; ++slot)
                 for (int key = 0; key < BodyBoxes.kKeys; ++key) Dump(o, who, slot, key);
     }
@@ -26,7 +26,7 @@ static class BodyDump
     {
         var cfg = new MatchConfig { items = false, weapons = false };
         cfg.slots[0] = new MatchConfig.Slot(true, who, true, 5);
-        cfg.slots[1] = new MatchConfig.Slot(true, 1 - who, true, 5);
+        cfg.slots[1] = new MatchConfig.Slot(true, (who + 1) % 3, true, 5);
         var m = new Match(cfg) { frame = 1000 };
         Fighter f = m.fighters[0];
         if (slot >= 0) m.EquipWeapon(f, slot);

@@ -11,7 +11,7 @@ namespace ClashHorizon.Game
     // A plain launch loads (the loading screen), opens the title, then the main menu; JOUER, VERSUS and ENTRAÎNEMENT go through the character and arena selects.
     public class GameMain : MonoBehaviour
     {
-        const int kShipped = 2;  // Unity ships only Hakuen (0) and Fuyuri (1)
+        const int kShipped = 3;  // Unity ships only Hakuen (0), Fuyuri (1) and Shiden (2)
         int quitAfter = -1, frames, tab, stage = -1, humans, pauseAt = -1;
         int recFrom, recTo = -1, recEvery = 1, ultShow = -2, weaponShow = -1;  // --record, --ult, --weapon
         string recDir;

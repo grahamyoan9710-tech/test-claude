@@ -259,6 +259,7 @@ namespace ClashHorizon.Game
         {
             if (d.hero == Hero.H01) return (new Color32(232, 28, 40, 255), new Color32(255, 196, 96, 255));
             if (d.id == "h02") return (new Color32(4, 226, 132, 255), new Color32(168, 255, 216, 255));  // the jade of her own effects (FxH02)
+            if (d.id == "h03") return (new Color32(140, 48, 255, 255), new Color32(222, 190, 255, 255));  // the violet of his lightning
             Color.RGBToHSV(AuraColor(d.hero), out float h, out _, out _);
             return (Color.HSVToRGB(h, 0.97f, 0.92f), Color.HSVToRGB(h, 0.35f, 1.0f));
         }

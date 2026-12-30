@@ -202,7 +202,7 @@ namespace ClashHorizon.Game
 
         static void Face(CharacterDef d, float x, float y, float a)
         {
-            bool roomy = d.id is "h01" or "h02";
+            bool roomy = d.id is "h01" or "h02" or "h03";
             float sc = (roomy ? 96 : 68) / 240.0f;
             if (!StageArt.PictureSize(d.id + "_portrait", out float pw, out float ph)) return;
             Rl.BeginScissorMode((int)x, (int)y, 48, 48);

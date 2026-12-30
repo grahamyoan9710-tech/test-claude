@@ -170,7 +170,7 @@ namespace ClashHorizon.Game
             var pic = StageArt.Picture(f.def.id + "_portrait");
             if (pic != null)
             {
-                bool roomy = f.def.id is "h01" or "h02";  // their portraits leave room around them: drawn larger
+                bool roomy = f.def.id is "h01" or "h02" or "h03";  // their portraits leave room around them: drawn larger
                 float s = (roomy ? 140.0f : 101.0f) / 240.0f;
                 Rl.BeginScissorMode((int)(L - 4), (int)(T - 26), 100, 122);
                 Rl.DrawTexturePro(pic, new UnityEngine.Rect(0, 0, pic.width, pic.height),

@@ -395,14 +395,14 @@ namespace ClashHorizon.Game
             aura.DrawDim();
             fx.DrawBack();
             drops.DrawBack(m, cam);
-            // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri always; a final smash darkens the scene behind its user.
+            // Grabbed fighters and victims are drawn late so they stay visible, then an armed attacker over them (the blade stays in sight), Fuyuri and Shiden always; a final smash darkens the scene behind its user.
             int star = m.freezeTimer > 0 ? m.freezeOwner : -1;
             Render.DrawTwinRings(m);
             for (int pass = 0; pass < 3; ++pass)
                 foreach (var f in m.fighters)
                 {
                     bool late = f.state == FState.Hitstun || f.state == FState.Grabbed;
-                    bool over = f.state == FState.Attack ? f.weapon >= 0 || f.def.hero == Hero.H02 : f.state == FState.Holding && f.def.hero == Hero.H02;
+                    bool over = f.state == FState.Attack ? f.weapon >= 0 || f.def.hero is Hero.H02 or Hero.H03 : f.state == FState.Holding && f.def.hero is Hero.H02 or Hero.H03;
                     if (pass != (over ? 2 : late ? 1 : 0) || f.id == star) continue;
                     aura.Draw(f, m, false);
                     Render.DrawFighter(f, m, time, debug, aura.Light(f));

@@ -64,24 +64,28 @@ namespace ClashHorizon.Game
 
         static Vec2 H02At(float x, float up, int facing) => new Vec2(x * facing, -up) * kH02Px;
 
-        SpriteFx H02Fx(string name, Vec2 at, float size, float angle = 0.0f, int facing = 1, bool behind = false)
+        SpriteFx H02Fx(string name, Vec2 at, float size, float angle = 0.0f, int facing = 1, bool behind = false) =>
+            HeroFx("h02", name, at, size, angle, facing, behind);
+
+        SpriteFx HeroFx(string hero, string name, Vec2 at, float size = 1.0f, float angle = 0.0f, int facing = 1, bool behind = false)
         {
-            var s = new SpriteFx { name = "pfx_h02_" + name, pos = at, size = size * kH02Px, rot = -angle * facing * kPi / 180.0f,
+            var s = new SpriteFx { name = $"pfx_{hero}_{name}", pos = at, size = size * kH02Px, rot = -angle * facing * kPi / 180.0f,
                                    flip = facing < 0, follow = behind ? -2 : -1 };
             if (FxArt.InfoOf(s.name) != null) sprites.Add(s);
             return s;
         }
 
-        // Her move's effects, as its frames come (a frame can be skipped: a counter jumps to its riposte).
+        // A move's effects (hers and Shiden's, FxH03.cs), as its frames come (a frame can be skipped: a counter jumps to its riposte).
         void H02Cues(Match m, Fighter f, int i, (int move, int frame) was)
         {
-            if (f.def.hero != Hero.H02 || f.CurrentMove() == null) return;
+            Cue[] cues = f.def.hero == Hero.H02 ? kH02Cues : f.def.hero == Hero.H03 ? kH03Cues : null;
+            if (cues == null || f.CurrentMove() == null) return;
             bool fresh = f.move != was.move || f.moveFrame < was.frame;
             bool Now(int frame) => f.moveFrame >= frame && (fresh || was.frame < frame);
-            foreach (var c in kH02Cues)
+            foreach (var c in cues)
             {
-                if (c.move != f.move || (c.slot != f.weapon && c.move != FinalSmash) || !Now(c.from)) continue;
-                var s = H02Fx(c.name, f.pos + H02At(c.x, c.up, f.facing), c.size, 0.0f, f.facing, c.behind);
+                if (c.move != f.move || (c.slot != f.weapon && !(c.move == FinalSmash && f.def.hero == Hero.H02)) || !Now(c.from)) continue;
+                var s = HeroFx(f.def.id, c.name, f.pos + H02At(c.x, c.up, f.facing), c.size, 0.0f, f.facing, c.behind);
                 s.grow0 = c.grow0; s.grow = c.grow;
                 if (c.stays) continue;
                 s.off = H02At(c.x, c.up, 1);
@@ -90,7 +94,7 @@ namespace ClashHorizon.Game
                 s.owner = i; s.move = c.move; s.from = c.from;
                 if (c.until > 0) s.end = c.until - c.from;
             }
-            if (f.move == FinalSmash && Now(128))  // the last seal, under every foe she holds
+            if (f.def.hero == Hero.H02 && f.move == FinalSmash && Now(128))  // the last seal, under every foe she holds
                 foreach (var v in m.fighters)
                     if (v.state == FState.Captured && v.captor == f.id)
                         H02Fx("final", v.pos + new Vec2(0.0f, kH02Lift) + H02At(0, 12, 1), 1.0f, 0.0f, f.facing);
@@ -183,12 +187,12 @@ namespace ClashHorizon.Game
             return f.pos + H02At(62.0f * MathF.Cos(a), 84.0f + 14.0f * s, 1);
         }
 
-        // The stage goes dark under her ultimate, so the papers and the spirits stand out; the fighters stay lit.
+        // The stage goes dark under her ultimate (and Shiden's), so the papers and the spirits stand out; the fighters stay lit.
         void H02Dusk()
         {
             float k = 0.0f;
             foreach (var f in match.fighters)
-                if (f.def.hero == Hero.H02 && f.move == FinalSmash && f.CurrentMove() is MoveDef mv)
+                if (f.def.hero is Hero.H02 or Hero.H03 && f.move == FinalSmash && f.CurrentMove() is MoveDef mv)
                     k = Maxf(k, Minf(1.0f, (f.moveFrame - 24) / 8.0f) * Minf(1.0f, (mv.duration - f.moveFrame) / 12.0f));
             if (k > 0.0f) Rl.DrawRectangle(-5000, -5000, 10000, 10000, Rl.WithAlpha(Rl.BLACK, 0.5f * k));
         }

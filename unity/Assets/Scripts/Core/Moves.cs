@@ -63,6 +63,9 @@ namespace ClashHorizon.Core
         public int armDelay;
         public bool ignoreGround, column;
         public Vec2 jitter;
+        public bool stake;     // Shiden's lightning stake: stands on the floor, and each blow of its owner near it calls a bolt
+        public bool carries;   // takes the foes it hits along, in its middle (with rehit)
+        public bool detonates; // blows up its owner's stake on the way
         public int fuse;  // a trap: the first foe on it lights it; it pulls from then on and explodes this many frames later
 
         public static readonly ProjectileDef Default = new ProjectileDef
@@ -144,6 +147,7 @@ namespace ClashHorizon.Core
         public float teleportDist = 0.0f;
         public bool teleportForward = false;
         public bool turnAfterTeleport = false;
+        public int refaceFrame = -1;  // he turns to the nearest foe again on this frame (a dodge that goes past it)
         public int cooldown = 0;
         public int charges = 0;
         public int channelEnd = -1;
@@ -173,6 +177,9 @@ namespace ClashHorizon.Core
         public UltFx ultFx = UltFx.None;
         public Vec2 holdAt;
         public bool holdInPlace = false;
+        public int holdFrom = -1;  // from this frame on the foe is held at holdThen
+        public Vec2 holdThen;
+        public float holdPull = 0.35f;  // how fast it gets there
         public bool teleportToTarget = false;
         public float teleportPast = 0.0f;  // with teleportToTarget: through the foe, this far past it (0: in front of it)
         public int formIndex = -1;
@@ -214,7 +221,7 @@ namespace ClashHorizon.Core
         };
     }
 
-    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, H02, Count }
+    public enum Hero : byte { P01, P02, P03, P04, P05, P06, P07, P08, P09, P10, P11, P12, P13, P14, P15, P16, P17, H01, H02, H03, Count }
 
     public enum WeaponVisual : byte { None, Held, Floating, Count }
 
@@ -287,6 +294,7 @@ namespace ClashHorizon.Core
         public List<FormDef> forms = new List<FormDef>();
         public bool armed = true;
         public int willForm = -1;
+        public bool surges = false;  // blows fill the Overload gauge; full, the next heavy one discharges it (Match.Surge)
         public Rect[][] body;  // what is drawn, frame by frame (BodyBoxes); null: a standing box
 
         static MoveDef[] NewMoves()

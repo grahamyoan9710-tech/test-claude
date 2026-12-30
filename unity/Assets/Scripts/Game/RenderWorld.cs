@@ -351,14 +351,14 @@ namespace ClashHorizon.Game
             for (int i = 0; i < m.projectiles.Count; ++i)
             {
                 var p = m.projectiles[i];
-                if (p.fuse > 0) continue;  // a seal on the floor, behind the fighters: Fx.H02Marks
+                if (p.fuse > 0 || p.stake) continue;  // a seal or a stake on the floor, behind the fighters: Fx.H02Marks, H03Lasting
                 var c = new Vector2(p.pos.x, p.pos.y);
                 Vec2 v = p.vel.Len2() > 0.01f ? p.vel.Norm() : new Vec2(1.0f, 0.0f);
                 var d = new Vector2(v.x, v.y);
                 bool own = p.owner >= 0 && p.owner < m.fighters.Count;
                 if ((p.column || Faced(p)) && own) d.x = m.fighters[p.owner].pos.x > p.pos.x ? -1.0f : 1.0f;  // a bolt comes from its caster's side
                 float r = p.radius;
-                float k = MathF.Min(1.0f, p.life / 8.0f) * MathF.Min(1.0f, (p.age + 1) / 3.0f);
+                float k = (p.carries ? 1.0f : MathF.Min(1.0f, p.life / 8.0f)) * MathF.Min(1.0f, (p.age + 1) / 3.0f);
                 uint seed = unchecked((uint)i * 7919u + (uint)(p.owner + 1) * 104729u);
                 if (ChosenFx(p.fx))  // its own warning: it fades in until it strikes
                 {

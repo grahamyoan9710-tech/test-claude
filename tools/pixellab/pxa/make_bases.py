@@ -45,6 +45,14 @@ V2 = {
             "panel over a red and black checkered underskirt, sheer black stockings with garters, red and black heeled "
             "boots with gold buckles",
             "standing in a calm aikido guard, her open hands raised in front of her, half hidden in her long sleeves"),
+    "h03": ("an adult man with short messy spiky lavender-white hair, two curved violet horns, violet eyes, a short white "
+            "hooded jacket with short wide sleeves, violet lining, violet trim and gold studs, a long white and violet "
+            "cloth tail hanging behind it, a violet crop top with gold trim, a bare stomach, a violet belt with a gold "
+            "buckle and hanging violet straps, baggy dark violet-grey cargo trousers with violet side pockets, gathered "
+            "under the knees, black and violet fingerless gloves, big black, violet and white boots with violet straps",
+            "standing in an English boxing guard: knees bent, one foot well in front of the other, the front fist "
+            "raised at chin height a little ahead of him, the back fist beside his jaw, elbows in, a cocky grin, his "
+            "whole face visible"),
     "h05": ("a huge muscular adult man with a big wild white mane falling down his back, a short black beard and thick "
             "eyebrows, tanned skin, a bare muscular chest and abs with dark tattoos, a big white fur collar, a long "
             "black and red coat with gold trim and red and orange flame patterns on its lower part, a wide red sash "
@@ -67,7 +75,7 @@ V2 = {
             "and violet heeled boots",
             "standing in a kickboxing guard, fists raised"),
 }
-V2_ADULT = {"h08"}  # drawn younger on the sheet: the base makes her adult (planche v2, prompts_10_persos.md)
+V2_ADULT = {"h03", "h08"}  # drawn younger on the sheet: the base makes her adult (planche v2, prompts_10_persos.md)
 
 
 def guard_src(k):

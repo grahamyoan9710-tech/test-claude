@@ -52,6 +52,18 @@ namespace ClashHorizon.Game
                     skills = new[] { "Un talisman volant qui pose deux marques.", "Trois talismans en éventail.", "Un nuage de papiers la soulève.", "Un sceau au sol : il attire, puis explose." },
                     ultName = "Sceau des cent esprits", ultDesc = "Des talismans enferment les ennemis, puis tout éclate." },
             },
+            ["h03"] = new[]
+            {
+                new KitText { combo = "Boxe anglaise : direct, cross, uppercut. Chaque coup charge la jauge de Surcharge.",
+                    skills = new[] { "Un pieu de foudre : près de lui, chaque coup appelle un éclair.", "Il esquive en avançant, puis frappe d'un crochet.", "Il frappe le sol et bondit.", "Un uppercut qui fait jaillir la foudre du sol." },
+                    ultName = "Surtension", ultDesc = "Une tempête de poings, puis la foudre traverse l'écran." },
+                new KitText { combo = "Gantelets : direct à piston, crochet lourd, uppercut-fusée. Jauge pleine : le prochain gros coup paralyse.",
+                    skills = new[] { "Un pieu de foudre : près de lui, chaque coup appelle un éclair.", "Il esquive en avançant, puis frappe d'un crochet.", "Il frappe le sol et bondit.", "Un uppercut qui fait jaillir la foudre du sol." },
+                    ultName = "Marteau-foudre", ultDesc = "Un uppercut-fusée emporte l'ennemi au ciel, puis les deux poings le plantent au sol, qui explose." },
+                new KitText { combo = "Canon : deux coups de canon, puis un tir à bout portant. En l'air, il tire dans toutes les directions.",
+                    skills = new[] { "Maintenu : un tir chargé, qui fait exploser le pieu.", "Le recul le lance en avant, le poing devant.", "Un tir vers le sol qui le propulse.", "Un tir au plancher qui le fait rebondir en arrière." },
+                    ultName = "Soleil d'orage", ultDesc = "Un orage plus grand que lui grossit au bout du canon, traverse l'écran et explose." },
+            },
         };
 
         static KitText KitTextFor(CharacterDef d, int kit) => kMoveText.TryGetValue(d.id, out var t) && kit < t.Length ? t[kit] : null;
@@ -65,7 +77,7 @@ namespace ClashHorizon.Game
         }
 
         internal static (string art, string style) Fiche(CharacterDef d) =>
-            d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "h02" ? ("Aïkido", "Sceaux et talismans") : ("", "");
+            d.id == "h01" ? ("Karaté", "Lame blanche") : d.id == "h02" ? ("Aïkido", "Sceaux et talismans") : d.id == "h03" ? ("Boxe anglaise", "Poings de foudre") : ("", "");
 
         internal static List<string> Wrap(string text, float width, float size, FontKind kind = kU)
         {

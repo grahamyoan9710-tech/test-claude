@@ -5,6 +5,7 @@ import math, os, random
 import bpy
 import numpy as np
 
+PREFIX = 'pfx_h02_'  # other fighters set their own (h03_vfx.py)
 PXU = 150      # sheet px per fighter height; the game scales by height / PXU
 WHITE = (1.0, 1.0, 1.0)
 CRIM = (1.0, 0.07, 0.03)
@@ -392,6 +393,6 @@ def write_sheet(var, sheet, nf, frame, w, h, ox=0, oz=0):
     im.pixels.foreach_set(big[::-1].astype(np.float32).ravel())
     im.filepath_raw = sheet; im.file_format = 'PNG'; im.save()
     os.rmdir(out)
-    name = 'pfx_h02_' + var
+    name = PREFIX + var
     print('SHEETLINE fx', name, nf, w, h, AX, AY, 30, 0, 0, 0, 1, '# px per height', PXU, flush=True)
     open(sheet + '.line', 'w').write(f'fx {name} {nf} {w} {h} {AX:.1f} {AY:.1f} 30 0 0 0 1 {PXU}\n')

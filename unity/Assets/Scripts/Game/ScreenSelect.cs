@@ -677,7 +677,7 @@ namespace ClashHorizon.Game
                 if (d != null) Rl.DrawRectangleRec(rr.x, rr.y, rr.width, rr.height, Rl.WithAlpha(new Color32(14, 22, 64, 255), a));
                 if (d != null && StageArt.PictureSize(d.id + "_portrait", out float pw, out float ph))
                 {
-                    bool roomy = d.id is "h01" or "h02";  // their portraits leave room around them: framed larger
+                    bool roomy = d.id is "h01" or "h02" or "h03";  // their portraits leave room around them: framed larger
                     float w = roomy ? 150.0f : 110.0f;
                     Rl.BeginScissorMode((int)rr.x, (int)rr.y, (int)rr.width, (int)rr.height);
                     Rl.DrawTexturePro(StageArt.Picture(d.id + "_portrait"), new URect(0, 0, pw, ph),

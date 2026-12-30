@@ -14,6 +14,7 @@ for line in open(os.path.join(ART, 'sheets.txt')):
     if t and t[0] == 'sheet':
         SHEETS[t[1], t[2]] = int(t[3]), int(float(t[4])), int(float(t[5])), float(t[6]), float(t[7]), float(t[8])
 # Clips with a light painted in their drawings: the box never leans forward there.
+WORN = {('h03', 'w0'), ('h03', 'w1')}
 LIT = {('h01', c) for c in ('jab', 'jab3', 'w1_jab', 'w1_jab2', 'w1_jab3')}
 
 
@@ -49,6 +50,11 @@ def box(who, clip, frame, width, height):
     half = width * 0.55 if (who, clip) in LIT else width
     x = max(-half, min(0 if (who, clip) in LIT else half, x))
     top = (ay - ys.min()) * u + 2
+    if (who, clip[:2]) in WORN:   # his white jacket and hair say where he stands, not the big weapon on his arms
+        c = np.asarray(im.crop((frame * fw, 0, (frame + 1) * fw, fh))).astype(int)
+        wys, wxs = np.nonzero(opened(m & (c[:, :, :3].min(2) > 150), 3))
+        x = max(-half, min(half, (np.median(wxs) - ax) * u))
+        top = min(top, (ay - wys.min()) * u + 9)   # and his horns
     near = np.abs((np.arange(fw) - ax) * u - x) < width * 0.5
     low = np.nonzero(legs[:, near].any(1))[0]
     bottom = (ay - (low.max() if len(low) else ys.max())) * u
@@ -67,6 +73,8 @@ def box(who, clip, frame, width, height):
 rows = collections.OrderedDict()
 for line in open(sys.argv[1]):
     who, slot, key, t, clip, frame, loop, w, h, dy = line.rstrip('\n').split('\t')
+    if (who, clip) == ('h03', 'w1_knockdown'):  # his cannon stands up on him: the bare hands' box
+        continue
     x, up, bw, bh = box(who, clip, int(frame), int(w), int(h))
     rows.setdefault((who, int(slot), int(key)), []).append((x, up - float(dy), bw, bh, loop == '1'))
 

@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "job_id": "26d09164-a90b-4fbe-b52f-46e87e1c0062",
+ "tool": "animate_image_pixminimax",
+ "args": {
+  "first_frame_url": "upload:c9b84eab-b813-4a2c-820a-53f59d13fd1c",
+  "last_frame_url": "upload:76e2c42c-75b8-4e64-aba7-58a0322ae157",
+  "seed": 2,
+  "description": "a cocky boxer waiting for his foe: he bounces softly on his bent knees, his hips and shoulders go down and up twice, his shoulders roll a little, the heavy cannon stays aimed to the right and dips a little with its weight, his other hand holds it from below, he keeps his grin and his eyes on the foe, his hair and the cloth tail of his jacket sway a little after his body, his boots stay in place",
+  "frame_count": 12,
+  "view": "side",
+  "direction": "east",
+  "initial_pose": "boxing stance turned three-quarter to the right, knees bent, a big cannon on his arm aimed to the right, held from below by his other hand"
+ },
+ "reply": "id: 26d09164-a90b-4fbe-b52f-46e87e1c0062\njob_id: 26d09164-a90b-4fbe-b52f-46e87e1c0062\ndescription: a cocky boxer waiting for his foe: he bounces softly on his bent knees, his hips and shoulders go down and up twice, his shoulders roll a little, the heavy cannon stays aimed to the right and dips a little with its weight, his other hand holds it from below, he keeps his grin and his eyes on the foe, his hair and the cloth tail of his jacket sway a little after his body, his boots stay in place\nframes: 12\nsize: 256x256px\ntransparent: True\nlast_frame: yes (animating toward it)\nseed: 2\ncost: 2 generations\nstatus: processing (~1-5 min)\n\nhint: get_image(job_id=\"26d09164-a90b-4fbe-b52f-46e87e1c0062\")\nwithout get_image: GET https://api.pixellab.ai/mcp/images/26d09164-a90b-4fbe-b52f-46e87e1c0062/download (423 + Retry-After until ready; ?index=N for the Nth of several images)\nasset_id: 4197c2ac-7ad2-59ac-86e5-283522f4eae5\nasset_status: pending (saved to your gallery when generation completes)",
+ "src": "base/h03_w1256.png",
+ "last": "base/h03_w1256.png",
+ "frames": 13,
+ "charged": "2 generations"
+}

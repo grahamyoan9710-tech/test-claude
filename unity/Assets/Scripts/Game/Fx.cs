@@ -236,6 +236,7 @@ namespace ClashHorizon.Game
             foreach (var e in m.events)
             {
                 H02Event(m, e);
+                H03Event(m, e);
                 switch (e.type)
                 {
                     case EvType.Hit:
@@ -261,7 +262,7 @@ namespace ClashHorizon.Game
                             if (Has(e.a) && F[e.a].weapon >= 0) x = c.x + Math.Sign(e.dir.x) * hh * 0.1f;  // a cut: past the centre on the launch side, where the hurt pose leans
                             pos = new Vec2(x, Clampf(pos.y, c.y - hh * 0.12f, c.y + hh * 0.05f));
                         }
-                        if (H01SkillHit(F, e) || H02Hit(F, e, pos, lethal || e.crit)) { }
+                        if (H01SkillHit(F, e) || H02Hit(F, e, pos, lethal || e.crit) || H03Hit(F, e, pos, lethal || e.crit)) { }
                         else if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
                         if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
@@ -571,6 +572,7 @@ namespace ClashHorizon.Game
             foreach (var s in sprites)
                 if (s.follow != -1 && !s.front) DrawSprite(s);
             H02Marks(true);
+            H03Lasting(true);
         }
 
         // The marks, the smoke and the pixel chips in front of everything in the world.
@@ -579,6 +581,7 @@ namespace ClashHorizon.Game
             foreach (var s in sprites)
                 if (s.follow == -1 || s.front) DrawSprite(s);
             H02Marks(false);
+            H03Lasting(false);
             foreach (var p in parts) DrawPart(p);
         }
 

@@ -422,6 +422,7 @@ namespace ClashHorizon.Core
                 if (f.moveCooldown[c] > 0) --f.moveCooldown[c];
             if (f.stringRest > 0 && f.state != FState.Attack) --f.stringRest;
             if (f.marks > 0 && --f.markTimer <= 0) f.marks = 0;
+            if (f.boltRest > 0) --f.boltRest;
             if (f.ledgeCooldown > 0) f.ledgeCooldown--;
             if (f.dropThrough > 0) f.dropThrough--;
             if (f.techWindow > 0) f.techWindow--;
@@ -829,6 +830,7 @@ namespace ClashHorizon.Core
             if (m.formIndex >= 0 && m.formFrame == t) StartForm(f, m.formIndex);
             if (m.intangibleStart >= 0 && t == Math.Max(1, m.intangibleStart))  // t starts at 1
                 f.intangible = m.intangibleEnd - t;
+            if (m.refaceFrame == t) FaceNearestFoe(f, f.move);
             if (m.teleportFrame == t)
             {
                 Vec2 from = f.pos;
@@ -1081,9 +1083,10 @@ namespace ClashHorizon.Core
             }
             else
             {
-                Vec2 hold = c.Center() + new Vec2(m.holdAt.x * c.facing, m.holdAt.y);
+                Vec2 at = m.holdFrom >= 0 && c.moveFrame >= m.holdFrom ? m.holdThen : m.holdAt;
+                Vec2 hold = c.Center() + new Vec2(at.x * c.facing, at.y);
                 Vec2 feet = hold + new Vec2(0.0f, f.Height() * 0.5f);
-                f.pos += (feet - f.pos) * 0.35f;
+                f.pos += (feet - f.pos) * m.holdPull;
                 f.facing = c.pos.x > f.pos.x ? 1 : -1;
             }
             f.grounded = false;
