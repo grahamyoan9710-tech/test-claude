@@ -264,7 +264,8 @@ namespace ClashHorizon.Game
                         if (H02Hit(F, e, pos, lethal || e.crit)) { }
                         else if (h01) H01Hit(F[e.a], pos, e.dir, big, lethal || e.crit, hh);
                         else if (!HitSpark(pos, e.dir, kb, big, Has(e.a) ? Common.HitFxColor(HeroElement(F[e.a].def.hero)) : hitCol)) PixelImpact(pos, e.dir, kb, hitCol, false);
-                        if (kb >= 140.0f && Has(e.b)) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
+                        bool ownFloor = Has(e.a) && F[e.a].def.hero == Hero.H02 && F[e.a].move == MoveId.FinalSmash && F[e.a].weapon != 1;  // her effects show it
+                        if (kb >= 140.0f && Has(e.b) && !ownFloor) GroundImpact(m, F[e.b].pos, tint, px, h01 ? hh : 0.0f);  // the ground bursts under the victim
                         if (Has(e.b) && !m.cfg.training)  // combo counter (training has its own panel)
                         {
                             int atk = e.a >= 0 ? e.a : F[e.b].lastHitBy;

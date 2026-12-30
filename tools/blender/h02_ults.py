@@ -118,7 +118,7 @@ if VAR == 'great':
         heated(col, fire & (heat > .32 + .8 * (1 - low)), heat)
         rim2 = outlined(body, col)
         if born < 1: col[(edge > -.05) & body & ~fire] = (1.6, 2.4, 1.8)
-        for ex, ey, wd in ((4.4, 3.9, 3.1), (12.9, 5.2, 2.5)):         # narrow bright eyes
+        for ex, ey, wd in ((4.4, 3.9, 3.1), (12.9, 5.2, 2.5)) * fed:   # narrow bright eyes
             x, y = (XX / S - fx - ex) / wd, (YY / S - fy - ey) / 1.5 - .25 * (XX / S - fx - ex) / wd
             col[(np.abs(x) ** 1.5 + np.abs(y) ** 1.5 < 1) & body] = (3.2, 3.6, 3.2)
             col[(np.abs(x) ** 1.5 + np.abs(y) ** 1.5 >= 1) & (np.abs(x * .72) ** 1.5 + np.abs(y * .55) ** 1.5 < 1) & body] = INK
@@ -137,8 +137,8 @@ if VAR == 'great':
         i, at = SHOWS[k]
         gone = clamp01((tick - 141) / 18)
         show(NOW, skin(i, t, gone, min(1, .12 + (tick - 30) / 9)))
-        if k and tick - at < 6:                                        # the pose before it is still burning
-            show(LAG, skin(SHOWS[k - 1][0], t, .34 + .1 * (tick - at), 1, False), (.75, .4)[(tick - at) // 3])
+        if k and tick - at < 3 and i != 9:                             # rags of the pose before it; the game holds this picture on a hit: no second head
+            show(LAG, skin(SHOWS[k - 1][0], t, .62, 1, False), .4)
         up, down = eo((tick - 30) / 12), 1 - gone
         place(HALO, pos=(BACK / kit.PXU, 1.5), s=1.7 * up, y=.6); setp(HALO, op=.20 * up * down)
         for n, (ob, (x, z, t0, s)) in enumerate(zip(BIT, dust)):       # sparks that rise off it
