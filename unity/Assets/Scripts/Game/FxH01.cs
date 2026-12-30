@@ -30,8 +30,9 @@ namespace ClashHorizon.Game
         const int kH01DuskFrom = 40, kH01DuskTo = 104;  // his ultimate greys the stage from his return to the last cuts
 
         static bool H01Katana(Fighter f) => f.def.hero == Hero.H01 && f.weapon == 0 && f.CurrentMove() != null;
-        // His Ruee and ultimate clips draw their own vanish (a blank picture just before the teleport): no fade on top.
-        public static bool DrawsItsVanish(Fighter f) => H01Katana(f) && (f.move == SSpecial || f.move == FinalSmash);
+        // His Ruee, ultimate and Pas-éclair (UAir, air combos) clips draw their own vanish (a blank picture just before the
+        // teleport): no fade on top.
+        public static bool DrawsItsVanish(Fighter f) => H01Katana(f) && (f.move == SSpecial || f.move == FinalSmash || f.move == UAir);
         static float H01Px(Fighter f) => f.Height() / 156.0f;
 
         SpriteFx H01Fx(string name, Vec2 at, Fighter f)

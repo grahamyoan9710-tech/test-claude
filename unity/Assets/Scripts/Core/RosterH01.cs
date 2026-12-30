@@ -59,7 +59,7 @@ namespace ClashHorizon.Core
             MoveDef chase = Mv("Pas-éclair", 30, new List<HitboxDef> { Hb(6, 10, 34, -4, 24, 6.0f, 88, 42, 10, Limb.Weapon, 0, sl) }, 8);
             chase.teleportFrame = 5; chase.teleportToTarget = true; chase.teleportRange = 260.0f; chase.teleportDist = 70.0f;
             chase.teleportDrop = 45.0f;  // her air drawings float about 50 above her feet: the cut lines up with the foe
-            chase.intangibleStart = 3; chase.intangibleEnd = 7;
+            chase.intangibleStart = 3; chase.intangibleEnd = 6;  // while her clip is blank: the cut shows solid
             chase.gravityMul = 0.3f; chase.allowDrift = false; chase.cooldown = 90;
             // Chute écarlate: the cleave catches, he dives with the foe; the landing blow bounces it off the floor. Still in
             // the air at the end: it throws the foe down.
@@ -82,7 +82,8 @@ namespace ClashHorizon.Core
                 Hb(12, 15, 26, 4, 18, 3.0f, 270, 0, 0, Limb.LegFront, 1),
                 Lau(Hb(20, 23, 24, 20, 24, 6.0f, 270, 60, 70, Limb.ArmBack, 2))
             });
-            grab.gravityMul = 0.2f; grab.allowDrift = false; grab.holdAt = new Vec2(30.0f, -4.0f);
+            grab.vel.Add(Ve(1, VelMode.Set, 0.0f, 0.0f));
+            grab.gravityMul = 0.0f; grab.allowDrift = false; grab.holdAt = new Vec2(30.0f, -4.0f);  // she hangs while she holds it
             grab.airOnly = true; grab.endOnLand = true; grab.cooldown = 120;
             w.moves.Add((USmash, rise)); w.moves.Add((UAir, chase)); w.moves.Add((DAir, slam));
             w.moves.Add((BAir, land)); w.moves.Add((FSmash, grab));

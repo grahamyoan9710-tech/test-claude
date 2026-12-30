@@ -190,6 +190,7 @@ namespace ClashHorizon.Game
                     inputs[f.port].attack = m.frame > 260 && m.frame % 150 < 60 && m.frame % 12 == 0;
                 }
                 else if (skillShow == 'm') ShowMoves(f, m.fighters[1]);
+                else if (skillShow == 'a') ShowAirCombo(f, m.fighters[1]);
                 else if (m.frame > 260 && m.frame % 150 == 0 && f.grounded && f.state != FState.Attack)
                 {
                     (f.pos, f.facing, m.fighters[1].pos) = (new Vec2(-170.0f, 0.0f), 1, new Vec2(-170.0f + skillGap, 0.0f));
@@ -231,6 +232,31 @@ namespace ClashHorizon.Game
             bool air = k == 1 || k == 2;
             if (air) i.jump = t == 40;
             i.attack = k == 0 ? t >= 40 && t < 90 && t % 6 == 0 : t == (k == 1 ? 58 : k == 2 ? 62 : 40);
+        }
+
+        // --skill a: Hakuen's katana air combo (launcher, blink chase, slam and its landing blow), then her air grab:
+        // one show every 300 frames from 300.
+        int comboStep;
+        void ShowAirCombo(Fighter f, Fighter v)
+        {
+            if (m.frame < 300) return;
+            int k = m.frame / 300 % 2, t = m.frame % 300;
+            ref var i = ref inputs[f.port];
+            if (t == 0)
+            {
+                foreach (var g in m.fighters)
+                {
+                    (g.vel, g.kbVel, g.grounded, g.percent) = (new Vec2(), new Vec2(), k == 0, 30.0f);
+                    m.SetState(g, k == 0 ? FState.Idle : FState.Air);
+                }
+                if (f.weapon != 0) m.EquipWeapon(f, 0);
+                (f.pos, f.facing, v.pos, v.facing) = k == 0 ? (new Vec2(-100, 0), 1, new Vec2(-60, 0), -1) : (new Vec2(-100, -200), 1, new Vec2(-60, -245), -1);
+                comboStep = 0;
+            }
+            if (k == 1) { i.grab = t == 4; return; }
+            if (t == 20) (i.smash, i.stick) = (true, new Vec2(0, -1));
+            else if (comboStep == 0 && f.move == MoveId.USmash && f.landedHit && f.moveFrame >= 16) (i.smash, comboStep) = (true, 1);
+            else if (comboStep == 1 && f.move == MoveId.UAir && f.landedHit && f.moveFrame >= 12) (i.smash, i.stick, comboStep) = (true, new Vec2(0, 1), 2);
         }
 
         // The results screen's stats (app.hpp): orbs each fighter broke, its biggest blow in %, the fight's length from « GO ».

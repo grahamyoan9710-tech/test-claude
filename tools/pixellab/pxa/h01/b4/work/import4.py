@@ -21,6 +21,7 @@ MOVES = {
 
 ticks = json.load(open(os.path.join(CLIPS, "ticks.json")))
 ticks["dair"][13:] = [1, 2, 2, 2]  # the slam lasts 44 ticks, not 48: its ease back to the air pose is 4 ticks shorter
+ticks["dsmash"][:2] = [0, 5]  # the landing blow comes out of the dive, never from the guard: its drawing 0 is skipped
 before = open(INDEX).read().splitlines()
 for move, (anim, ay, shift) in MOVES.items():
     src = os.path.join(CLIPS, move)
