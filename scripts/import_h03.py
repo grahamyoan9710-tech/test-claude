@@ -44,6 +44,8 @@ for n, v in list(ONCE.items()):    # the gauntlets: the same moves, drawn with t
         ONCE["w0_" + n] = v if isinstance(v, list) else ("w0_" + v[0], *v[1:])
 ONCE.update({   # the cannon: its own moves, the shot leaves at MakeCannon's projectileFrame
     "w1_jab": [3, 4, 4, 3, 3, 3, 2], "w1_jab2": [3, 4, 2, 4, 4, 4, 3], "w1_jab3": [4, 5, 5, 7, 6, 5, 4],
+    **{"w1_" + n: ONCE[n] for n in ("grab", "pummel", "fthrow", "bthrow", "uthrow", "dthrow", "ledgeattack", "climb", "getup", "knockdown", "hurt", "airhurt", "fall",
+                                    "jumpsquat", "crouch", "jump", "land", "shield", "roll", "spotdodge", "airdodge")},
     "w1_utilt": [5, 8, 8, 7, 6], "w1_dtilt": [4, 8, 9, 7], "w1_nair": [4, 16, 14], "w1_fair": [4, 18, 14], "w1_bair": [4, 16, 14],
     "w1_uair": [4, 16, 12], "w1_dair": [6, 18, 14], "w1_nspecial": ("w1_shot", range(7), [4, 5, 8, 5, 8, 8, 6]),
     "w1_sspecial": ("w1_side", range(7), [5, 6, 5, 5, 6, 5, 4]), "w1_uspecial": ("w1_skilld", range(4), [3, 5, 12, 18]),
@@ -51,8 +53,7 @@ ONCE.update({   # the cannon: its own moves, the shot leaves at MakeCannon's pro
 })
 LOOPS = {  # drawings, frames a second (the walk and the run follow the ground covered instead)
     "idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67),
-    **{"w0_" + n: v for n, v in {"idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67)}.items()},
-    "w1_idle": (12, 10), "w1_walk": (8, 15)}
+    **{w + n: v for w in ("w0_", "w1_") for n, v in {"idle": (12, 10), "walk": (8, 15), "run": (8, 15), "tumble": (8, 15), "ledge": (4, 6), "hold": (2, 6), "grabbed": (1, 6), "dizzy": (6, 6.67)}.items()},}
 
 # The ledge: where his feet are, from the edge, on the approved preview; the game holds his body at HANG.
 W, H = 42 / .64, HEIGHT

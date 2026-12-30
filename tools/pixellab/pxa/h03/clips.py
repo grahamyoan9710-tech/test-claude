@@ -76,6 +76,20 @@ MOVES = {
     "w1_bair": "w1_airaim:5/7< w1_airaim:1/0< w1_airaim:5/7<",   # < turned the other way: he looks back and fires
     "w1_uair": "w1_airaim:5/7 w1_airaim:1/11 w1_airaim:5/7", "w1_dair": "w1_airaim:5/13 w1_airaim:5/12 w1_airaim:5/13",
     "w1_ult": "w1_shot:1/7 w1_shot:1/8 w1_shot:5/2 w1_jab:5/9 w1_jab:5/11 w1_jab3:1/4 w1_jab:5/12",
+    "w1_run": "1/8 1/9 1/10 1/11 1/12 1/13 1/6 1/7", "w1_jump": "w1_air:1/8 w1_air:1/9 w1_air:1/10", "w1_fall": "w1_air:1/11 w1_air:1/12",
+    "w1_jumpsquat": "w1_ward:5/7", "w1_crouch": "w1_air:1/13", "w1_land": "w1_air:1/7 w1_ward:5/7", "w1_shield": "w1_ward:5/8 w1_ward:5/9",
+    "w1_spotdodge": "w1_ward:5/3 w1_ward:5/11 w1_ward:5/12", "w1_airdodge": "w1_ward:5/13 w1_air:1/10",
+    "w1_roll": "w1_glide:5/7 w1_glide:5/8 w1_glide:5/9 w1_glide:5/10 w1_glide:5/11 w1_glide:5/12",
+    "w1_hurt": "w1_pain:5/7 w1_pain:5/8 w1_pain:5/9", "w1_airhurt": "w1_pain:5/10", "w1_grabbed": "w1_pain:5/13", "w1_dizzy": "w1_pain:1/11 w1_pain:1/12 " * 3,
+    "w1_tumble": "w1_down:5/7 w1_down:5/8 " * 4, "w1_knockdown": "w1_down:5/8 w1_down:5/9 w1_down:5/9 w1_down:5/9",
+    "w1_getup": "w1_down:5/9 w1_down:5/11 w1_down:5/12 w1_down:5/13 w1_ward:5/7",
+    "w1_ledge": "w1_hang:1/7 " * 4, "w1_climb": "w1_hang:1/7 w1_hang:1/2 w1_hang:1/3 w1_hang:1/11 w1_ward:5/7",
+    "w1_ledgeattack": "w1_hang:1/3 w1_hang:1/11 w1_jab:5/9 w1_jab:5/10 w1_jab:5/11 w1_jab:5/13",
+    # he holds the foe at the muzzle, and throws with a shot
+    "w1_grab": "w1_jab:5/7 w1_jab:5/9 w1_jab:5/10 w1_jab:5/13", "w1_hold": "w1_jab:5/9 w1_jab:5/10", "w1_pummel": "w1_jab:5/9 w1_shot:1/3 w1_shot:1/12 w1_jab:5/9",
+    "w1_fthrow": "w1_shot:1/8 w1_shot:5/2 w1_shot:1/3 w1_shot:1/4 w1_shot:1/12 w1_shot:5/13",
+    "w1_bthrow": "w1_ward:5/7 w1_glide:5/8 w1_shot:1/3< w1_shot:1/4< w1_shot:5/13< w1_jab:5/13",
+    "w1_uthrow": "w1_jab2:1/8 w1_jab2:1/8 w1_aim:5/8 w1_aim:5/9 w1_jab3:1/11", "w1_dthrow": "w1_aim:5/9 w1_aim:5/12 w1_aim:5/12 w1_aim:5/13 w1_jab:5/12 w1_jab:5/13",
     "w1_skillc": "w1_shot:1/7 w1_aim:5/12 w1_aim:5/13 w1_airaim:5/13", "w1_skilld": "w1_shot:1/7 w1_aim:5/12 w1_airaim:5/12 w1_airaim:5/13",
     "w0_dthrow": "w0_throwb:5/3 w0_throwb:5/3 w0_throwb:5/11 w0_throwb:5/12 w0_throwb:5/12 w0_down:1/13",
     "w0_nair": SAME, "w0_bair": "1/7 1/8 1/2 1/3 1/4 1/12 1/13",
@@ -83,12 +97,15 @@ MOVES = {
     "w0_spotdodge": "w0_ward:5/3 w0_ward:1/11 w0_ward:5/12", "w0_roll": "w0_glide:5/7 w0_glide:5/8 w0_glide:5/9 w0_glide:5/10 w0_glide:5/11 w0_glide:5/12",
     "w0_utilt": "1/7 1/8 1/2 1/3 1/11 1/12 1/13", "w0_dtilt": "1/7 1/8 1/9 1/2 1/11 1/12 1/13", "w0_dashattack": "5/7 5/8 5/9 5/10 5/11 1/12 5/13",
 }
-AIR = {"w1_nair", "w1_fair", "w1_bair", "w1_uair", "w1_dair", ("w1_side", 2), ("w1_side", 3), ("w1_skillc", 3), ("w1_skilld", 2), ("w1_skilld", 3), *((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
+AIR = {"w1_run", "w1_jump", "w1_fall", "w1_airdodge", "w1_airhurt", "w1_tumble", ("w1_knockdown", 0), "w1_ledge", ("w1_climb", 0), ("w1_climb", 1), ("w1_climb", 2), ("w1_ledgeattack", 0),
+       "w1_nair", "w1_fair", "w1_bair", "w1_uair", "w1_dair", ("w1_side", 2), ("w1_side", 3), ("w1_skillc", 3), ("w1_skilld", 2), ("w1_skilld", 3), *((s, k) for s in ("skilld", "w0_skilld") for k in (3, 4, 5, 6)), "run", "jump", "fall", "airdodge", "airhurt", "tumble", ("knockdown", 0), "ledge", ("climb", 0), ("climb", 1), ("climb", 2), ("ledgeattack", 0),
        "nair", "fair", "bair", "uair", "dair", ("w0_jab3", 4), ("dashattack", 2), ("dashattack", 3), ("usmash", 2), ("usmash", 3), ("w0_dashattack", 2), ("w0_dashattack", 3), ("w0_usmash", 2), ("w0_usmash", 3), "w0_nair", "w0_fair", "w0_bair", "w0_uair", "w0_dair",
        "w0_run", "w0_jump", "w0_fall", "w0_airdodge", "w0_airhurt", "w0_tumble", ("w0_knockdown", 0), "w0_ledge", ("w0_climb", 0), ("w0_climb", 1), ("w0_climb", 2), ("w0_ledgeattack", 0)}  # clips whose drawings keep their height: "clip" or ("clip", k)
 TOP = np.array([(47, 18, 84), (78, 29, 134), (112, 44, 178)])
 # a grey, ragged tail end: the tail of another drawing of the take, moved (right, down)
-TAIL = {("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
+TAIL = {("w1_run_a1", 7): (11, (-11, 0), (153, 166, 185, 206)), ("w1_run_a1", 8): (11, (-12, 5), (152, 171, 184, 211)),   # a stray hand on the muzzle
+        ("w1_run_a1", 9): (11, (-12, 9), (152, 175, 184, 215)),
+        ("w0_walk_a5", 7): (1, (0, 0), (56, 164, 97, 206))}
 # a gold mark that PixelLab invents on his plain violet top: where it is
 MARK = {("w0_jab2_a5", 9): (147, 168), ("w0_jab2_a5", 10): (147, 168), ("w0_jab2_a5", 11): (138, 162), ("w0_jab2_a5", 12): (129, 155),
         ("w0_skilla_a1", 7): (115, 154), ("w0_skilla_a1", 8): (111, 154), ("w0_skilla_a1", 12): (114, 149), ("w0_skilla_a1", 13): (115, 150),
@@ -177,6 +194,9 @@ FACE = {("hurt", 0): ("hurt", 103, 131), ("hurt", 1): ("hurt", 93, 137), ("hurt"
         ("grabbed", 0): ("hurt", 110, 119), **{("dizzy", k): ("dazed", 128 - (k + 1) % 2 * 5, 141) for k in range(6)},
         **{("tumble", k): ("back", 74, 181) if k % 2 else ("up", 83, 139) for k in range(8)}, ("win", 4): ("wink", 114, 118), ("win", 5): ("wink", 114, 118), ("w0_win", 4): ("wink", 115, 121), ("w0_win", 5): ("wink", 115, 121),
         ("knockdown", 0): ("back", 74, 181),
+        ("w1_hurt", 0): ("hurt", 104, 130), ("w1_hurt", 1): ("hurt", 92, 138), ("w1_hurt", 2): ("hurt", 104, 131), ("w1_airhurt", 0): ("hurt", 95, 123),
+        ("w1_grabbed", 0): ("hurt", 110, 119), **{("w1_dizzy", k): ("dazed", 131, 139) if k % 2 else ("dazed", 123, 139) for k in range(6)},
+        **{("w1_tumble", k): ("back", 72, 185) if k % 2 else ("up", 85, 139) for k in range(8)}, ("w1_knockdown", 0): ("back", 72, 185),
         ("w0_hurt", 0): ("hurt", 105, 130), ("w0_hurt", 1): ("hurt", 95, 136), ("w0_hurt", 2): ("hurt", 107, 130), ("w0_airhurt", 0): ("hurt", 97, 123),
         ("w0_grabbed", 0): ("hurt", 110, 119), **{("w0_dizzy", k): ("dazed", 131, 141) if k % 2 else ("dazed", 125, 140) for k in range(6)},
         **{("w0_tumble", k): ("back", 78, 184) if k % 2 else ("up", 86, 140) for k in range(8)}, ("w0_knockdown", 0): ("back", 78, 184),
