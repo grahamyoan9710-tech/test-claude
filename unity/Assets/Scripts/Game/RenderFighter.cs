@@ -60,7 +60,7 @@ namespace ClashHorizon.Game
             float alpha = 1.0f;
             if (f.intangible > 0 && f.state != FState.LedgeHang && !usingFs) alpha = 0.6f;
             if (f.invincible > 0) alpha = (m.frame / 4) % 2 != 0 ? 0.45f : 0.9f;
-            if (mv != null && mv.teleportFrame >= 0 && f.moveFrame >= mv.intangibleStart && f.moveFrame < mv.teleportFrame) alpha = 0.12f;
+            if (mv != null && mv.teleportFrame >= 0 && f.moveFrame >= mv.intangibleStart && f.moveFrame < mv.teleportFrame && !Fx.DrawsItsVanish(f)) alpha = 0.12f;
 
             // A blow lights the victim up in its element; the tints stay light (a strong one flattens the clip).
             Color32 flashCol = f.flashFx == HitFx.Normal ? Rl.WHITE : Common.MixColor(Common.HitFxGlow(f.flashFx), Rl.WHITE, 0.3f);

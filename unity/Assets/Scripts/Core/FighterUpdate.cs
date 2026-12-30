@@ -837,7 +837,14 @@ namespace ClashHorizon.Core
                 {  // right in front of the nearest opponent, on the side it came from, facing it
                     Fighter o = fighters[target];
                     int side = f.pos.x <= o.pos.x ? -1 : 1;
-                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + 14.0f), o.pos.y);
+                    float gap = 14.0f;
+                    if (m.teleportPast > 0.0f)
+                    {  // through it, on its far side, unless there is no floor there
+                        gap = m.teleportPast;
+                        float far = o.pos.x - side * (o.Width() * 0.5f + f.Width() * 0.5f + gap);
+                        if (!o.grounded || GroundBelow(new Vec2(far, o.pos.y), 4.0f)) side = -side;
+                    }
+                    f.pos = new Vec2(o.pos.x + side * (o.Width() * 0.5f + f.Width() * 0.5f + gap), o.pos.y);
                     f.facing = -side;
                 }
                 else
