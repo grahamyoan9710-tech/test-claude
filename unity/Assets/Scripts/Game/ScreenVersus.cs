@@ -111,15 +111,15 @@ namespace ClashHorizon.Game
                     float w = Ui.BigWidth(lines[i], 96, Ui.Face.Cond);
                     Ui.Big(lines[i], R ? px + pw - 14 - w : px + 14, py + 12 + 80.64f * i, 96, Ui.Face.Cond, Rl.WithAlpha(Rl.WHITE, na), 0.84f, 0.0f, 0.0f, Ui.kNight);
                 }
-                // the label above: his player's tag (J1 in its colour, a CPU grey) and his number, night under it
+                // the label above: his player's tag in its colour and his number, night under it
                 float la = In(R ? 0.6f : 0.5f, 0.4f, 0.2f, 0.8f, 0.2f), ly = top - 36.0f + 12.0f * (1.0f - la);
-                string tag = fr.cpu ? "CPU" : $"J{fr.port + 1}", art = MatchScreen.Fiche(fr.def).art;
+                string tag = Render.Who(fr), art = MatchScreen.Fiche(fr.def).art;
                 string lab = "N° " + fr.def.id.Substring(1) + (art == "" ? "" : " · " + art.ToUpperInvariant());
                 float tw = 18.0f + Ui.CapsWidth(tag, 11, 0.08f) + 0.88f, lw = Ui.CapsWidth(lab, 13, 0.3f) + 3.9f;
                 float bw = tw + 12.0f + lw + 9.0f, bx = R ? Rl.kScreenW - 40.0f - bw : 40.0f;
                 Rl.DrawRectangleRec(bx, ly, bw, 28, Rl.WithAlpha(Ui.kNight, la));
                 float tx = R ? bx + bw - tw : bx, lx = R ? bx + 9.0f : bx + tw + 12.0f;
-                Rl.DrawRectangleRec(tx, ly, tw, 28, Rl.WithAlpha(fr.cpu ? Ui.kCpuTag : SlotColor(fr), la));
+                Rl.DrawRectangleRec(tx, ly, tw, 28, Rl.WithAlpha(SlotColor(fr), la));
                 Ui.Caps(tag, tx + 9, ly + 14, 11, 0.08f, Rl.WithAlpha(Ui.kNight, la));
                 Ui.Caps(lab, lx, ly + 14, 13, 0.3f, Rl.WithAlpha(Ui.kSilver, la));
             }

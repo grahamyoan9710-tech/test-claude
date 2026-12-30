@@ -177,6 +177,42 @@ namespace ClashHorizon.Game
             }
         }
 
+        // Someone else plays the same fighter: a ring in its player's colour marks the ground under it.
+        public static bool Twin(Fighter f, Match m)
+        {
+            foreach (var o in m.fighters) if (o != f && o.def.hero == f.def.hero) return true;
+            return false;
+        }
+
+        // Before every fighter, so no ring covers one. In the air the ring stays on the ground below, fading like the shadow.
+        public static void DrawTwinRings(Match m)
+        {
+            foreach (var f in m.fighters)
+            {
+                if (!f.Active() || !Twin(f, m) || !GroundBelow(f, m, out float ground, out float k)) continue;
+                Color32 pc = Common.SlotColor(f);
+                float r = 56.0f * (0.7f + 0.3f * k);
+                Rl.PushMatrix(Matrix4x4.TRS(new Vector3(f.pos.x, ground + 2.0f, 0.0f), Quaternion.identity, new Vector3(1.0f, 0.2f, 1.0f)));
+                Rl.DrawRing(Vector2.zero, 0.0f, r, 0, 360, 48, Rl.WithAlpha(pc, 0.22f * k));
+                Rl.DrawRing(Vector2.zero, r * 0.81f, r, 0, 360, 48, Rl.WithAlpha(pc, k));
+                Rl.PopMatrix();
+            }
+        }
+
+        // The floor under a fighter; k: 1 on it, 0 from 480 px above it.
+        static bool GroundBelow(Fighter f, Match m, out float ground, out float k)
+        {
+            (ground, k) = (1e9f, 0.0f);
+            if (f.state == FState.LedgeHang || f.state == FState.Respawn) return false;
+            foreach (var p in m.platforms)
+            {
+                if (f.pos.x < p.rect.Left() - 4.0f || f.pos.x > p.rect.Right() + 4.0f || p.rect.Top() < f.pos.y - 4.0f) continue;
+                ground = MathF.Min(ground, p.rect.Top());
+            }
+            k = 1.0f - MathF.Max(0.0f, ground - f.pos.y) / 480.0f;
+            return k >= 0.0f;
+        }
+
         static readonly Color32[,] kRim =
         {
             { new Color32(138, 77, 255, 255), new Color32(201, 162, 255, 255) },  // 01 violet
@@ -192,16 +228,7 @@ namespace ClashHorizon.Game
         // A soft shadow on the ground under the fighter: darkest under the feet, fading out 480 px above it.
         static void DrawGroundShadow(Fighter f, Match m, float alpha)
         {
-            if (f.state == FState.LedgeHang || f.state == FState.Respawn) return;
-            float ground = 1e9f;
-            foreach (var p in m.platforms)
-            {
-                if (f.pos.x < p.rect.Left() - 4.0f || f.pos.x > p.rect.Right() + 4.0f || p.rect.Top() < f.pos.y - 4.0f) continue;
-                ground = MathF.Min(ground, p.rect.Top());
-            }
-            float h = ground - f.pos.y;
-            if (h > 480.0f) return;
-            float k = 1.0f - MathF.Max(0.0f, h) / 480.0f;
+            if (!GroundBelow(f, m, out float ground, out float k)) return;
             float rx = (float)(f.Width() * (float)(0.55f + (float)(0.45f * k))), ry = (float)(5.0f + (float)(3.5f * k));
             Color32 col = Rl.WithAlpha(new Color32(44, 24, 18, 255), (float)((float)(0.62f * k) * alpha));
             Rl.PushMatrix(Matrix4x4.TRS(new Vector3(f.pos.x, ground, 0.0f), Quaternion.identity, new Vector3(1.0f, ry / rx, 1.0f)));
@@ -226,9 +253,9 @@ namespace ClashHorizon.Game
                     {
                         Fighter p = m.fighters[j];
                         if (!p.Active() || p.state == FState.Grabbed) continue;
-                        if (MathF.Abs(p.pos.x - o.pos.x) < 56.0f && MathF.Abs(tagYs[j] - y) < 22.0f)
+                        if (MathF.Abs(p.pos.x - o.pos.x) < (o.cpu && p.cpu ? 92.0f : 70.0f) && MathF.Abs(tagYs[j] - y) < 32.0f)
                         {
-                            y = tagYs[j] - 24.0f;
+                            y = tagYs[j] - 34.0f;
                             moved = true;
                         }
                     }
@@ -238,18 +265,30 @@ namespace ClashHorizon.Game
             return tagYs[Math.Min(id, 7)];
         }
 
+        public static string Who(Fighter f) => (f.cpu ? "CPU " : "J") + (f.port + 1);
+
+        // A leaning plate in the player's colour, its name in night; centred on x, its top at y.
+        public static void Plate(string s, float x, float y, float em, Color32 c, float a = 1.0f)
+        {
+            float w = Ui.CapsWidth(s, em, 0.04f) + em * 0.9f, h = em * 1.3f, k = h * 0.2f;
+            void Box(float d, Color32 col) => Rl.Quad(new Vector2(x - w * 0.5f + k - d, y - d), new Vector2(x + w * 0.5f + k + d, y - d),
+                                                      new Vector2(x + w * 0.5f + d, y + h + d), new Vector2(x - w * 0.5f - d, y + h + d), Rl.WithAlpha(col, a));
+            Box(2.5f, Ui.kNight);
+            Box(0.0f, c);
+            Ui.Caps(s, x - Ui.CapsWidth(s, em, 0.04f) * 0.5f + k * 0.5f, y + h * 0.5f, em, 0.04f, Rl.WithAlpha(Ui.kNight, a));
+        }
+
         public static void DrawFighterTags(Match m)
         {
             if (!Settings.Current.playerTags || m.freezeTimer > 0) return;  // no tags during an ultimate cinematic
             foreach (var f in m.fighters)
             {
                 if (!f.Active() || f.state == FState.Grabbed) continue;
-                // « Prestige »: the tag in the player's colour (a CPU's grey), a short stem under it pointing at the head
-                Color32 pc = f.cpu && !f.inTeam ? Ui.kCpuTag : Common.SlotColor(f);
-                string tag = f.cpu ? "CPU" : "J" + (f.port + 1);
-                float top = TagTop(m, f.id), w = Ui.CapsWidth(tag, 15, 0.08f);
-                Ui.Caps(tag, f.pos.x - w * 0.5f, top + 8, 15, 0.08f, pc);
-                Rl.DrawRectangleRec(f.pos.x - 1.5f, top + 16, 3, 12, pc);
+                // « Prestige »: the tag on a plate in the player's colour, pointing at the head
+                float top = TagTop(m, f.id), x = f.pos.x;
+                Color32 pc = Common.SlotColor(f);
+                Plate(Who(f), x, top - 3, 16, pc);
+                Rl.DrawTriangle(new Vector2(x - 7, top + 18), new Vector2(x, top + 27), new Vector2(x + 7, top + 18), pc);
             }
         }
     }
