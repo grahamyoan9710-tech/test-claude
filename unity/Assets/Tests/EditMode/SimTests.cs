@@ -1044,7 +1044,7 @@ namespace ClashHorizon.Tests
 
         // Hakuen's two other ultimates have their own rules. Forge de l'aube (bare hands): cuts on a foe anywhere, then the
         // lightning. Sentence pourpre (fans): the thrown fans catch a foe in their line, cut it 9 times, and launch it;
-        // past their reach (315), nothing.
+        // past their reach (323), nothing.
         [Test]
         public void TestHakuenOtherUltimates()
         {
@@ -1633,7 +1633,7 @@ namespace ClashHorizon.Tests
                     Assert.IsTrue(a != "none" && a != d.moves[FinalSmash].name, $"weapon {(char)('A' + s)} has its own ultimate ({a})");
                 }
             }
-            {  // her ultimate: each bolt strikes where the opponent stood when it appeared; stepping away dodges it
+            {  // her ultimate: each strike lands where the opponent stood when it appeared; stepping away dodges it
                 var m = Fresh(200);
                 var f = m.fighters[0];
                 var v = m.fighters[1];
@@ -1648,10 +1648,10 @@ namespace ClashHorizon.Tests
                 Assert.IsTrue(m.projectiles.Count > 0, "the first bolt appears");
                 float spot = m.projectiles[0].pos.x, before = v.percent;
                 v.pos.x = spot - 300.0f;  // steps away before it strikes
-                for (int i = 0; i < 32; ++i) m.Step(@in);  // (it strikes after 28 frames, the next one 10 frames later)
-                Assert.IsTrue(m.projectiles[0].pos.x == spot && v.percent == before, $"the bolt stays on its spot and misses ({v.percent - before:F0}%)");
+                for (int i = 0; i < 5; ++i) m.Step(@in);  // (a cut strikes 4 frames after it appears, the next one 8 frames later)
+                Assert.IsTrue(m.projectiles[0].pos.x == spot && v.percent == before, $"the cut stays on its spot and misses ({v.percent - before:F0}%)");
                 for (int i = 0; i < 30; ++i) m.Step(@in);
-                Assert.IsTrue(v.percent > before, $"the next bolt falls where he stands now ({v.percent - before:F0}%)");
+                Assert.IsTrue(v.percent > before, $"the next strike falls where he stands now ({v.percent - before:F0}%)");
             }
         }
 

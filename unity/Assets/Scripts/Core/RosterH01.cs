@@ -55,8 +55,8 @@ namespace ClashHorizon.Core
             MoveDef m = c.moves[FinalSmash];
             ProjectileDef cut = m.shots[0].def, bolt = m.shots[m.shots.Count - 1].def;
             cut.column = false; cut.armDelay = 4; cut.lifetime = 12;
-            cut.hit.damage = 4.0f; cut.hit.baseKB = 14.0f; cut.hit.growth = 0.0f; cut.fx = "pfx_h01_forge_cut";
-            bolt.armDelay = 14; bolt.lifetime = 34; bolt.hit.damage = 18.0f; bolt.fx = "pfx_h01_forge_bolt";
+            cut.hit.damage = 4.5f; cut.hit.baseKB = 14.0f; cut.hit.growth = 0.0f; cut.fx = "pfx_h01_forge_cut";
+            bolt.armDelay = 14; bolt.lifetime = 34; bolt.hit.damage = 20.0f; bolt.fx = "pfx_h01_forge_bolt";
             m.shots = new List<ProjShot>();
             for (int k = 0; k < 4; ++k) m.shots.Add(new ProjShot { frame = 34 + k * 8, def = cut });
             m.shots.Add(new ProjShot { frame = 66, def = bolt });
@@ -74,11 +74,11 @@ namespace ClashHorizon.Core
             MoveDef old = w.moves[at].Item2;
             HitFx e = old.hitboxes[0].fx;
             var v = new List<HitboxDef>();
-            for (int k = 0; k < 6; ++k)  // the flight: 45 units a box, 2 frames each, out to 315
-                v.Add(Cap(Hb(36 + 2 * k, 37 + 2 * k, 50 + 45 * k, -10, 40, 5, 0, 0, 0, Limb.None, 0, e)));
+            for (int k = 0; k < 6; ++k)  // the flight: 45 units a box, 2 frames each, out to 323
+                v.Add(Cap(Hb(36 + 2 * k, 37 + 2 * k, 50 + 45 * k, -10, 48, 5, 0, 0, 0, Limb.None, 0, e)));
             for (int k = 0; k < 9; ++k)  // only a held foe is struck by these, wherever it is
-                v.Add(Hb(56 + 5 * k, 58 + 5 * k, 0, 0, 1, 2.6f, 361, 18, 6, Limb.None, 1 + k, e));
-            v.Add(Lau(Hb(110, 114, 0, 0, 1, 20, 70, 94, 108, Limb.None, 10, e)));  // the snap
+                v.Add(Hb(56 + 5 * k, 58 + 5 * k, 0, 0, 1, 3.0f, 361, 18, 6, Limb.None, 1 + k, e));
+            v.Add(Lau(Hb(110, 114, 0, 0, 1, 22, 70, 94, 108, Limb.None, 10, e)));  // the snap
             MoveDef m = Cine(old.name, 136, v, PoseHint.Throw, UltFx.Cinematic);
             m.holdInPlace = true; m.holdAt = new Vec2(0.0f, -20.0f);  // held where caught, lifted a little
             m.vel = new List<VelEvent>();
