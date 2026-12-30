@@ -1,8 +1,8 @@
-"""Batch 4 clips: 2x contact sheets (white, dark), GIFs at the game's own ticks and at half speed, ticks.json."""
-import json,os
+"""python3 pub4f.py <r3|r4> [move ...]. Batch 4 clips: 2x contact sheets (white, dark), GIFs at the game's own ticks and at half speed, ticks.json."""
+import json,os,sys
 from lib import *
 from mkb4f import C,LEN,HIT,spans
-O=S+'vr/batch4/r3/';os.makedirs(O,exist_ok=True)
+O=S+f'vr/batch4/{sys.argv[1]}/';os.makedirs(O,exist_ok=True)
 json.dump({m:[n for _,n in C[m]] for m in C},open(S+'w/c4/ticks.json','w'),indent=1)
 def times(t,k):                     # GIF delays are multiples of 10 ms: round the running total, not each frame, so the length stays right
     o=[];a=s=0
@@ -10,7 +10,7 @@ def times(t,k):                     # GIF delays are multiples of 10 ms: round t
     return o
 from PIL import ImageDraw
 rows=[]
-for m in C:
+for m in(sys.argv[2:] or C):
     t=[n for _,n in C[m]];fr=[Image.open(S+f'w/c4/{m}/f_{i:02d}.png') for i in range(len(t))]
     bb=[b for b in(f.getbbox() for f in fr) if b]      # the hidden frame is empty
     L=[min(b[j] for b in bb)-3 for j in(0,1)]+[max(b[j] for b in bb)+3 for j in(2,3)]
@@ -33,6 +33,7 @@ for m in C:
         g=Image.open(O+f'{m}_{n}.gif');got=[]
         for i in range(g.n_frames):g.seek(i);got.append(g.info['duration'])
         print(m,n,g.size,g.n_frames,got);assert sum(got)==sum(d) and min(got)>=20
+if sys.argv[2:]:sys.exit()
 W=max(r.width for r in rows);A=Image.new('RGBA',(W,sum(r.height for r in rows)),BG['dark']);y=0
 for r in rows:A.alpha_composite(r,(0,y));y+=r.height
 A.convert('RGB').save(O+'all_clips.png');print(A.size)
