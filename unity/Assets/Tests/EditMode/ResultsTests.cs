@@ -225,5 +225,33 @@ namespace ClashHorizon.Tests
             main.Update(new Controls.MenuNav { back = true });
             Assert.AreEqual(MainMenuScreen.kQuit, main.sel);
         }
+
+        [Test]
+        public void WindowsTriggersGoToTheirOwnPad()
+        {
+            var s = new PadSlots(3, 4);
+            PadSlots.Pad P(int buttons, float x = 0, float lt = 0) => new PadSlots.Pad { on = true, buttons = buttons, x = x, lt = lt };
+            void Run(int n, PadSlots.Pad a, PadSlots.Pad b, PadSlots.Pad wa, PadSlots.Pad wb)
+            {
+                (s.pads[0], s.pads[1], s.slots[2], s.slots[0]) = (a, b, wa, wb);
+                for (int i = 0; i < n; ++i) s.Step();
+            }
+            Run(5, P(0), P(0), P(0), P(0));
+            Assert.AreEqual((-1, -1), (s.SlotOf(0), s.SlotOf(1)), "nobody pressed: unknown");
+            Run(5, P(0x1000), P(0x1000), P(0x1000), P(0x1000));
+            Assert.AreEqual((-1, -1), (s.SlotOf(0), s.SlotOf(1)), "both press A: still unknown");
+            Run(3, P(0x1000), P(0), P(0x1000), P(0));
+            Run(3, P(0), P(0, 1), P(0), P(0, 1));
+            Assert.AreEqual((2, 0), (s.SlotOf(0), s.SlotOf(1)), "a button, a stick: each its own slot");
+            Run(60, P(0), P(0), P(0, 0, 1), P(0));
+            Assert.AreEqual((2, 0), (s.SlotOf(0), s.SlotOf(1)), "a trigger Unity misses keeps the slot");
+            Assert.AreEqual((1.0f, 0.0f), (s.slots[s.SlotOf(0)].lt, s.slots[s.SlotOf(1)].lt), "and goes to that pad only");
+            Run(5, P(0x2000), P(0), P(0), P(0));
+            Assert.AreEqual(2, s.SlotOf(0), "a late frame or two is no change");
+            Run(15, P(0x2000), P(0), P(0), P(0));
+            Assert.AreEqual(-1, s.SlotOf(0), "apart for long: not its slot");
+            Run(3, P(0, 1), P(0, 1), P(0, 1), default);
+            Assert.AreEqual((2, 2), (s.SlotOf(0), s.SlotOf(1)), "one pad seen twice by Unity: both get it");
+        }
     }
 }

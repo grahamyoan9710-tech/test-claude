@@ -1250,6 +1250,14 @@ namespace ClashHorizon.Game
                 Ui.Caps(tag, kX, 197, 10, 0.24f, Rl.WithAlpha(any || s.padStyle > 0 ? Ui.kBlue : Ui.kMist, a));
                 DrawText(name, kX + Ui.CapsWidth(tag, 10, 0.24f) + 2.4f + 10, CapsY(197, 14, B), 14, Rl.WithAlpha(Ui.kSilver, a), B);
                 Toggle(kStyles, s.padStyle, 197, a);
+                float lx = kX;
+                for (var b = Controls.PadButton.LT; any && b <= Controls.PadButton.RT; ++b)  // the triggers, live: lit once the game takes them as pressed
+                {
+                    float v = Controls.Trigger(dev - Controls.kPad1, b);
+                    float gw = Ui.PadGlyph(b, lx, 217, 20, fam);
+                    DrawText($"{Mathf.RoundToInt(v * 100)} %", lx + gw + 8, CapsY(227, 14, B), 14, Rl.WithAlpha(v > 0.12f ? Ui.kBlue : Ui.kMist, a), B);
+                    lx += gw + 72;
+                }
                 if (row == 1 && listen < 0) Ring(new Rect(kR - TogWidth(kStyles), 180, TogWidth(kStyles), 34));
                 DrawPad(fam, a);
             }
