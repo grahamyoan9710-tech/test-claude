@@ -173,7 +173,11 @@ namespace ClashHorizon.Game
                     Rl.DrawCircleV(a1, h.radius, col);
                     continue;
                 }
-                Rl.DrawCircleV(new Vector2((float)(c.x + (float)(h.offset.x * f.facing)), (float)(c.y + h.offset.y)), h.radius, col);
+                var e0 = new Vector2((float)(c.x + (float)(h.offset.x * f.facing)), (float)(c.y + h.offset.y));
+                var e1 = e0 + new Vector2((float)(h.span.x * f.facing), h.span.y);
+                if (e1 != e0) Rl.DrawLineEx(e0, e1, (float)(h.radius * 2.0f), col);
+                if (e1 != e0) Rl.DrawCircleV(e1, h.radius, col);
+                Rl.DrawCircleV(e0, h.radius, col);
             }
         }
 

@@ -41,8 +41,14 @@ namespace ClashHorizon.Core
         {
             if (!x.swing)
             {
-                hp = a.Center() + new Vec2(x.offset.x * a.facing, x.offset.y);
-                return touches(hp, x.radius);
+                Vec2 from = a.Center() + new Vec2(x.offset.x * a.facing, x.offset.y), span = new Vec2(x.span.x * a.facing, x.span.y);
+                int steps = (int)MathF.Ceiling((float)(span.Len() / Maxf(4.0f, (float)(x.radius * 0.5f))));
+                for (int i = steps; i >= 0; --i)  // the far end first
+                {
+                    hp = from + span * ((float)i / Math.Max(1, steps));
+                    if (touches(hp, x.radius)) return true;
+                }
+                return false;
             }
             float H = a.Height(), L = a.BladeLength(), t = a.moveFrame;
             float ang1 = SwingAngle(x, t), ang0 = SwingAngle(x, t - 1.0f);
@@ -151,6 +157,7 @@ namespace ClashHorizon.Core
                             if (hb.limb == Limb.Weapon || hb.limb == Limb.ArmFront || hb.limb == Limb.ArmBack)
                             {
                                 x.offset = x.offset * w.reachMul;
+                                x.span = x.span * w.reachMul;
                                 x.radius *= MathF.Sqrt(w.reachMul);
                             }
                         }

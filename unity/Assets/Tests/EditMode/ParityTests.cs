@@ -153,7 +153,7 @@ namespace ClashHorizon.Tests
         }
 
         // Fuyuri (c1) stands where the old game had its N° 02: every other fighter must still match it.
-        [Test]
+        [Test, OldGame]
         public void Roster_MatchesCpp()
         {
             static bool Hers(string l) => l.StartsWith("c1 ", StringComparison.Ordinal) || l.StartsWith("c1/", StringComparison.Ordinal);

@@ -24,7 +24,7 @@ namespace ClashHorizon.Core
                 if (!x.swing)
                 {
                     Vec2 p = center + new Vec2(x.offset.x * facing, x.offset.y);
-                    output.Add(new HitShape { a = p, b = p, radius = x.radius, index = i });
+                    output.Add(new HitShape { a = p, b = p + new Vec2(x.span.x * facing, x.span.y), radius = x.radius, index = i });
                     continue;
                 }
                 BladeSeg s = SwingSegment(x, SwingAngle(x, (float)frame), height, bladeLength);
