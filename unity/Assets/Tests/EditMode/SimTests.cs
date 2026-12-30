@@ -1042,6 +1042,52 @@ namespace ClashHorizon.Tests
             Assert.AreEqual(FState.AirDodge, f.state, "on its cooldown the grab key dodges");
         }
 
+        // Hakuen's two other ultimates have their own rules. Forge de l'aube (bare hands): cuts on a foe anywhere, then the
+        // lightning. Sentence pourpre (fans): the thrown fans catch a foe in their line, cut it 9 times, and launch it;
+        // past their reach (323), nothing.
+        [Test]
+        public void TestHakuenOtherUltimates()
+        {
+            foreach (var (slot, foe, hits) in new[] { (-1, new Vec2(420, 0), true), (1, new Vec2(180, 0), true), (1, new Vec2(420, 0), false) })
+            {
+                var cfg = Duel(0, 0, 1, false, false);
+                cfg.items = false;
+                var m = new Match(cfg);
+                SkipCountdown(m);
+                var f = m.fighters[0]; var v = m.fighters[1];
+                f.pos = new Vec2(-200, 0); f.facing = 1;
+                v.pos = new Vec2(-200 + foe.x, foe.y); v.grounded = foe.y == 0;
+                v.percent = 30.0f;
+                if (slot >= 0) m.EquipWeapon(f, slot);
+                var p = new Pad(m);
+                p.Idle(10);
+                f.ult = kUltMax; f.finalSmash = true;
+                p.Run(1, new InputState { ultimate = true });
+                string name = f.MoveDef(FinalSmash).name;
+                int struck = 0, held = 0;
+                float last = v.percent;
+                for (int i = 0; i < 140; ++i)
+                {
+                    p.Idle(1);
+                    if (v.percent > last) ++struck;
+                    last = v.percent;
+                    if (v.state == FState.Captured) ++held;
+                }
+                if (slot < 0)
+                {
+                    Assert.AreEqual(5, struck, $"{name}: 4 rounds of cuts and the lightning, 420 away");
+                    Assert.AreEqual(0, held, $"{name}: holds nobody");
+                }
+                else if (hits)
+                {
+                    Assert.IsTrue(held > 40, $"{name}: the fans hold the foe ({held} frames)");
+                    Assert.AreEqual(11, struck, $"{name}: the catch, 9 cuts and the snap");
+                    Assert.IsTrue(v.state == FState.Hitstun && v.kbVel.Len() > 5.0f, $"{name}: launched (state {(int)v.state}, kb {v.kbVel.Len():F1})");
+                }
+                else Assert.AreEqual(0, struck, $"{name}: a foe past the fans' reach is not touched");
+            }
+        }
+
         // Every ultimate (bare-handed and with each weapon) hits, lets its victim go, and can KO at high percent.
         [Test]
         public void TestAllUltimates()
@@ -1587,7 +1633,7 @@ namespace ClashHorizon.Tests
                     Assert.IsTrue(a != "none" && a != d.moves[FinalSmash].name, $"weapon {(char)('A' + s)} has its own ultimate ({a})");
                 }
             }
-            {  // her ultimate: each bolt strikes where the opponent stood when it appeared; stepping away dodges it
+            {  // her ultimate: each strike lands where the opponent stood when it appeared; stepping away dodges it
                 var m = Fresh(200);
                 var f = m.fighters[0];
                 var v = m.fighters[1];
@@ -1602,10 +1648,10 @@ namespace ClashHorizon.Tests
                 Assert.IsTrue(m.projectiles.Count > 0, "the first bolt appears");
                 float spot = m.projectiles[0].pos.x, before = v.percent;
                 v.pos.x = spot - 300.0f;  // steps away before it strikes
-                for (int i = 0; i < 32; ++i) m.Step(@in);  // (it strikes after 28 frames, the next one 10 frames later)
-                Assert.IsTrue(m.projectiles[0].pos.x == spot && v.percent == before, $"the bolt stays on its spot and misses ({v.percent - before:F0}%)");
+                for (int i = 0; i < 5; ++i) m.Step(@in);  // (a cut strikes 4 frames after it appears, the next one 8 frames later)
+                Assert.IsTrue(m.projectiles[0].pos.x == spot && v.percent == before, $"the cut stays on its spot and misses ({v.percent - before:F0}%)");
                 for (int i = 0; i < 30; ++i) m.Step(@in);
-                Assert.IsTrue(v.percent > before, $"the next bolt falls where he stands now ({v.percent - before:F0}%)");
+                Assert.IsTrue(v.percent > before, $"the next strike falls where he stands now ({v.percent - before:F0}%)");
             }
         }
 

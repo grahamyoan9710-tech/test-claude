@@ -153,9 +153,13 @@ namespace ClashHorizon.Core
                 u.ahead = true;
                 u.range = Maxf(u.range, m.beam.from.x + m.beam.length * 0.9f);
             }
-            float r = 0.0f;
+            float r = 0.0f, line = 0.0f;
             foreach (var h in m.hitboxes)
+            {
                 if (h.limb == Limb.None || h.limb == Limb.Body) r = Maxf(r, MathF.Abs(h.offset.x) + h.radius);
+                if (h.capture && h.limb == Limb.None && h.offset.x > 0.0f) line = Maxf(line, h.offset.x + h.radius);  // a catch thrown ahead
+            }
+            if (line > 0.0f && !u.anywhere) { u.ahead = true; u.range = line; }
             if (!u.ahead) u.range = Maxf(u.range, r * 0.85f);
             return u;
         }

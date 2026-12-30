@@ -43,6 +43,46 @@ namespace ClashHorizon.Core
                 ult.hitboxes[i] = h;
             }
             AirCombos(c.weapons[0]);
+            DawnForge(c);
+            PurpleSentence(c);
+        }
+
+        // Forge de l'aube (bare hands): he stands still, a hand on the empty scabbard; thin cuts open on every foe, round
+        // after round, then the lightning falls on all of them as the hand closes (frame 80). Each strike lands where its
+        // foe stood when it appeared.
+        static void DawnForge(CharacterDef c)
+        {
+            MoveDef m = c.moves[FinalSmash];
+            ProjectileDef cut = m.shots[0].def, bolt = m.shots[m.shots.Count - 1].def;
+            cut.column = false; cut.armDelay = 4; cut.lifetime = 12;
+            cut.hit.damage = 4.5f; cut.hit.baseKB = 14.0f; cut.hit.growth = 0.0f; cut.fx = "pfx_h01_forge_cut";
+            bolt.armDelay = 14; bolt.lifetime = 34; bolt.hit.damage = 20.0f; bolt.fx = "pfx_h01_forge_bolt";
+            m.shots = new List<ProjShot>();
+            for (int k = 0; k < 4; ++k) m.shots.Add(new ProjShot { frame = 34 + k * 8, def = cut });
+            m.shots.Add(new ProjShot { frame = 66, def = bolt });
+            m.duration = m.intangibleEnd = 106;
+            m.vel = new List<VelEvent>();  // planted, as drawn
+        }
+
+        // Sentence pourpre (war fans): both fans, thrown straight ahead, catch the foes in their line and hold them where
+        // they are; the fans circle them for 9 cuts, come back, and snap shut: the flames launch them. Nobody in the line:
+        // the fans come back empty.
+        static void PurpleSentence(CharacterDef c)
+        {
+            var w = c.weapons[1];
+            int at = w.moves.FindIndex(static x => x.Item1 == FinalSmash);
+            MoveDef old = w.moves[at].Item2;
+            HitFx e = old.hitboxes[0].fx;
+            var v = new List<HitboxDef>();
+            for (int k = 0; k < 6; ++k)  // the flight: 45 units a box, 2 frames each, out to 323
+                v.Add(Cap(Hb(36 + 2 * k, 37 + 2 * k, 50 + 45 * k, -10, 48, 5, 0, 0, 0, Limb.None, 0, e)));
+            for (int k = 0; k < 9; ++k)  // only a held foe is struck by these, wherever it is
+                v.Add(Hb(56 + 5 * k, 58 + 5 * k, 0, 0, 1, 3.0f, 361, 18, 6, Limb.None, 1 + k, e));
+            v.Add(Lau(Hb(110, 114, 0, 0, 1, 22, 70, 94, 108, Limb.None, 10, e)));  // the snap
+            MoveDef m = Cine(old.name, 136, v, PoseHint.Throw, UltFx.Cinematic);
+            m.holdInPlace = true; m.holdAt = new Vec2(0.0f, -20.0f);  // held where caught, lifted a little
+            m.vel = new List<VelEvent>();
+            w.moves[at] = (FinalSmash, m);
         }
 
         // Hakuen's katana air combos (tools/pixellab/pxa/h01/b4), in the manner of Vergil (DMC) and Brawlhalla: heavy up
